@@ -161,6 +161,9 @@
     <ClCompile Include="main.cpp">
       <Filter>Application</Filter>
     </ClCompile>
+    <ClCompile Include="sources\MainAquaWindow.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
     <ClCompile Include="ConsoleProcessing\ConsoleHelper.cpp">
       <Filter>ConsoleProcessing</Filter>
     </ClCompile>
@@ -353,7 +356,28 @@
     <ClCompile Include="sources\GUI\External\Window\image_shower.cpp">
       <Filter>GUI\External\Window</Filter>
     </ClCompile>
+    <ClCompile Include="sources\Scheme\AquaScheme.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Scheme\AquaSchemeDrawer.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Scheme\AquaSchemeWindow.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Scheme\SchemeCatalog.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Scheme\SchemePalette.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Scheme\SchemeSerializer.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
     <ClCompile Include="sources\Scheme\ShipBuilder.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Scheme\ShipStorage.cpp">
       <Filter>Scheme</Filter>
     </ClCompile>
     <ClCompile Include="sources\DSP Tools\Localiser\HarmonicEstimator.cpp">
@@ -540,7 +564,22 @@
     <ClInclude Include="sources\DSP Tools\Modem\Modulator\GaussianNoiseMaker.h">
       <Filter>DSP Tools\Modem\Modulator</Filter>
     </ClInclude>
+    <ClInclude Include="sources\Scheme\SchemeDefs.h">
+      <Filter>Scheme</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Scheme\SchemeCatalog.h">
+      <Filter>Scheme</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Scheme\SchemePalette.h">
+      <Filter>Scheme</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Scheme\SchemeSerializer.h">
+      <Filter>Scheme</Filter>
+    </ClInclude>
     <ClInclude Include="sources\Scheme\ShipBuilder.h">
+      <Filter>Scheme</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Scheme\ShipStorage.h">
       <Filter>Scheme</Filter>
     </ClInclude>
     <ClInclude Include="sources\DSP Tools\Localiser\HarmonicEstimator.h">
@@ -612,6 +651,21 @@
     <QtMoc Include="sources\GUI\External\Window\image_shower.h">
       <Filter>GUI\External\Window</Filter>
     </QtMoc>
+    <QtMoc Include="sources\Scheme\AquaSchemeDrawer.h">
+      <Filter>Scheme</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\Scheme\AquaSchemeWindow.h">
+      <Filter>Scheme</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\Scheme\SchemePalette.h">
+      <Filter>Scheme</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\MainAquaWindow.h">
+      <Filter>Application</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\Scheme\AquaScheme.h">
+      <Filter>Scheme</Filter>
+    </QtMoc>
   </ItemGroup>
   <ItemGroup>
     <QtRcc Include="AquaWave.qrc" />
@@ -638,6 +692,9 @@
     </QtUic>
     <QtUic Include="sources\Arks\Demodulation\window\AquaDemodWindow.ui">
       <Filter>ARKS\Demodulation\window</Filter>
+    </QtUic>
+    <QtUic Include="sources\Scheme\AquaSchemeWindow.ui">
+      <Filter>Scheme</Filter>
     </QtUic>
   </ItemGroup>
   <ItemGroup>

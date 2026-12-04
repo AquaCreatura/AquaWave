@@ -1,0 +1,42 @@
+{
+    "nodes": [
+        {
+            "id": "file_source_0",
+            "type": "file_source",
+            "title": "File Source",
+            "icon": ":/buttons/button_images/graph.png",
+            "x": 40,
+            "y": 210
+        },
+        {
+            "id": "spectral_viewer_0",
+            "type": "spectral_viewer",
+            "title": "Spectral Viewer",
+            "icon": ":/buttons/button_images/spectrum.png",
+            "x": 280,
+            "y": 80
+        },
+        {
+            "id": "selection_writer_0",
+            "type": "selection_writer",
+            "title": "Selection Writer",
+            "x": 520,
+            "y": 210
+        },
+        {
+            "id": "demodulator_0",
+            "type": "demodulator",
+            "title": "Demodulator",
+            "icon": ":/buttons/button_images/ccm_demod.png",
+            "x": 280,
+            "y": 340
+        }
+    ],
+    "links": [
+        { "from": "file_source_0", "to": "spectral_viewer_0", "kind": "source_sink" },
+        { "from": "file_source_0", "to": "selection_writer_0", "kind": "source_sink" },
+        { "from": "file_source_0", "to": "demodulator_0", "kind": "source_sink" },
+        { "from": "spectral_viewer_0", "to": "selection_writer_0", "kind": "source_sink" },
+        { "from": "spectral_viewer_0", "to": "demodulator_0", "kind": "command" }
+    ]
+}

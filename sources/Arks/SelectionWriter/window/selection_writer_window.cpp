@@ -2,13 +2,10 @@
 
 #include "Utilities/qt_utility.h"
 
-#include <QFile>
 #include <QFileDialog>
-#include <QTextStream>
 
 #include <cmath>
 
-const char* txt_name = "out_folder_path.txt";
 SelectionWriterWindow::SelectionWriterWindow()
 {
 	ui_.setupUi(this);
@@ -17,12 +14,6 @@ SelectionWriterWindow::SelectionWriterWindow()
 	connect(ui_.samplerate_spinbox_kHz, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double samplerate_khz) {
 		UpdateBandwidthLimit(samplerate_khz);
 	});
-
-	{
-		QFile file(QCoreApplication::applicationDirPath() + "/" + txt_name);
-		if (file.open(QIODevice::ReadOnly | QIODevice::Text))
-			ui_.file_path_line_edit->setText(QTextStream(&file).readAll().trimmed());
-	}
 
 	const QString img_base = ":/buttons/button_images/";
 	ui_.start_record_button->setText("");
@@ -61,6 +52,16 @@ int64_t SelectionWriterWindow::GetBandwidthHz() const
 int64_t SelectionWriterWindow::GetCarrierHz() const
 {
 	return static_cast<int64_t>(std::llround(ui_.carrier_spinbox_MHz->value() * 1.e6));
+}
+
+QString SelectionWriterWindow::GetOutFolder() const
+{
+	return ui_.file_path_line_edit->text();
+}
+
+void SelectionWriterWindow::SetOutFolder(const QString& folder)
+{
+	ui_.file_path_line_edit->setText(folder);
 }
 
 void SelectionWriterWindow::UpdateBandwidthLimit(double samplerate_khz)
@@ -103,13 +104,6 @@ void SelectionWriterWindow::OnChoosePathButton()
 	if (!selectedDir.isEmpty())
 	{
 		ui_.file_path_line_edit->setText(selectedDir);
-	}
-
-
-	{
-		QFile file(QCoreApplication::applicationDirPath() + "/" + txt_name);
-		if (file.open(QIODevice::WriteOnly | QIODevice::Text))
-			QTextStream(&file) << selectedDir;
 	}
 }
 

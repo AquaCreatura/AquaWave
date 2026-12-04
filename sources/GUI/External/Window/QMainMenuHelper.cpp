@@ -22,6 +22,8 @@ void QMainMenuHelper::createActions()
     m_openAction = m_fileMenu->addAction(tr("&Open"));
     m_openAction->setShortcut(QKeySequence::Open);
 
+    m_schemeAction = m_menuBar->addAction(QString::fromUtf8("\xD0\xA1\xD1\x85\xD0\xB5\xD0\xBC\xD0\xB0"));
+
     m_helpMenu = m_menuBar->addMenu(tr("&Help"));
     m_hotKeysAction = m_helpMenu->addAction(tr("&Hot keys"));
     m_hotKeysAction->setShortcut(QKeySequence(Qt::Key_F1));
@@ -31,6 +33,7 @@ void QMainMenuHelper::createActions()
 void QMainMenuHelper::connectActions()
 {
     connect(m_openAction, &QAction::triggered, this, &QMainMenuHelper::openFileRequested);
+    connect(m_schemeAction, &QAction::triggered, this, &QMainMenuHelper::schemeRequested);
     connect(m_hotKeysAction, &QAction::triggered, this, &QMainMenuHelper::showHotKeys);
     connect(m_contactUsAction, &QAction::triggered, this, &QMainMenuHelper::showContactUs);
 }

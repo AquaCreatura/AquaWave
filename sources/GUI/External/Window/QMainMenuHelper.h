@@ -19,6 +19,7 @@ public:
 
 signals:
     void openFileRequested();
+    void schemeRequested();
 
 private:
     QMainWindow* m_mainWindow = nullptr;
@@ -26,6 +27,7 @@ private:
     QMenu* m_fileMenu = nullptr;
     QMenu* m_helpMenu = nullptr;
     QAction* m_openAction = nullptr;
+    QAction* m_schemeAction = nullptr;
     QAction* m_hotKeysAction = nullptr;
     QAction* m_contactUsAction = nullptr;
 

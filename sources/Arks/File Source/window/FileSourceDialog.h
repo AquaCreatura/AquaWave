@@ -26,11 +26,9 @@ namespace file_source
         // Slot to handle file path selection
         void OnChooseFilePath();
 		bool ParseWavHeader(const QString& file_name);
-        bool ParseFileName(const QString& file_name);
+		bool ParseFileName(const QString& file_name);
         bool UpdateDataInfo(const QString& file_name);
-		void RememberFilePath();
-        // Slot to update data type options in UI
-        void UpdateDataTypes();
+		void UpdateDataTypes();
 
         // Slot triggered when data type selection changes
         void OnDataTypeChanged();

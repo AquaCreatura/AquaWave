@@ -1,12 +1,18 @@
 ﻿#include "ShipBuilder.h"
 
+#include "SchemeCatalog.h"
+
 #include "Arks/Demodulation/AquaDemod.h"
 #include "Arks/File Source/FileSource.h"
 #include "Arks/SelectionWriter/SelectionWriter.h"
 #include "Arks/Spectral Viewer/SpectralViewer.h"
 
-aqua::ArkSptr ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
+ShipEntry ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 {
+	ShipEntry entry;
+	entry.type = ship_type;
+	entry.presentation = scheme::ArkPresentation(ship_type);
+
 	aqua::ArkSptr ark;
 	switch (ship_type)
 	{
@@ -23,8 +29,9 @@ aqua::ArkSptr ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 	default:
 		break;
 	};
-	if (ark) fleet.push_back(ark);
-	return ark;
+
+	entry.ark = ark;
+	return entry;
 }
 
 bool ShipBuilder::Bind_SrcSink(aqua::ArkSptr source_ark, aqua::ArkSptr sink_ark)

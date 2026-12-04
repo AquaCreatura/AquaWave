@@ -12,6 +12,8 @@ public:
 	int64_t GetSamplerateHz() const;
 	int64_t GetBandwidthHz () const;
 	int64_t GetCarrierHz   () const;
+	QString GetOutFolder   () const;
+	void    SetOutFolder   (const QString& folder);
 	void Stop();
 	void UpdateProgressRatio(const double status_ratio);
 	void UpdateBytesWritten	(size_t bytes_written);

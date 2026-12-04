@@ -1,0 +1,208 @@
+#include "MainAquaWindow.h"
+
+#include <QtWidgets/qapplication.h>
+#include <QtCore/qdir.h>
+#include <QtCore/qfile.h>
+
+#include "GUI/External/Window/QMainMenuHelper.h"
+#include "GUI/External/Window/image_shower.h"
+#include "Utilities/qt_utility.h"
+#include "Arks/Interfaces/ark_interface.h"
+
+namespace
+{
+    QString ResolveSchemePath()
+    {
+        return QCoreApplication::applicationDirPath() + "/scheme.json";
+    }
+}
+
+MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
+    : QMainWindow(parent)
+    , m_scheme(&m_storage, this)
+{
+    ui.setupUi(this);
+
+    auto* m_splash_ = new PreviewLogoShower(this,
+        ":/AquaWave/sources/GUI/External/BaseImages/cute_fox_base.png",
+        0, 3000);
+
+    m_splash_->show();
+    QApplication::processEvents();
+
+    setWindowIcon(QIcon(":/AquaWave/sources/GUI/External/icons/AquaWave.ico"));
+
+    m_menuHelper = new QMainMenuHelper(this);
+    m_menuHelper->createMenuBar(this);
+
+    QFile style_file(":/AquaWave/sources/GUI/External/Themes/light_scheme.qss");
+    if (style_file.open(QFile::ReadOnly))
+        setStyleSheet(style_file.readAll());
+
+    connect(ui.main_tab_widget, &QTabWidget::currentChanged, this, [this](int) {
+        ApplyTabState();
+    });
+
+    connect(&m_scheme, &scheme::AquaScheme::NodeAdded, this, &MainAquaWindow::OnNodeAdded);
+    connect(&m_scheme, &scheme::AquaScheme::NodeRemoved, this, &MainAquaWindow::OnNodeRemoved);
+    connect(&m_scheme, &scheme::AquaScheme::NodeActivationRequested,
+            this, &MainAquaWindow::OnNodeActivationRequested);
+
+    connect(m_menuHelper, &QMainMenuHelper::openFileRequested,
+            this, &MainAquaWindow::OnOpenFileRequested);
+    connect(m_menuHelper, &QMainMenuHelper::schemeRequested,
+            this, &MainAquaWindow::OnSchemeRequested);
+
+    m_scheme.SetScheme(ResolveSchemePath());
+
+    qApp->setStyleSheet(styleSheet());
+
+    SetSourceFileName(file_path);
+
+    this->show();
+    m_splash_->hideWhenReady();
+}
+
+MainAquaWindow::~MainAquaWindow()
+{
+}
+
+void MainAquaWindow::OnNodeAdded(const QString& node_id)
+{
+    const ShipEntry* entry = m_storage.Get(scheme::ToStdString(node_id));
+    if (!entry || !entry->ark)
+        return;
+
+    QPointer<QWidget> widget_pointer = ShipBuilder::GetWindow(entry->ark);
+    if (!widget_pointer)
+        return;
+
+    QWidget* widget = widget_pointer.data();
+
+    const scheme::SchemeNode* node = m_scheme.GetGraph().FindNode(scheme::ToStdString(node_id));
+    const QString title = node
+            ? scheme::ToQString(node->title)
+            : node_id;
+    const QString icon_path = node ? scheme::ToQString(node->icon_path) : QString();
+
+    switch (entry->presentation)
+    {
+    case scheme::ShipPresentation::kWindow:
+        AddPage(node_id, widget,
+            { widget, [ark = entry->ark](auto dove) { ark->PostDove(dove); }, title, icon_path });
+        break;
+    case scheme::ShipPresentation::kDialog:
+        m_dialog_widget = widget;
+        m_dialog_node_id = node_id;
+        break;
+    default:
+        break;
+    }
+}
+
+void MainAquaWindow::OnNodeRemoved(const QString& node_id)
+{
+    RemovePage(node_id);
+
+    if (!m_dialog_node_id.isEmpty() && m_dialog_node_id == node_id)
+    {
+        m_dialog_widget = nullptr;
+        m_dialog_node_id.clear();
+    }
+}
+
+void MainAquaWindow::OnNodeActivationRequested(const QString& node_id)
+{
+    auto it = m_pages.find(node_id);
+    if (it == m_pages.end() || !it->second.widget)
+        return;
+
+    ui.main_tab_widget->setCurrentWidget(it->second.widget);
+    it->second.widget->raise();
+    it->second.widget->activateWindow();
+}
+
+void MainAquaWindow::OnOpenFileRequested()
+{
+    // Opening a file starts from a clean default scheme, then configures its
+    // file source (the settings dialog lets the user pick the file).
+    m_scheme.ResetToDefault();
+
+    for (const auto& node_id : m_storage.GetAllIds())
+    {
+        const ShipEntry* entry = m_storage.Get(node_id);
+        if (entry && entry->type == aqua::kFileSource)
+        {
+            m_scheme.ConfigureNode(scheme::ToQString(node_id));
+            break;
+        }
+    }
+}
+
+void MainAquaWindow::OnSchemeRequested()
+{
+    m_scheme.ShowWindow();
+}
+
+void MainAquaWindow::AddPage(const QString& node_id, QWidget* widget, const Page& page)
+{
+    if (!page.widget || m_pages.count(node_id))
+        return;
+
+    m_pages[node_id] = page;
+
+    QIcon icon = buildButtonIcon(
+        page.icon_path, page.icon_path,
+        page.icon_path, page.icon_path,
+        page.icon_path);
+    ui.main_tab_widget->addTab(widget, icon, page.title);
+
+    ApplyTabState();
+}
+
+void MainAquaWindow::RemovePage(const QString& node_id)
+{
+    auto it = m_pages.find(node_id);
+    if (it == m_pages.end())
+        return;
+
+    const int index = ui.main_tab_widget->indexOf(it->second.widget);
+    if (index >= 0)
+        ui.main_tab_widget->removeTab(index);
+
+    m_pages.erase(it);
+    ApplyTabState();
+}
+
+void MainAquaWindow::ApplyTabState()
+{
+    QWidget* current = ui.main_tab_widget->currentWidget();
+    for (auto& page : m_pages)
+    {
+        auto dove = std::make_shared<aqua::DoveParrent>(
+            (page.second.widget == current) ? aqua::DoveParrent::kActivate
+                                           : aqua::DoveParrent::kDeactivate);
+        if (page.second.post_dove)
+            page.second.post_dove(dove);
+    }
+}
+
+void MainAquaWindow::SetSourceFileName(const QString& file_path)
+{
+    if (file_path.isEmpty())
+        return;
+
+    for (const auto& node_id : m_storage.GetAllIds())
+    {
+        const ShipEntry* entry = m_storage.Get(node_id);
+        if (entry && entry->type == aqua::kFileSource && entry->ark)
+        {
+            QJsonObject settings;
+            settings.insert(QStringLiteral("file_name"), file_path);
+            entry->ark->SetSettings(settings);
+            break;
+        }
+    }
+
+    m_scheme.Save();
+}

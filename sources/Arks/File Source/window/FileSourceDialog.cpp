@@ -26,19 +26,6 @@ file_source::FileSourceDialog::FileSourceDialog()
     
     // Настройка обработчиков для пути к файлу
     {
-        {
-            QString current_file_name;
-            QString last_path_file_name = QFileInfo(QCoreApplication::applicationFilePath())
-                                          .dir().absoluteFilePath("file_read_path.txt");
-            QFile file(last_path_file_name);
-            if (file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-                QTextStream in(&file);
-                current_file_name = in.readLine(); // читаем первую строку
-                file.close();
-				InitFromFileName(current_file_name);
-            }
-        }
-		
 		connect(ui_.choose_path_tool_button, &QPushButton::clicked, this, &FileSourceDialog::OnChooseFilePath);
         connect(ui_.choose_path_line_edit, &QLineEdit::textChanged, [this](const QString& new_file_path)
         {   
@@ -86,7 +73,6 @@ file_source::FileSourceDialog::FileSourceDialog()
 
 file_source::FileSourceDialog::~FileSourceDialog()
 {
-	RememberFilePath();
 }
 
 // Получение текущих параметров файла
@@ -210,24 +196,7 @@ bool file_source::FileSourceDialog::UpdateDataInfo(const QString& file_name)
     return is_file_exist;
 }
 
-void file_source::FileSourceDialog::RememberFilePath()
-{
-	//File read path
-	QString last_path_file_name = QFileInfo(QCoreApplication::applicationFilePath())
-		.dir().absoluteFilePath("file_read_path.txt");
-	QFile file(last_path_file_name);
-	if (file.open(QIODevice::WriteOnly | QIODevice::Text))
-	{
-		QTextStream out(&file);
-		out << edit_file_info_.file_name_;
-		file.close();
-	}
-	
-}
-
-// Обновление текста типов данных (real/complex)
-void file_source::FileSourceDialog::UpdateDataTypes()
-{
+void file_source::FileSourceDialog::UpdateDataTypes(){
     bool is_complex_type = ui_.is_data_complex_checkbox->isChecked();
     QString suffix = is_complex_type ? "complex" : "real"; 
     ui_.float32_radio_button->setText(QString("float 32 ") + suffix);
@@ -260,7 +229,6 @@ void file_source::FileSourceDialog::StartProcessingParams()
 		QMessageBox::critical(this, tr("No file error"), tr("Can not find specified file!\n\"%1\"").arg(edit_file_info_.file_name_));
 		return;
 	}	
-	RememberFilePath();
     UpdateSourceNeed();
     this->close();
 }

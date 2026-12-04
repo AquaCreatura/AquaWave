@@ -22,7 +22,7 @@ SpectralViewer::SpectralViewer()
 		spectrum_ = std::make_shared<dpx_core::SpectrumDpx>(dpx_core::kDpxChartType::kFFT); // Создание компонента для спектрального графика.
 		spg_ = std::make_shared<spg_core::StaticSpg>(); // Создание компонента для спектрограммы.
 		ShipBuilder		ship_builder;
-		scoper_ = ship_builder.BuildNewShip(aqua::kScopeAnalyser);
+		scoper_ = ship_builder.BuildNewShip(aqua::kScopeAnalyser).ark;
 
 		auto req_dove = std::make_shared<SpectralDove>(SpectralDove::kSetSelectionHolder);
 		req_dove->sel_holder = selection_holder_;

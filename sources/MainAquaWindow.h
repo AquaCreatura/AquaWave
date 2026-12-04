@@ -1,0 +1,53 @@
+#pragma once
+
+#include <QtWidgets/qmainwindow.h>
+
+#include "ui_AquaWave.h"
+#include "Scheme/AquaScheme.h"
+#include "Scheme/ShipStorage.h"
+
+#include <functional>
+#include <unordered_map>
+
+class QWindowKitHelper;
+class QMainMenuHelper;
+
+class MainAquaWindow : public QMainWindow
+{
+    Q_OBJECT
+
+public:
+    explicit MainAquaWindow(QWidget* parent = nullptr, const QString& file_path = QString());
+    ~MainAquaWindow() override;
+
+public slots:
+    void OnNodeAdded(const QString& node_id);
+    void OnNodeRemoved(const QString& node_id);
+    void OnNodeActivationRequested(const QString& node_id);
+    void OnOpenFileRequested();
+    void OnSchemeRequested();
+
+protected:
+    QMainMenuHelper* m_menuHelper = nullptr;
+
+private:
+    struct Page {
+        QWidget* widget = nullptr;
+        std::function<void(std::shared_ptr<aqua::DoveParrent>)> post_dove;
+        QString title;
+        QString icon_path;
+    };
+
+    void AddPage(const QString& node_id, QWidget* widget, const Page& page);
+    void RemovePage(const QString& node_id);
+    void ApplyTabState();
+    void SetSourceFileName(const QString& file_path);
+
+    ShipStorage m_storage;
+    scheme::AquaScheme m_scheme;
+    Ui::AquaWaveWindow  ui;
+
+    QWidget*  m_dialog_widget = nullptr;
+    QString   m_dialog_node_id;
+    std::unordered_map<QString, Page> m_pages;
+};

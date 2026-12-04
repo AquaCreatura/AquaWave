@@ -109,6 +109,24 @@ aqua::ArkType file_source::FileSourceArk::GetArkType() const
     return aqua::ArkType::kFileSource;
 }
 
+QJsonObject file_source::FileSourceArk::GetSettings() const
+{
+    QJsonObject settings;
+    if (!descr_.file_name_.isEmpty())
+        settings.insert(QStringLiteral("file_name"), descr_.file_name_);
+    return settings;
+}
+
+void file_source::FileSourceArk::SetSettings(const QJsonObject& settings)
+{
+    const QString file_name = settings.value(QStringLiteral("file_name")).toString();
+    if (file_name.isEmpty())
+        return;
+
+    dialog_->InitFromFileName(file_name);
+    UpdateSource();
+}
+
 void file_source::FileSourceArk::UpdateSource()
 {
 	listener_man_.StopAllReaders();

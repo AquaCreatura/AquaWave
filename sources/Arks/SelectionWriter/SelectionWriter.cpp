@@ -86,6 +86,20 @@ aqua::ArkType file_writer::SelectionWriter::GetArkType() const
 	return aqua::ArkType::kSelectionWriter;
 }
 
+QJsonObject file_writer::SelectionWriter::GetSettings() const
+{
+	QJsonObject settings;
+	const QString folder = window_.GetOutFolder();
+	if (!folder.isEmpty())
+		settings.insert(QStringLiteral("out_folder"), folder);
+	return settings;
+}
+
+void file_writer::SelectionWriter::SetSettings(const QJsonObject& settings)
+{
+	window_.SetOutFolder(settings.value(QStringLiteral("out_folder")).toString());
+}
+
 void file_writer::SelectionWriter::UpdateSource()
 {
 	auto file_src = src_info_.ark.lock();

@@ -183,14 +183,18 @@
     <ClCompile Include="sources\GUI\Tools\gui_conversions.cpp" />
     <ClCompile Include="sources\GUI\Tools\gui_worker.cpp" />
     <ClCompile Include="sources\GUI\Tools\PowerManager.cpp" />
+    <ClCompile Include="sources\Database\AquaDatabase.cpp" />
     <ClCompile Include="sources\Scheme\AquaScheme.cpp" />
-    <ClCompile Include="sources\Scheme\AquaSchemeDrawer.cpp" />
-    <ClCompile Include="sources\Scheme\AquaSchemeWindow.cpp" />
     <ClCompile Include="sources\Scheme\SchemeCatalog.cpp" />
-    <ClCompile Include="sources\Scheme\SchemePalette.cpp" />
     <ClCompile Include="sources\Scheme\SchemeSerializer.cpp" />
     <ClCompile Include="sources\Scheme\ShipBuilder.cpp" />
     <ClCompile Include="sources\Scheme\ShipStorage.cpp" />
+    <ClCompile Include="sources\Scheme\Window\AquaSchemeWindow.cpp" />
+    <ClCompile Include="sources\Scheme\Window\SchemeLinkItem.cpp" />
+    <ClCompile Include="sources\Scheme\Window\SchemeNodeItem.cpp" />
+    <ClCompile Include="sources\Scheme\Window\SchemePalette.cpp" />
+    <ClCompile Include="sources\Scheme\Window\SchemeScene.cpp" />
+    <ClCompile Include="sources\Scheme\Window\SchemeView.cpp" />
     <ClCompile Include="sources\Utilities\file_helpers.cpp" />
     <ClCompile Include="sources\Utilities\calc_tools.cpp" />
     <ClCompile Include="sources\Utilities\qt_utility.cpp" />
@@ -221,11 +225,15 @@
     <QtMoc Include="sources\GUI\External\Window\QMainMenuHelper.h" />
     <QtMoc Include="sources\GUI\External\Window\image_shower.h" />
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileLine.h" />
+    <ClInclude Include="sources\Database\AquaDatabase.h" />
     <ClInclude Include="sources\Scheme\SchemeCatalog.h" />
     <ClInclude Include="sources\Scheme\SchemeDefs.h" />
     <ClInclude Include="sources\Scheme\SchemeSerializer.h" />
     <ClInclude Include="sources\Scheme\ShipBuilder.h" />
     <ClInclude Include="sources\Scheme\ShipStorage.h" />
+    <ClInclude Include="sources\Scheme\Window\SchemeLinkItem.h" />
+    <ClInclude Include="sources\Scheme\Window\SchemeStyle.h" />
+    <ClInclude Include="sources\Scheme\Window\SchemeView.h" />
     <ClInclude Include="sources\Utilities\aqua_array_queue.h" />
     <ClInclude Include="sources\Utilities\aqua_obj_queue.h" />
     <ClInclude Include="sources\Utilities\file_helpers.h" />
@@ -288,13 +296,14 @@
     <QtMoc Include="sources\GUI\Charts\ChartInterface.h" />
     <QtMoc Include="sources\MainAquaWindow.h" />
     <QtMoc Include="sources\Scheme\AquaScheme.h" />
-    <QtMoc Include="sources\Scheme\AquaSchemeDrawer.h" />
-    <QtMoc Include="sources\Scheme\AquaSchemeWindow.h" />
-    <QtMoc Include="sources\Scheme\SchemePalette.h" />
+    <QtMoc Include="sources\Scheme\Window\AquaSchemeWindow.h" />
+    <QtMoc Include="sources\Scheme\Window\SchemeNodeItem.h" />
+    <QtMoc Include="sources\Scheme\Window\SchemePalette.h" />
+    <QtMoc Include="sources\Scheme\Window\SchemeScene.h" />
   </ItemGroup>
   <ItemGroup>
     <QtUic Include="AquaWave.ui" />
-    <QtUic Include="sources\Scheme\AquaSchemeWindow.ui" />
+    <QtUic Include="sources\Scheme\Window\AquaSchemeWindow.ui" />
     <QtUic Include="sources\Arks\Demodulation\window\AquaDemodWindow.ui">
       <SubType>Designer</SubType>
     </QtUic>

@@ -120,5 +120,28 @@ namespace scheme
 					++it;
 			}
 		}
+
+		bool RemoveLink(const std::string& from, const std::string& to)
+		{
+			for (auto it = links.begin(); it != links.end(); ++it)
+			{
+				if (it->from == from && it->to == to)
+				{
+					links.erase(it);
+					return true;
+				}
+			}
+			return false;
+		}
+
+		const SchemeLink* FindLink(const std::string& from, const std::string& to) const
+		{
+			for (const auto& link : links)
+			{
+				if (link.from == from && link.to == to)
+					return &link;
+			}
+			return nullptr;
+		}
 	};
 }

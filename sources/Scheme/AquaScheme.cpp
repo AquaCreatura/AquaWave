@@ -1,14 +1,22 @@
 #include "AquaScheme.h"
 
-#include "AquaSchemeWindow.h"
+#include "Window/AquaSchemeWindow.h"
 #include "SchemeCatalog.h"
 #include "SchemeSerializer.h"
 
 #include "Arks/Interfaces/ark_interface.h"
+#include "Database/AquaDatabase.h"
 
+#include <QtCore/qcoreapplication.h>
+#include <QtCore/qfile.h>
+#include <QtCore/qfileinfo.h>
 #include <QtCore/qmetaobject.h>
 #include <QtCore/qtimer.h>
 #include <QtWidgets/qdialog.h>
+#include <QtWidgets/qmessagebox.h>
+
+#include <vector>
+#include <utility>
 
 namespace scheme
 {
@@ -21,23 +29,57 @@ namespace scheme
 
 	AquaScheme::~AquaScheme() = default;
 
-	void AquaScheme::SetScheme(const QString& path)
+	void AquaScheme::Initialize()
 	{
-		graph_.Clear();
-		if (storage_)
-			storage_->Clear();
-		path_ = path;
+		aqua::AquaDatabase& database = aqua::AquaDatabase::Instance();
+		database.Initialize();
 
-		if (path_.isEmpty() || !LoadGraph(path_, graph_))
-		{
-			BuildDefaultScheme();
-			SaveScheme();
-		}
+		const QString current = database.GetCurrentScheme();
+		if (!current.isEmpty() && QFile::exists(current) && OpenScheme(current))
+			return;
+
+		// Fall back to a scheme file next to the executable if one exists,
+		// otherwise start from a brand new (unsaved) default scheme.
+		const QString fallback = QCoreApplication::applicationDirPath() + QStringLiteral("/scheme.json");
+		if (QFile::exists(fallback) && OpenScheme(fallback))
+			return;
+
+		NewScheme();
+	}
+
+	bool AquaScheme::OpenScheme(const QString& path)
+	{
+		SchemeGraph loaded;
+		if (!LoadGraph(path, loaded))
+			return false;
+
+		ClearRuntime();
+
+		graph_ = std::move(loaded);
+		path_ = path;
 
 		for (const auto& node : graph_.nodes)
 			BuildNode(node);
 
 		WireArks();
+
+		aqua::AquaDatabase::Instance().SetCurrentScheme(path_);
+		UpdateWindowPath();
+		RefreshWindow();
+		return true;
+	}
+
+	void AquaScheme::NewScheme()
+	{
+		ClearRuntime();
+		path_.clear();
+		aqua::AquaDatabase::Instance().SetCurrentScheme(QString());
+
+		for (const auto& node : graph_.nodes)
+			BuildNode(node);
+
+		WireArks();
+		UpdateWindowPath();
 		RefreshWindow();
 	}
 
@@ -45,8 +87,7 @@ namespace scheme
 	{
 		// Remove the existing nodes through the normal path so listeners (tabs,
 		// storage) are notified before the objects are destroyed.
-		while (!graph_.nodes.empty())
-			RemoveNode(ToQString(graph_.nodes.back().id));
+		ClearRuntime();
 
 		BuildDefaultScheme();
 
@@ -55,16 +96,28 @@ namespace scheme
 
 		WireArks();
 		RefreshWindow();
-		SaveScheme();
+		MaybeSave();
+	}
+
+	void AquaScheme::ClearRuntime()
+	{
+		if (storage_)
+		{
+			const std::vector<std::string> ids = storage_->GetAllIds();
+			for (const auto& id : ids)
+				emit NodeRemoved(ToQString(id));
+			storage_->Clear();
+		}
+		graph_.Clear();
 	}
 
 	void AquaScheme::BuildDefaultScheme()
 	{
 		graph_.nodes = {
-			{ "file_source_0",      "File Source",      ArkIcon(aqua::kFileSource),      aqua::kFileSource,      QPointF(40.0, 210.0) },
-			{ "spectral_viewer_0",  "Spectral Viewer",  ArkIcon(aqua::kSpectralViewer),  aqua::kSpectralViewer,  QPointF(280.0, 80.0) },
-			{ "selection_writer_0", "Selection Writer", ArkIcon(aqua::kSelectionWriter), aqua::kSelectionWriter, QPointF(520.0, 210.0) },
-			{ "demodulator_0",      "Demodulator",      ArkIcon(aqua::kCcmDemodulator),  aqua::kCcmDemodulator,  QPointF(280.0, 340.0) },
+			{ "file_source_0",      "File Source",      ArkIcon(aqua::kFileSource),      aqua::kFileSource,      QPointF(40.0, 60.0) },
+			{ "spectral_viewer_0",  "Spectral Viewer",  ArkIcon(aqua::kSpectralViewer),  aqua::kSpectralViewer,  QPointF(260.0, 40.0) },
+			{ "selection_writer_0", "Selection Writer", ArkIcon(aqua::kSelectionWriter), aqua::kSelectionWriter, QPointF(260.0, 140.0) },
+			{ "demodulator_0",      "Demodulator",      ArkIcon(aqua::kCcmDemodulator),  aqua::kCcmDemodulator,  QPointF(260.0, 240.0) },
 		};
 
 		graph_.links = {
@@ -81,10 +134,28 @@ namespace scheme
 		if (!storage_ || node.type == aqua::kUnknown)
 			return;
 
-		ShipEntry entry = ship_builder_.BuildNewShip(node.type, owner_);
+		ShipEntry entry;
+		try
+		{
+			entry = ship_builder_.BuildNewShip(node.type, owner_);
+		}
+		catch (...)
+		{
+			// A misbehaving ark constructor must not take down the whole scheme.
+			return;
+		}
+
 		entry.type = node.type;
 		if (entry.ark && !node.settings.isEmpty())
-			entry.ark->SetSettings(node.settings);
+		{
+			try
+			{
+				entry.ark->SetSettings(node.settings);
+			}
+			catch (...)
+			{
+			}
+		}
 		storage_->Add(node.id, entry);
 
 		emit NodeAdded(ToQString(node.id));
@@ -112,6 +183,22 @@ namespace scheme
 			ShipBuilder::Bind_SrcSink(from->ark, to->ark);
 	}
 
+	void AquaScheme::UnwireLink(const SchemeLink& link)
+	{
+		if (!storage_)
+			return;
+
+		ShipEntry* from = storage_->Get(link.from);
+		ShipEntry* to = storage_->Get(link.to);
+		if (!from || !to || !from->ark || !to->ark)
+			return;
+
+		if (link.kind == LinkKind::kCommand)
+			ShipBuilder::Unbind_Cmd(from->ark, to->ark);
+		else
+			ShipBuilder::Unbind_SrcSink(from->ark, to->ark);
+	}
+
 	QString AquaScheme::AddNode(aqua::ArkType type, const QPointF& position)
 	{
 		SchemeNode node;
@@ -124,7 +211,7 @@ namespace scheme
 		graph_.nodes.push_back(node);
 		BuildNode(graph_.nodes.back());
 		RefreshWindow();
-		SaveScheme();
+		MaybeSave();
 
 		const QString node_id = ToQString(node.id);
 		if (ArkPresentation(type) == ShipPresentation::kDialog)
@@ -141,6 +228,17 @@ namespace scheme
 		if (!graph_.HasNode(id))
 			return false;
 
+		// Unbind the incident links while both arks are still alive, then drop
+		// the node (which removes the links from the graph as well).
+		std::vector<SchemeLink> incident;
+		for (const auto& link : graph_.links)
+		{
+			if (link.from == id || link.to == id)
+				incident.push_back(link);
+		}
+		for (const auto& link : incident)
+			UnwireLink(link);
+
 		graph_.RemoveNode(id);
 
 		// Notify listeners first (e.g. the tab is removed), then destroy the ark.
@@ -150,7 +248,20 @@ namespace scheme
 		if (storage_)
 			storage_->Remove(id);
 
-		SaveScheme();
+		MaybeSave();
+		return true;
+	}
+
+	bool AquaScheme::RemoveLink(const std::string& from, const std::string& to)
+	{
+		const SchemeLink* link = graph_.FindLink(from, to);
+		if (!link)
+			return false;
+
+		UnwireLink(*link);
+		graph_.RemoveLink(from, to);
+		RefreshWindow();
+		MaybeSave();
 		return true;
 	}
 
@@ -176,18 +287,41 @@ namespace scheme
 		dialog->exec();
 
 		if (SchemeNode* node = graph_.FindNode(id))
-			node->settings = entry->ark->GetSettings();
-		SaveScheme();
+		{
+			try
+			{
+				node->settings = entry->ark->GetSettings();
+			}
+			catch (...)
+			{
+			}
+		}
+		MaybeSave();
 	}
 
-	void AquaScheme::Save()
+	bool AquaScheme::Save()
 	{
-		SaveScheme();
+		return SaveScheme();
 	}
 
-	void AquaScheme::SaveScheme()
-	{		if (path_.isEmpty())
-			return;
+	bool AquaScheme::SaveInteractive()
+	{
+		if (path_.isEmpty())
+		{
+			const QString suggested = QCoreApplication::applicationDirPath() + QStringLiteral("/scheme.json");
+			const QString chosen = window_ ? window_->AskSavePath(suggested) : QString();
+			if (chosen.isEmpty())
+				return false;
+			path_ = chosen;
+		}
+
+		return SaveScheme();
+	}
+
+	bool AquaScheme::SaveScheme()
+	{
+		if (path_.isEmpty())
+			return false;
 
 		// Pull the current configuration back from the live arks so runtime
 		// changes (chosen file, output folder) are persisted.
@@ -197,11 +331,30 @@ namespace scheme
 			{
 				const ShipEntry* entry = storage_->Get(node.id);
 				if (entry && entry->ark)
-					node.settings = entry->ark->GetSettings();
+				{
+					try
+					{
+						node.settings = entry->ark->GetSettings();
+					}
+					catch (...)
+					{
+					}
+				}
 			}
 		}
 
-		SaveGraph(path_, graph_);
+		if (!SaveGraph(path_, graph_))
+			return false;
+
+		aqua::AquaDatabase::Instance().SetCurrentScheme(path_);
+		UpdateWindowPath();
+		return true;
+	}
+
+	void AquaScheme::MaybeSave()
+	{
+		if (autosave_)
+			SaveScheme();
 	}
 
 	std::string AquaScheme::UniqueNodeId(aqua::ArkType type) const
@@ -220,6 +373,12 @@ namespace scheme
 			window_->Refresh();
 	}
 
+	void AquaScheme::UpdateWindowPath()
+	{
+		if (window_)
+			window_->SetSchemePath(path_);
+	}
+
 	void AquaScheme::ShowWindow()
 	{
 		if (!window_)
@@ -233,11 +392,23 @@ namespace scheme
 				this, &AquaScheme::OnNodeDoubleClicked);
 			connect(window_.get(), &AquaSchemeWindow::LinkCreateRequested,
 				this, &AquaScheme::OnLinkCreateRequested);
+			connect(window_.get(), &AquaSchemeWindow::LinkDeleteRequested,
+				this, &AquaScheme::OnLinkDeleteRequested);
 			connect(window_.get(), &AquaSchemeWindow::GraphChanged,
 				this, &AquaScheme::OnGraphChanged);
+			connect(window_.get(), &AquaSchemeWindow::SaveRequested,
+				this, &AquaScheme::OnSaveRequested);
+			connect(window_.get(), &AquaSchemeWindow::NewRequested,
+				this, &AquaScheme::OnNewRequested);
+			connect(window_.get(), &AquaSchemeWindow::ChooseRequested,
+				this, &AquaScheme::OnChooseRequested);
+			connect(window_.get(), &AquaSchemeWindow::AutoSaveChanged,
+				this, &AquaScheme::OnAutoSaveChanged);
 		}
 
 		window_->SetGraph(&graph_);
+		window_->SetAutoSave(autosave_);
+		window_->SetSchemePath(path_);
 		window_->Refresh();
 		window_->show();
 		window_->raise();
@@ -266,11 +437,8 @@ namespace scheme
 		if (from_id == to_id || !graph_.HasNode(from_id) || !graph_.HasNode(to_id))
 			return;
 
-		for (const auto& link : graph_.links)
-		{
-			if (link.from == from_id && link.to == to_id)
-				return;
-		}
+		if (graph_.FindLink(from_id, to_id))
+			return;
 
 		SchemeLink link;
 		link.from = from_id;
@@ -282,11 +450,46 @@ namespace scheme
 		graph_.links.push_back(link);
 		WireLink(link);
 		RefreshWindow();
-		SaveScheme();
+		MaybeSave();
+	}
+
+	void AquaScheme::OnLinkDeleteRequested(const QString& from, const QString& to)
+	{
+		RemoveLink(ToStdString(from), ToStdString(to));
 	}
 
 	void AquaScheme::OnGraphChanged()
 	{
-		SaveScheme();
+		MaybeSave();
+	}
+
+	void AquaScheme::OnSaveRequested()
+	{
+		SaveInteractive();
+	}
+
+	void AquaScheme::OnNewRequested()
+	{
+		NewScheme();
+	}
+
+	void AquaScheme::OnChooseRequested()
+	{
+		const QString start_dir = path_.isEmpty()
+			? QCoreApplication::applicationDirPath()
+			: QFileInfo(path_).absolutePath();
+		const QString chosen = window_ ? window_->AskOpenPath(start_dir) : QString();
+		if (chosen.isEmpty())
+			return;
+
+		if (!OpenScheme(chosen))
+			QMessageBox::warning(window_.get(), tr("Scheme"), tr("Failed to load the selected scheme."));
+	}
+
+	void AquaScheme::OnAutoSaveChanged(bool enabled)
+	{
+		autosave_ = enabled;
+		if (enabled)
+			MaybeSave();
 	}
 }

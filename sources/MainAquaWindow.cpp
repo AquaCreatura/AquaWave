@@ -9,14 +9,6 @@
 #include "Utilities/qt_utility.h"
 #include "Arks/Interfaces/ark_interface.h"
 
-namespace
-{
-    QString ResolveSchemePath()
-    {
-        return QCoreApplication::applicationDirPath() + "/scheme.json";
-    }
-}
-
 MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     : QMainWindow(parent)
     , m_scheme(&m_storage, this)
@@ -53,7 +45,7 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     connect(m_menuHelper, &QMainMenuHelper::schemeRequested,
             this, &MainAquaWindow::OnSchemeRequested);
 
-    m_scheme.SetScheme(ResolveSchemePath());
+    m_scheme.Initialize();
 
     qApp->setStyleSheet(styleSheet());
 

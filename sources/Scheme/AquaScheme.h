@@ -24,16 +24,23 @@ namespace scheme
 		explicit AquaScheme(ShipStorage* storage, QWidget* owner = nullptr, QObject* parent = nullptr);
 		~AquaScheme() override;
 
-		void SetScheme(const QString& path);
-		void ResetToDefault();
+		// Loads the scheme remembered in AquaWave.db (or a default one) and
+		// prepares the in-memory graph. Call once at startup.
+		void Initialize();
 		void ShowWindow();
 
 		const SchemeGraph& GetGraph() const { return graph_; }
+		QString GetPath() const { return path_; }
+
+		void NewScheme();
+		bool OpenScheme(const QString& path);
+		bool SaveInteractive();
+		bool Save();
 
 		QString AddNode(aqua::ArkType type, const QPointF& position);
 		bool RemoveNode(const QString& node_id);
 		void ConfigureNode(const QString& node_id);
-		void Save();
+		void ResetToDefault();
 
 	signals:
 		void NodeAdded(const QString& node_id);
@@ -45,15 +52,25 @@ namespace scheme
 		void OnNodeDeleteRequested(const QString& node_id);
 		void OnNodeDoubleClicked(const QString& node_id);
 		void OnLinkCreateRequested(const QString& from, const QString& to, int kind);
+		void OnLinkDeleteRequested(const QString& from, const QString& to);
 		void OnGraphChanged();
+		void OnSaveRequested();
+		void OnNewRequested();
+		void OnChooseRequested();
+		void OnAutoSaveChanged(bool enabled);
 
 	private:
+		void ClearRuntime();
 		void BuildDefaultScheme();
 		void BuildNode(const SchemeNode& node);
 		void WireArks();
 		void WireLink(const SchemeLink& link);
-		void SaveScheme();
+		void UnwireLink(const SchemeLink& link);
+		bool RemoveLink(const std::string& from, const std::string& to);
+		bool SaveScheme();
+		void MaybeSave();
 		void RefreshWindow();
+		void UpdateWindowPath();
 		std::string UniqueNodeId(aqua::ArkType type) const;
 
 		SchemeGraph							graph_;
@@ -62,5 +79,6 @@ namespace scheme
 		QWidget*							owner_ = nullptr;
 		std::unique_ptr<AquaSchemeWindow>	window_;
 		QString								path_;
+		bool								autosave_ = true;
 	};
 }

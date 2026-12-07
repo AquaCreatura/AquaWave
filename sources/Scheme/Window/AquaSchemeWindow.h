@@ -6,10 +6,13 @@
 
 #include "ui_AquaSchemeWindow.h"
 
+class QShowEvent;
+
 namespace scheme
 {
 	struct SchemeGraph;
-	class AquaSchemeDrawer;
+	class SchemeScene;
+	class SchemeView;
 
 	class AquaSchemeWindow : public QDialog
 	{
@@ -21,15 +24,31 @@ namespace scheme
 		void SetGraph(SchemeGraph* graph);
 		void Refresh();
 
+		void SetAutoSave(bool enabled);
+		void SetSchemePath(const QString& path);
+
+		QString AskSavePath(const QString& suggested);
+		QString AskOpenPath(const QString& start_dir = QString());
+
 	signals:
 		void NodeDropRequested(int ark_type, const QPointF& position);
 		void NodeDeleteRequested(const QString& node_id);
 		void NodeDoubleClicked(const QString& node_id);
 		void LinkCreateRequested(const QString& from, const QString& to, int kind);
+		void LinkDeleteRequested(const QString& from, const QString& to);
 		void GraphChanged();
+
+		void SaveRequested();
+		void NewRequested();
+		void ChooseRequested();
+		void AutoSaveChanged(bool enabled);
+
+	protected:
+		void showEvent(QShowEvent* event) override;
 
 	private:
 		Ui::AquaSchemeWindow	ui_;
-		AquaSchemeDrawer*		drawer_ = nullptr;
+		SchemeScene*			scene_ = nullptr;
+		SchemeView*				view_ = nullptr;
 	};
 }

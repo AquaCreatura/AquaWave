@@ -16,6 +16,9 @@ public:
 	~SpgRequester();
     void Initialise	 (const ArkWptr& file_source, const ArkWptr& ark_spg);
 	void StartProcess(bool do_start);
+	// Requests the worker to finish and waits for it to stop. Always safe to
+	// call, even if the worker was never started or is already stopped.
+	void Stop();
 protected:
 	void LoopProcess();
     struct request_params

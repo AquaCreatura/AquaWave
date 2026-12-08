@@ -22,7 +22,8 @@ StaticSpg::StaticSpg(QWidget * parrent) :
 spg_core::StaticSpg::~StaticSpg()
 {
     qDebug() << "spectrogramm destroyed! \n";
-	requester_.StartProcess(false);
+	// Останавливаем рабочий поток до того, как график (и его tiler) будет уничтожен.
+	requester_.Stop();
 }
 
 // Отправляет данные для обработки спектра и отображения.
@@ -31,6 +32,9 @@ bool StaticSpg::SendData(aqua::DataInfo const & data_info)
 {
     // Если входные данные пусты, выходим.
     if(data_info.data_vec.empty()) return true;
+
+    // График мог быть уже уничтожен (например, во время закрытия).
+    if(!spg_drawer_) return true;
 
     // Ссылки на информацию о частоте и входные комплексные данные.
     auto &freq_info  = data_info.freq_info_;
@@ -68,7 +72,8 @@ bool StaticSpg::PostDove(aqua::DoveSptr const & sent_dove)
     if (base_thought & aqua::DoveParrent::DoveThought::kGetWindow)
     {
         // Прикрепляем отрисовщик спектра к виджету сообщения.
-        sent_dove->show_widget = spg_drawer_;
+        if (spg_drawer_)
+            sent_dove->show_widget = spg_drawer_;
         return true; // Запрос обработан.
     }
     // Передаём сообщение базовому классу для дальнейшей обработки.
@@ -80,23 +85,32 @@ bool StaticSpg::PostDove(aqua::DoveSptr const & sent_dove)
     {
         Reload();
     }
+	if (base_thought & aqua::DoveParrent::DoveThought::kStop)
+	{
+		// Останавливаем рабочий поток по запросу владельца (перед уничтожением графика).
+		requester_.Stop();
+	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kActivate)
 	{
-		spg_drawer_->ActivateChart(true);
+		if (spg_drawer_)
+			spg_drawer_->ActivateChart(true);
 	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kDeactivate)
 	{
-		spg_drawer_->ActivateChart(false);
+		if (spg_drawer_)
+			spg_drawer_->ActivateChart(false);
 	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kSpecialThought) {
 		const auto special_thought = sent_dove->special_thought;
 		if (auto spectral_dove = std::dynamic_pointer_cast<spectral_viewer::SpectralDove>(sent_dove)) {
 			if (special_thought & spectral_viewer::SpectralDove::kSetFFtOrder) {
-				spg_drawer_->SetFftOrder(*spectral_dove->fft_order_);
+				if (spg_drawer_)
+					spg_drawer_->SetFftOrder(*spectral_dove->fft_order_);
 			}
 			if (special_thought & spectral_viewer::SpectralDove::kSetSelectionHolder) {
 				selection_holder_ = *spectral_dove->sel_holder;	
-				spg_drawer_->SetSelectionHolder(selection_holder_);
+				if (spg_drawer_)
+					spg_drawer_->SetSelectionHolder(selection_holder_);
 			}
 		};
 
@@ -111,6 +125,8 @@ ArkType spg_core::StaticSpg::GetArkType() const
 
 bool spg_core::StaticSpg::Reload()
 {
+    if(!spg_drawer_) return false;
+
     auto file_src = src_info_.ark.lock();
     if(!file_src) 
     {

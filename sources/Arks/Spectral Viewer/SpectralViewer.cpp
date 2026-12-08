@@ -50,6 +50,12 @@ SpectralViewer::SpectralViewer()
 
 SpectralViewer::~SpectralViewer()
 {
+	// Останавливаем рабочий поток спектрограммы до того, как будет уничтожен
+	// график (и его tiler). Иначе поток может обратиться к уже мёртвому графику.
+	if (spg_) {
+		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kStop);
+		spg_->PostDove(req_dove);
+	}
 	if (auto locked_src = src_info_.ark.lock()) {
 		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kStop);
 		locked_src->PostDove(req_dove);

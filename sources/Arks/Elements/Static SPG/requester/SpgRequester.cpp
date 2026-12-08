@@ -13,14 +13,14 @@ spg_core::SpgRequester::SpgRequester(const ChartTiler& tiler, const ChartScaleIn
 
 spg_core::SpgRequester::~SpgRequester()
 {
-	StartProcess(false);
+	Stop();
 }
 
 
 
 void spg_core::SpgRequester::Initialise(const ArkWptr & file_source, const ArkWptr & ark_spg)
 {
-	StartProcess(false);
+	Stop();
     ark_file_src_   = file_source;
     ark_spg_        = ark_spg;
 	StartProcess(true);
@@ -32,37 +32,48 @@ void spg_core::SpgRequester::StartProcess(bool do_start)
 {
 	if (do_start) {
 		if (is_running_process_) return; // уже работает
+		// Освобождаем предыдущую (уже завершённую) задачу перед переиспользованием якоря.
+		if (process_anchor_.valid())
+			process_anchor_.wait();
 		is_running_process_ = true;
 		process_anchor_ = std::async(std::launch::async, [this] {
 			this->LoopProcess();
 		});
 	}
 	else {
-		for (auto &it : last_sent_positions_) it = -1;
-		
-		if (!is_running_process_) return; // уже остановлено
-		is_running_process_ = false;
-		if (process_anchor_.valid()) {
-			process_anchor_.wait(); // дождаться завершения
-		}
+		Stop();
 	}
 }
+
+void spg_core::SpgRequester::Stop()
+{
+	// Просим поток завершиться и ВСЕГДА дожидаемся его. Реквестер держит ссылки
+	// на график (tiler/scale info), поэтому он не должен работать после того,
+	// как график будет уничтожен.
+	is_running_process_ = false;
+	if (process_anchor_.valid())
+		process_anchor_.wait();
+
+	for (auto &it : last_sent_positions_) it = -1;
+	sent_positions_counter_ = 0;
+	base_draw_locations_.clear();
+}
+
 void spg_core::SpgRequester::LoopProcess()
 {
 	while (is_running_process_) {
+		// Исключение из рабочего потока не должно убивать поток/ломать состояние:
+		// во время закрытия арки и тайлы могут быть уже уничтожены.
+		try {
+			const auto request_info = GetRequestParams();
 
-
-		const auto request_info = GetRequestParams();
-		
-		if (!SendRequestDove(request_info)) {
+			if (!SendRequestDove(request_info)) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(100));
+			}
+		}
+		catch (...) {
 			std::this_thread::sleep_for(std::chrono::milliseconds(100));
 		}
-
-		auto start = std::chrono::high_resolution_clock::now();
-		// В конце участка
-		auto end = std::chrono::high_resolution_clock::now();
-		std::chrono::duration<double, std::micro> ms = end - start;
-		//qDebug() << "Time: " << ms.count() << " microsec";
 	}
 }
 
@@ -96,12 +107,21 @@ bool spg_core::SpgRequester::SendRequestDove(const request_params & req_info)
 
 SpgRequester::request_params SpgRequester::GetRequestParams() {
     request_params req_info; // Initialize request parameters structure
-	
-	auto &cur_tile = tiler_.SpgGetTile();
 
-	
-	const auto &hor_bounds = cur_tile->GetValBounds().hor; // Horizontal value bounds
-    const auto &src_bounds = scale_info_.val_info_.min_max_bounds.hor; // Source time bounds
+	// The tiler lives on the GUI thread; it may already be gone (or its tile may
+	// be recreated) while the worker is finishing, so validate before using it.
+	const auto &cur_tile = tiler_.SpgGetTile();
+	if (!cur_tile)
+		return req_info;
+
+	// GetValBounds() returns by value, so it must be stored (binding a reference
+	// to a member of the temporary used to dangle).
+	const HorVerLim<double> tile_bounds = cur_tile->GetValBounds();
+	const Limits<double> &hor_bounds = tile_bounds.hor; // Horizontal value bounds
+    const Limits<double> &src_bounds = scale_info_.val_info_.min_max_bounds.hor; // Source time bounds
+
+    if (src_bounds.delta() <= 0.)
+        return req_info;
 
     // Calculate normalized request bounds relative to source time bounds
     const Limits<double> req_bounds = {
@@ -112,11 +132,14 @@ SpgRequester::request_params SpgRequester::GetRequestParams() {
 
 	req_info.data_size = scale_info_.n_fft_;
 	
-    const int hor_size = cur_tile->GetImageSize().hor; // Horizontal data size
+    const int hor_size = static_cast<int>(cur_tile->GetImageSize().hor); // Horizontal data size
     const auto &relevant_vec = cur_tile->relevant_vec_; // Vector indicating relevant data points
 
+    if (hor_size <= 0 || static_cast<int>(relevant_vec.size()) < hor_size)
+        return req_info;
+
     // Generate pixel locations if not already computed for hor size
-    if (base_draw_locations_.size() != hor_size) {
+    if (static_cast<int>(base_draw_locations_.size()) != hor_size) {
         base_draw_locations_ = GetAssimLocationsVec(hor_size);
     }
 
@@ -131,6 +154,8 @@ SpgRequester::request_params SpgRequester::GetRequestParams() {
     // Find first non-relevant pixel location
 	
     for (const auto location : base_draw_locations_) {
+        if (location < 0 || location >= hor_size)
+            continue;
         if (!relevant_vec[location]) {
             res_draw_location = location;
 			if(!IsLocationUsed(location))

@@ -81,7 +81,6 @@ namespace scheme
 
 			connect(item, &SchemeNodeItem::PositionChanged, this, &SchemeScene::OnNodePositionChanged);
 			connect(item, &SchemeNodeItem::MoveFinished, this, &SchemeScene::OnNodeMoveFinished);
-			connect(item, &SchemeNodeItem::DoubleClicked, this, &SchemeScene::NodeDoubleClicked);
 
 			node_items.emplace(node.id, item);
 			node_items_.push_back(item);
@@ -270,6 +269,24 @@ namespace scheme
 		}
 
 		QGraphicsScene::mouseReleaseEvent(event);
+	}
+
+	void SchemeScene::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
+	{
+		// Handle the double click on the scene level instead of the item level:
+		// a movable item can swallow the event (the first click starts a move),
+		// so relying on QGraphicsItem::mouseDoubleClickEvent is not reliable.
+		if (event->button() == Qt::LeftButton)
+		{
+			if (SchemeNodeItem* node = NodeItemAt(event->scenePos()))
+			{
+				emit NodeDoubleClicked(node->NodeIdQ());
+				event->accept();
+				return;
+			}
+		}
+
+		QGraphicsScene::mouseDoubleClickEvent(event);
 	}
 
 	void SchemeScene::drawForeground(QPainter* painter, const QRectF& rect)

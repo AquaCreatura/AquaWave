@@ -207,14 +207,6 @@ namespace scheme
 		}
 	}
 
-	void SchemeNodeItem::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
-	{
-		if (event->button() == Qt::LeftButton)
-			emit DoubleClicked(NodeIdQ());
-
-		QGraphicsObject::mouseDoubleClickEvent(event);
-	}
-
 	SchemeLinkItem::SchemeLinkItem(SchemeNodeItem* from, SchemeNodeItem* to, LinkKind kind,
 		QGraphicsItem* parent)
 		: QGraphicsObject(parent)

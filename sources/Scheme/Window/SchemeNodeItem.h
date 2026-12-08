@@ -57,13 +57,11 @@ namespace scheme
 	signals:
 		void PositionChanged(SchemeNodeItem* item);
 		void MoveFinished();
-		void DoubleClicked(const QString& node_id);
 
 	protected:
 		QVariant itemChange(GraphicsItemChange change, const QVariant& value) override;
 		void mousePressEvent(QGraphicsSceneMouseEvent* event) override;
 		void mouseReleaseEvent(QGraphicsSceneMouseEvent* event) override;
-		void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;
 
 	private:
 		std::string	id_;

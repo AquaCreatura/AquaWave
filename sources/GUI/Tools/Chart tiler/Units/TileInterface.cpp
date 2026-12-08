@@ -45,7 +45,7 @@ std::unique_ptr<TileInterface> TileInterface::RecreateWithBounds(const HorVerLim
 
 
 
-HorVerLim<double> TileInterface::GetValBounds()
+HorVerLim<double> TileInterface::GetValBounds() const
 {
 	if (!is_rotated_)
 		return val_bounds_;

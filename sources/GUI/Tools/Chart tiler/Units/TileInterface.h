@@ -8,7 +8,7 @@ class TileInterface {
 public:
 	using uptr = std::unique_ptr<TileInterface>;
 	void					SetValBounds			( HorVerLim<double> bounds );
-	HorVerLim<double>		GetValBounds			();
+	HorVerLim<double>		GetValBounds			() const;
 	void					SetImageSize			(const HV_Info<size_t> size);
 	const HV_Info<size_t>	GetImageSize			() const;
 	std::unique_ptr<TileInterface>	RecreateWithBounds(const HorVerLim<double>& bounds) const;

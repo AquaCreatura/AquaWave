@@ -2,12 +2,13 @@
 
 #include "SchemeScene.h"
 #include "SchemeView.h"
-#include "SchemePalette.h"
+#include "SchemeNodeItem.h"
 
 #include <QtCore/qcoreapplication.h>
 #include <QtCore/qfileinfo.h>
 #include <QtCore/qobject.h>
 #include <QtGui/qevent.h>
+#include <QtWidgets/qscrollbar.h>
 #include <QtWidgets/qfiledialog.h>
 
 namespace scheme
@@ -81,6 +82,16 @@ namespace scheme
 		{
 			ui_.file_label->setText(QFileInfo(path).fileName());
 			ui_.file_label->setToolTip(path);
+		}
+	}
+
+	void AquaSchemeWindow::ResetViewOrigin()
+	{
+		if (view_)
+		{
+			view_->resetTransform();
+			view_->horizontalScrollBar()->setValue(0);
+			view_->verticalScrollBar()->setValue(0);
 		}
 	}
 

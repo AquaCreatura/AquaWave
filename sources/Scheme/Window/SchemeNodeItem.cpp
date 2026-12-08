@@ -2,17 +2,60 @@
 
 #include "SchemeScene.h"
 #include "SchemeStyle.h"
+#include "Scheme/SchemeCatalog.h"
 
 #include <QtCore/qline.h>
+#include <QtCore/qfile.h>
+#include <QtCore/qtextstream.h>
+#include <QtCore/qmimedata.h>
 #include <QtGui/qfontmetrics.h>
 #include <QtGui/qpainter.h>
 #include <QtGui/qpainterpath.h>
 #include <QtGui/qpen.h>
+#include <QtGui/qicon.h>
 #include <QtWidgets/qgraphicssceneevent.h>
 #include <QtWidgets/qstyleoption.h>
 
 namespace scheme
 {
+	SchemePalette::SchemePalette(QWidget* parent)
+		: QListWidget(parent)
+	{
+		setDragEnabled(true);
+		setDragDropMode(QAbstractItemView::DragOnly);
+		setSelectionMode(QAbstractItemView::SingleSelection);
+		setIconSize(QSize(18, 18));
+		setSpacing(1);
+
+		for (const auto& descriptor : ArkCatalog())
+		{
+			QListWidgetItem* item = new QListWidgetItem(this);
+			item->setText(QString::fromUtf8(descriptor.title));
+			item->setData(Qt::UserRole, static_cast<int>(descriptor.type));
+			item->setToolTip(tr("Drag onto the scheme or double-click to add"));
+			item->setSizeHint(QSize(0, 26));
+			if (descriptor.icon_path[0] != '\0')
+				item->setIcon(QIcon(QString::fromUtf8(descriptor.icon_path)));
+		}
+
+		connect(this, &QListWidget::itemDoubleClicked, this,
+			[this](QListWidgetItem* item) {
+				if (item)
+					emit NodeRequested(item->data(Qt::UserRole).toInt());
+			});
+	}
+
+	QMimeData* SchemePalette::mimeData(const QList<QListWidgetItem*> items) const
+	{
+		if (items.isEmpty())
+			return nullptr;
+
+		QMimeData* mime = new QMimeData();
+		mime->setData(QString::fromLatin1(kNodeMimeType),
+			QByteArray::number(items.first()->data(Qt::UserRole).toInt()));
+		return mime;
+	}
+
 	SchemeNodeItem::SchemeNodeItem(const SchemeNode& node, QGraphicsItem* parent)
 		: QGraphicsObject(parent)
 		, id_(node.id)
@@ -170,5 +213,101 @@ namespace scheme
 			emit DoubleClicked(NodeIdQ());
 
 		QGraphicsObject::mouseDoubleClickEvent(event);
+	}
+
+	SchemeLinkItem::SchemeLinkItem(SchemeNodeItem* from, SchemeNodeItem* to, LinkKind kind,
+		QGraphicsItem* parent)
+		: QGraphicsObject(parent)
+		, from_(from)
+		, to_(to)
+		, kind_(kind)
+	{
+		setFlags(ItemIsSelectable);
+		setAcceptedMouseButtons(Qt::LeftButton);
+		setZValue(0.0);
+		rect_ = ComputeRect();
+	}
+
+	QPointF SchemeLinkItem::FromAnchor() const
+	{
+		if (!from_)
+			return QPointF();
+
+		const SchemeNodeItem::Port port = (kind_ == LinkKind::kCommand)
+			? SchemeNodeItem::Port::kCommand
+			: SchemeNodeItem::Port::kOutput;
+		return from_->mapToScene(from_->PortPos(port));
+	}
+
+	QPointF SchemeLinkItem::ToAnchor() const
+	{
+		if (!to_)
+			return QPointF();
+
+		const SchemeNodeItem::Port port = (kind_ == LinkKind::kCommand)
+			? SchemeNodeItem::Port::kCommand
+			: SchemeNodeItem::Port::kInput;
+		return to_->mapToScene(to_->PortPos(port));
+	}
+
+	QRectF SchemeLinkItem::ComputeRect() const
+	{
+		QRectF rect(FromAnchor(), ToAnchor());
+		rect = rect.normalized();
+		const double margin = 8.0;
+		return rect.adjusted(-margin, -margin, margin, margin);
+	}
+
+	QRectF SchemeLinkItem::boundingRect() const
+	{
+		return rect_;
+	}
+
+	QPainterPath SchemeLinkItem::shape() const
+	{
+		QPainterPath path;
+		path.moveTo(FromAnchor());
+		path.lineTo(ToAnchor());
+
+		QPainterPathStroker stroker;
+		stroker.setWidth(12.0);
+		return stroker.createStroke(path);
+	}
+
+	void SchemeLinkItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
+	{
+		Q_UNUSED(option);
+		Q_UNUSED(widget);
+
+		const bool is_command = (kind_ == LinkKind::kCommand);
+		QColor color = is_command ? style::kLinkCommand : style::kLinkData;
+		if (isSelected())
+			color = style::kLinkSelected;
+
+		QPen pen(color);
+		pen.setWidthF(isSelected() ? 3.0 : 2.0);
+		pen.setStyle(is_command ? Qt::DashLine : Qt::SolidLine);
+		pen.setCapStyle(Qt::RoundCap);
+
+		painter->setRenderHint(QPainter::Antialiasing, true);
+		painter->setPen(pen);
+		painter->drawLine(FromAnchor(), ToAnchor());
+	}
+
+	void SchemeLinkItem::Sync()
+	{
+		prepareGeometryChange();
+		rect_ = ComputeRect();
+		update();
+	}
+
+	QString SchemeLinkItem::FromId() const
+	{
+		return from_ ? from_->NodeIdQ() : QString();
+	}
+
+	QString SchemeLinkItem::ToId() const
+	{
+		return to_ ? to_->NodeIdQ() : QString();
 	}
 }

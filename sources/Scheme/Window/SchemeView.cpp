@@ -5,22 +5,34 @@
 #include "Scheme/SchemeDefs.h"
 
 #include <QtCore/qmimedata.h>
+#include <QtCore/qfile.h>
+#include <QtCore/qtextstream.h>
 #include <QtGui/qevent.h>
 #include <QtGui/qpainter.h>
+#include <QtGui/qpainterpath.h>
 #include <QtWidgets/qframe.h>
 #include <QtWidgets/qscrollbar.h>
 
 namespace scheme
 {
+	namespace
+	{
+		constexpr double kZoomMax = 3.0;
+		constexpr double kZoomMin = 1.0 / kZoomMax;
+		constexpr double kZoomStep = 1.15;
+	}
+
 	SchemeView::SchemeView(QWidget* parent)
 		: QGraphicsView(parent)
 	{
 		setRenderHint(QPainter::Antialiasing, true);
 		setRenderHint(QPainter::TextAntialiasing, true);
-		setDragMode(QGraphicsView::RubberBandDrag);
+		// Rubber band рисуем сами, чтобы он был прив€зан к координатам сцены
+		// (встроенный работает в координатах viewport'а и ЂплывЄтї при панораме).
+		setDragMode(QGraphicsView::NoDrag);
 		setRubberBandSelectionMode(Qt::IntersectsItemShape);
 		setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
-		setResizeAnchor(QGraphicsView::AnchorViewCenter);
+		setResizeAnchor(QGraphicsView::NoAnchor);
 		setFocusPolicy(Qt::StrongFocus);
 		setAcceptDrops(true);
 		setFrameShape(QFrame::NoFrame);
@@ -45,6 +57,25 @@ namespace scheme
 			return;
 		}
 
+		if (event->button() == Qt::LeftButton && !panning_)
+		{
+			QGraphicsView::mousePressEvent(event);
+
+			//  лик по пустому месту Ч стартуем собственный rubber band,
+			// прив€занный к точке сцены. ≈сли под курсором был айтем,
+			// он уже забрал grabber, и rubber band не нужен.
+			if (scene() && !scene()->mouseGrabberItem())
+			{
+				rubber_band_active_ = true;
+				rubber_origin_scene_ = mapToScene(event->pos());
+				rubber_current_scene_ = rubber_origin_scene_;
+
+				if (!(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)))
+					scene()->clearSelection();
+			}
+			return;
+		}
+
 		QGraphicsView::mousePressEvent(event);
 	}
 
@@ -55,6 +86,38 @@ namespace scheme
 			const QPoint delta = event->pos() - pan_start_;
 			horizontalScrollBar()->setValue(pan_origin_.x() - delta.x());
 			verticalScrollBar()->setValue(pan_origin_.y() - delta.y());
+
+			// Rubber band активен Ч перерисовываем его от фиксированной
+			// точки сцены к текущей позиции мыши (mapToScene уже учитывает
+			// новый scroll). Selection в сцене обновл€етс€ каждый кадр.
+			if (rubber_band_active_)
+			{
+				rubber_current_scene_ = mapToScene(event->pos());
+				UpdateRubberBandSelection(event->modifiers());
+				if (scheme_scene_)
+					scheme_scene_->SetRubberBand(
+						QRectF(rubber_origin_scene_, rubber_current_scene_));
+				event->accept();
+				return;
+			}
+
+			// ѕеретаскивание нода при панораме: пробрасываем, только если
+			// в сцене есть grabber (иначе нечего Ђдвигатьї).
+			if ((event->buttons() & (Qt::LeftButton | Qt::MiddleButton)) &&
+				scene() && scene()->mouseGrabberItem())
+				QGraphicsView::mouseMoveEvent(event);
+
+			event->accept();
+			return;
+		}
+
+		if (rubber_band_active_)
+		{
+			rubber_current_scene_ = mapToScene(event->pos());
+			UpdateRubberBandSelection(event->modifiers());
+			if (scheme_scene_)
+				scheme_scene_->SetRubberBand(
+					QRectF(rubber_origin_scene_, rubber_current_scene_));
 			event->accept();
 			return;
 		}
@@ -64,15 +127,65 @@ namespace scheme
 
 	void SchemeView::mouseReleaseEvent(QMouseEvent* event)
 	{
-		if (panning_ && event->button() == Qt::RightButton)
+		if (event->button() == Qt::RightButton && panning_)
 		{
+			// ќтпускание правой Ќ≈ трогает rubber band Ч продолжаем
+			// рисовать его, пока зажата лева€.
 			panning_ = false;
 			viewport()->unsetCursor();
 			event->accept();
 			return;
 		}
 
+		if (event->button() == Qt::LeftButton && rubber_band_active_)
+		{
+			rubber_current_scene_ = mapToScene(event->pos());
+			UpdateRubberBandSelection(event->modifiers());
+
+			rubber_band_active_ = false;
+			if (scheme_scene_)
+				scheme_scene_->ClearRubberBand();
+			event->accept();
+			return;
+		}
+
 		QGraphicsView::mouseReleaseEvent(event);
+	}
+
+	void SchemeView::wheelEvent(QWheelEvent* event)
+	{
+		if (!(event->modifiers() & Qt::ControlModifier))
+		{
+			QGraphicsView::wheelEvent(event);
+			return;
+		}
+
+		const double current = transform().m11();
+		const double factor = (event->angleDelta().y() > 0) ? kZoomStep : 1.0 / kZoomStep;
+		const double target = qBound(kZoomMin, current * factor, kZoomMax);
+		const double effective = target / current;
+
+		scale(effective, effective);
+		event->accept();
+	}
+
+	void SchemeView::UpdateRubberBandSelection(Qt::KeyboardModifiers mods)
+	{
+		if (!scene())
+			return;
+
+		const QRectF rect = QRectF(rubber_origin_scene_, rubber_current_scene_).normalized();
+		QPainterPath path;
+		path.addRect(rect);
+
+		// Qt::KeyboardModifiers нельз€ передать напр€мую: второй аргумент
+		// setSelectionArea должен быть Qt::ItemSelectionOperation.
+		// Ctrl эквивалентен добавлению к выделению, иначе Ч замена.
+		const Qt::ItemSelectionOperation op =
+			(mods & Qt::ControlModifier) ? Qt::AddToSelection : Qt::ReplaceSelection;
+
+		// ѕерегрузка: (path, selectionOperation, mode, deviceTransform)
+		scene()->setSelectionArea(path, op, Qt::IntersectsItemShape, QTransform());
 	}
 
 	void SchemeView::keyPressEvent(QKeyEvent* event)

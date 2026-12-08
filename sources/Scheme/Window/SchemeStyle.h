@@ -16,6 +16,10 @@ namespace scheme
 		inline constexpr double kPortRadius = 4.5;
 		inline constexpr double kFontPointSize = 8.0;
 
+		inline constexpr double kSceneBaseWidth = 1200.0;
+		inline constexpr double kSceneBaseHeight = 800.0;
+		inline constexpr double kSceneMargin = 30.0;
+
 		inline const QColor kBackground(0xF5, 0xFA, 0xFF);
 		inline const QColor kNodeFill(0xFF, 0xFF, 0xFF);
 		inline const QColor kNodeBorder(0x24, 0x70, 0xB0);

@@ -66,6 +66,8 @@ namespace scheme
 		aqua::AquaDatabase::Instance().SetCurrentScheme(path_);
 		UpdateWindowPath();
 		RefreshWindow();
+		if (window_)
+			window_->ResetViewOrigin();
 		return true;
 	}
 
@@ -413,6 +415,7 @@ namespace scheme
 		window_->show();
 		window_->raise();
 		window_->activateWindow();
+		window_->ResetViewOrigin();
 	}
 
 	void AquaScheme::OnNodeDropRequested(int ark_type, const QPointF& position)

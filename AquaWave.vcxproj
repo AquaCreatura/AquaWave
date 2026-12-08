@@ -190,9 +190,7 @@
     <ClCompile Include="sources\Scheme\ShipBuilder.cpp" />
     <ClCompile Include="sources\Scheme\ShipStorage.cpp" />
     <ClCompile Include="sources\Scheme\Window\AquaSchemeWindow.cpp" />
-    <ClCompile Include="sources\Scheme\Window\SchemeLinkItem.cpp" />
     <ClCompile Include="sources\Scheme\Window\SchemeNodeItem.cpp" />
-    <ClCompile Include="sources\Scheme\Window\SchemePalette.cpp" />
     <ClCompile Include="sources\Scheme\Window\SchemeScene.cpp" />
     <ClCompile Include="sources\Scheme\Window\SchemeView.cpp" />
     <ClCompile Include="sources\Utilities\file_helpers.cpp" />
@@ -231,7 +229,6 @@
     <ClInclude Include="sources\Scheme\SchemeSerializer.h" />
     <ClInclude Include="sources\Scheme\ShipBuilder.h" />
     <ClInclude Include="sources\Scheme\ShipStorage.h" />
-    <ClInclude Include="sources\Scheme\Window\SchemeLinkItem.h" />
     <ClInclude Include="sources\Scheme\Window\SchemeStyle.h" />
     <ClInclude Include="sources\Scheme\Window\SchemeView.h" />
     <ClInclude Include="sources\Utilities\aqua_array_queue.h" />
@@ -298,7 +295,6 @@
     <QtMoc Include="sources\Scheme\AquaScheme.h" />
     <QtMoc Include="sources\Scheme\Window\AquaSchemeWindow.h" />
     <QtMoc Include="sources\Scheme\Window\SchemeNodeItem.h" />
-    <QtMoc Include="sources\Scheme\Window\SchemePalette.h" />
     <QtMoc Include="sources\Scheme\Window\SchemeScene.h" />
   </ItemGroup>
   <ItemGroup>

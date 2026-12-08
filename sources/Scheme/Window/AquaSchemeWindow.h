@@ -27,6 +27,8 @@ namespace scheme
 		void SetAutoSave(bool enabled);
 		void SetSchemePath(const QString& path);
 
+		void ResetViewOrigin();
+
 		QString AskSavePath(const QString& suggested);
 		QString AskOpenPath(const QString& start_dir = QString());
 

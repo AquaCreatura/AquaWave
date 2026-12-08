@@ -2,16 +2,34 @@
 
 #include "Scheme/SchemeDefs.h"
 
+#include <QtCore/qmimedata.h>
 #include <QtCore/qpoint.h>
+#include <QtCore/qrect.h>
 #include <QtCore/qstring.h>
+#include <QtGui/qpainterpath.h>
 #include <QtGui/qfont.h>
 #include <QtGui/qpixmap.h>
 #include <QtWidgets/qgraphicsitem.h>
+#include <QtWidgets/qlistwidget.h>
 
 #include <string>
 
 namespace scheme
 {
+	// Drag-and-drop palette: a list of available arks, one row per ark.
+	class SchemePalette : public QListWidget
+	{
+		Q_OBJECT
+	public:
+		explicit SchemePalette(QWidget* parent = nullptr);
+
+	signals:
+		void NodeRequested(int ark_type);
+
+	protected:
+		QMimeData* mimeData(const QList<QListWidgetItem*> items) const override;
+	};
+
 	// A single ark drawn on the scheme canvas. It is a QGraphicsObject so it can
 	// emit signals (position/move/double-click) that the scene forwards to the
 	// logic layer.
@@ -53,5 +71,40 @@ namespace scheme
 		QPixmap		icon_;
 		QFont		font_;
 		bool		moved_ = false;
+	};
+
+	// A connection between two nodes. It is a QGraphicsObject so it can take
+	// part in selection; it never owns the nodes it points at.
+	class SchemeLinkItem : public QGraphicsObject
+	{
+	public:
+		enum { Type = UserType + 2 };
+
+		SchemeLinkItem(SchemeNodeItem* from, SchemeNodeItem* to, LinkKind kind,
+			QGraphicsItem* parent = nullptr);
+
+		int type() const override { return Type; }
+
+		QRectF boundingRect() const override;
+		QPainterPath shape() const override;
+		void paint(QPainter* painter, const QStyleOptionGraphicsItem* option,
+			QWidget* widget = nullptr) override;
+
+		LinkKind Kind() const { return kind_; }
+		QString FromId() const;
+		QString ToId() const;
+
+		// Recomputes geometry after an endpoint node moved.
+		void Sync();
+
+	private:
+		QPointF FromAnchor() const;
+		QPointF ToAnchor() const;
+		QRectF  ComputeRect() const;
+
+		SchemeNodeItem*	from_ = nullptr;
+		SchemeNodeItem*	to_ = nullptr;
+		LinkKind		kind_ = LinkKind::kSourceSink;
+		QRectF			rect_;
 	};
 }

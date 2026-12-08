@@ -2,7 +2,6 @@
 
 #include "Scheme/SchemeDefs.h"
 #include "SchemeNodeItem.h"
-#include "SchemeLinkItem.h"
 
 #include <QtCore/qpoint.h>
 #include <QtCore/qstring.h>
@@ -35,7 +34,12 @@ namespace scheme
 		void LinkCreateRequested(const QString& from, const QString& to, int kind);
 		void LinkDeleteRequested(const QString& from, const QString& to);
 		void GraphChanged();
+	public:
+		void SetRubberBand(const QRectF& rect);
+		void ClearRubberBand();
 
+	private:
+		QRectF rubber_band_rect_;
 	protected:
 		void mouseMoveEvent(QGraphicsSceneMouseEvent* event) override;
 		void mouseReleaseEvent(QGraphicsSceneMouseEvent* event) override;
@@ -48,10 +52,12 @@ namespace scheme
 	private:
 		void ClearItems();
 		void UpdateLinkSync();
+		void ShrinkSceneToNodes(bool expand_only = false);
 		void FinishLink(const QPointF& scene_pos);
 		SchemeNodeItem* NodeItemAt(const QPointF& scene_pos) const;
 
 		SchemeGraph*					graph_ = nullptr;
+		std::vector<SchemeNodeItem*>	node_items_;
 		std::vector<SchemeLinkItem*>	link_items_;
 
 		bool							linking_ = false;

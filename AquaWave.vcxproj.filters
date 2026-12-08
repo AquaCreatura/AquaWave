@@ -380,13 +380,7 @@
     <ClCompile Include="sources\Scheme\Window\AquaSchemeWindow.cpp">
       <Filter>Scheme\Window</Filter>
     </ClCompile>
-    <ClCompile Include="sources\Scheme\Window\SchemeLinkItem.cpp">
-      <Filter>Scheme\Window</Filter>
-    </ClCompile>
     <ClCompile Include="sources\Scheme\Window\SchemeNodeItem.cpp">
-      <Filter>Scheme\Window</Filter>
-    </ClCompile>
-    <ClCompile Include="sources\Scheme\Window\SchemePalette.cpp">
       <Filter>Scheme\Window</Filter>
     </ClCompile>
     <ClCompile Include="sources\Scheme\Window\SchemeScene.cpp">
@@ -597,9 +591,6 @@
     <ClInclude Include="sources\Scheme\ShipStorage.h">
       <Filter>Scheme</Filter>
     </ClInclude>
-    <ClInclude Include="sources\Scheme\Window\SchemeLinkItem.h">
-      <Filter>Scheme\Window</Filter>
-    </ClInclude>
     <ClInclude Include="sources\Scheme\Window\SchemeStyle.h">
       <Filter>Scheme\Window</Filter>
     </ClInclude>
@@ -682,9 +673,6 @@
       <Filter>Scheme\Window</Filter>
     </QtMoc>
     <QtMoc Include="sources\Scheme\Window\SchemeNodeItem.h">
-      <Filter>Scheme\Window</Filter>
-    </QtMoc>
-    <QtMoc Include="sources\Scheme\Window\SchemePalette.h">
       <Filter>Scheme\Window</Filter>
     </QtMoc>
     <QtMoc Include="sources\Scheme\Window\SchemeScene.h">

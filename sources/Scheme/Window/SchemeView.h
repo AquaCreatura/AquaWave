@@ -29,10 +29,16 @@ namespace scheme
 		void dragEnterEvent(QDragEnterEvent* event) override;
 		void dragMoveEvent(QDragMoveEvent* event) override;
 		void dropEvent(QDropEvent* event) override;
+		void wheelEvent(QWheelEvent* event) override;
+	private:
+		void UpdateRubberBandSelection(Qt::KeyboardModifiers mods);
+
+		bool rubber_band_active_ = false;
+		QPointF rubber_origin_scene_;
+		QPointF rubber_current_scene_;
 
 	private:
 		SchemeScene*	scheme_scene_ = nullptr;
-
 		bool			panning_ = false;
 		QPoint			pan_start_;
 		QPoint			pan_origin_;

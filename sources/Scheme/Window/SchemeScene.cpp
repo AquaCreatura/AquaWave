@@ -6,6 +6,8 @@
 #include <QtCore/qstringlist.h>
 #include <QtCore/qvector.h>
 #include <QtGui/qpainter.h>
+
+#include <algorithm>
 #include <QtGui/qpainterpath.h>
 #include <QtGui/qpen.h>
 #include <QtWidgets/qgraphicsitem.h>
@@ -31,7 +33,7 @@ namespace scheme
 	SchemeScene::SchemeScene(QObject* parent)
 		: QGraphicsScene(parent)
 	{
-		setSceneRect(0.0, 0.0, 4000.0, 3000.0);
+		setSceneRect(0.0, 0.0, style::kSceneBaseWidth, style::kSceneBaseHeight);
 		setBackgroundBrush(style::kBackground);
 	}
 
@@ -49,10 +51,12 @@ namespace scheme
 
 	void SchemeScene::ClearItems()
 	{
+		node_items_.clear();
 		link_items_.clear();
 		linking_ = false;
 		link_from_ = nullptr;
 		link_from_port_ = SchemeNodeItem::Port::kNone;
+		rubber_band_rect_ = QRectF();
 		clear();
 	}
 
@@ -80,6 +84,7 @@ namespace scheme
 			connect(item, &SchemeNodeItem::DoubleClicked, this, &SchemeScene::NodeDoubleClicked);
 
 			node_items.emplace(node.id, item);
+			node_items_.push_back(item);
 		}
 
 		for (const auto& link : graph_->links)
@@ -94,6 +99,7 @@ namespace scheme
 			link_items_.push_back(item);
 		}
 
+		ShrinkSceneToNodes();
 		update();
 	}
 
@@ -101,6 +107,48 @@ namespace scheme
 	{
 		for (SchemeLinkItem* link : link_items_)
 			link->Sync();
+	}
+
+	void SchemeScene::ShrinkSceneToNodes(bool expand_only)
+	{
+		// Пока идёт активный drag любого item, менять sceneRect в меньшую
+		// сторону нельзя: view клампит scroll и нод «уезжает» от курсора
+		// (это же и причина падения — setSceneRect из mouseMove/Release).
+		if (mouseGrabberItem() != nullptr)
+			expand_only = true;
+
+		const QRectF current = sceneRect();
+
+		double max_x = 0.0;
+		double max_y = 0.0;
+
+		for (SchemeNodeItem* node : node_items_)
+		{
+			const QRectF rect = node->boundingRect().translated(node->pos());
+			max_x = std::max(max_x, rect.right());
+			max_y = std::max(max_y, rect.bottom());
+		}
+
+		for (SchemeLinkItem* link : link_items_)
+		{
+			const QRectF rect = link->boundingRect().translated(link->pos());
+			max_x = std::max(max_x, rect.right());
+			max_y = std::max(max_y, rect.bottom());
+		}
+
+		const double margin = style::kSceneMargin;
+
+		double width = std::max(style::kSceneBaseWidth, max_x + margin);
+		double height = std::max(style::kSceneBaseHeight, max_y + margin);
+
+		if (expand_only)
+		{
+			width = std::max(width, current.width());
+			height = std::max(height, current.height());
+		}
+
+		if (width != current.width() || height != current.height())
+			setSceneRect(0.0, 0.0, width, height);
 	}
 
 	void SchemeScene::OnNodePositionChanged(SchemeNodeItem* item)
@@ -112,10 +160,15 @@ namespace scheme
 			node->position = item->pos();
 
 		UpdateLinkSync();
+		ShrinkSceneToNodes(true);
 	}
 
 	void SchemeScene::OnNodeMoveFinished()
 	{
+		if (QGraphicsItem* grabber = mouseGrabberItem())
+			grabber->ungrabMouse();
+
+		ShrinkSceneToNodes(/*expand_only=*/false);
 		emit GraphChanged();
 	}
 
@@ -151,8 +204,6 @@ namespace scheme
 				const QString source_id = source->NodeIdQ();
 				const QString sink_id = sink->NodeIdQ();
 
-				// The graph rebuild that follows deletes every item, so drop the
-				// mouse grabber first to keep Qt from touching a dead item.
 				if (QGraphicsItem* grabber = mouseGrabberItem())
 					grabber->ungrabMouse();
 
@@ -175,6 +226,25 @@ namespace scheme
 				return node;
 		}
 		return nullptr;
+	}
+
+	void SchemeScene::SetRubberBand(const QRectF& rect)
+	{
+		const QRectF normalized = rect.normalized();
+		if (normalized == rubber_band_rect_)
+			return;
+
+		update(rubber_band_rect_.united(normalized));
+		rubber_band_rect_ = normalized;
+	}
+
+	void SchemeScene::ClearRubberBand()
+	{
+		if (rubber_band_rect_.isNull())
+			return;
+
+		update(rubber_band_rect_);
+		rubber_band_rect_ = QRectF();
 	}
 
 	void SchemeScene::mouseMoveEvent(QGraphicsSceneMouseEvent* event)
@@ -217,6 +287,13 @@ namespace scheme
 				anchor_port = SchemeNodeItem::Port::kInput;
 
 			painter->drawLine(link_from_->mapToScene(link_from_->PortPos(anchor_port)), link_cursor_);
+		}
+
+		if (!rubber_band_rect_.isNull())
+		{
+			painter->setPen(QPen(QColor(60, 120, 200), 0, Qt::DashLine));
+			painter->setBrush(QColor(60, 120, 200, 40));
+			painter->drawRect(rubber_band_rect_);
 		}
 
 		QGraphicsScene::drawForeground(painter, rect);

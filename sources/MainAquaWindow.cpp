@@ -16,7 +16,7 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     ui.setupUi(this);
 
     auto* m_splash_ = new PreviewLogoShower(this,
-        ":/AquaWave/sources/GUI/External/BaseImages/cute_fox_base.png",
+        ":/AquaWave/sources/GUI/External/BaseImages/AquaWaveBG.jpg",
         0, 3000);
 
     m_splash_->show();

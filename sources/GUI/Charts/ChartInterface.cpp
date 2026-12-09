@@ -303,7 +303,7 @@ bool ChartInterface::CheckChartValidation(QPainter& painter)
 	bool val_bounds_valid = (view_bounds.hor.delta() > 1.e-6) && (view_bounds.vert.delta() > 1.e-6) &&
 									std::isfinite(view_bounds.hor.delta()) && std::isfinite(view_bounds.vert.delta());
 	if (!val_bounds_valid) {
-		QPixmap pix(":/AquaWave/sources/GUI/External/BaseImages/girl_fox_base.png");
+		QPixmap pix(":/AquaWave/sources/GUI/External/BaseImages/AquaWaveBG.jpg");
 
 		// Центрируем pixmap в widget
 		QSize scaledSize = pix.size().scaled(size(), Qt::KeepAspectRatioByExpanding);

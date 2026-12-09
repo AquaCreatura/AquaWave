@@ -1,4 +1,5 @@
-﻿#include "SpectralViewer.h"
+#include "Utilities/aqua_log.h"
+#include "SpectralViewer.h"
 
 #include "Elements/DPX Spectrum/SpectrumDPX.h"
 #include "Elements/Static SPG/Spectrogram.h"
@@ -62,7 +63,7 @@ SpectralViewer::~SpectralViewer()
 		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kStop);
 		locked_src->PostDove(req_dove);
 	}
-	qDebug() << "Spectral viewer destroyed! \n";
+	AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
 
@@ -172,7 +173,7 @@ bool SpectralViewer::Reload()
 		return false;
 	}
 	if (file_dove->file_descr->count_of_samples < 32) {
-		qDebug() << "Spectral Viewer: Can not write samples! \n";
+		AQUA_LOG_WARN(ark) << "Spectral Viewer: Can not write samples! \n";
 		return false;
 	}
 	src_info_.descr = *file_dove->file_descr; //Slices down to the interface part

@@ -1,4 +1,5 @@
-﻿#include "Spectrogram.h"
+#include "Utilities/aqua_log.h"
+#include "Spectrogram.h"
 
 #include "special_defs/file_souce_defs.h"
 #include "special_defs/spectral_viewer_defs.h"
@@ -22,7 +23,7 @@ StaticSpg::StaticSpg(QWidget * parrent) :
 
 spg_core::StaticSpg::~StaticSpg()
 {
-    qDebug() << "spectrogramm destroyed! \n";
+    AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 	// Останавливаем рабочий поток до того, как график (и его tiler) будет уничтожен.
 	requester_.Stop();
 }

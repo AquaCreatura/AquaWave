@@ -1,4 +1,4 @@
-﻿#include "ModulationPoints.h"
+#include "ModulationPoints.h"
 
 #include <ipp.h>
 

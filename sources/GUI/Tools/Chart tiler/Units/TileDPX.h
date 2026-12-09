@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "TileInterface.h"
 
 #include <qelapsedtimer.h>

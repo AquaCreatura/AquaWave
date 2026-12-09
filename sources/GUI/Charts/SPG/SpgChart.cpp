@@ -1,4 +1,5 @@
-﻿#include "SpgChart.h"
+#include "Utilities/aqua_log.h"
+#include "SpgChart.h"
 
 #include <qshortcut.h>
 
@@ -18,7 +19,7 @@ ChartSPG::ChartSPG(QWidget * parrent, std::shared_ptr<SelectionHolder> selection
 
 ChartSPG::~ChartSPG()
 {
-	printf_s("ChartSPG Destroyed...");
+	AQUA_LOG_DEBUG(gui) << "ChartSPG Destroyed...";
 }
 
 void ChartSPG::DrawData(QPainter & passed_painter, const bool need_fast)

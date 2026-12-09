@@ -60,7 +60,7 @@ void HarmonicEstimator::EstimateSymbolRate(aqua_opt<double>& matched_bd_hz, aqua
 	auto &psk_vec = storage_[analz_chart_type::kPhasorSpectrum]; 
 	auto &env_vec = storage_[analz_chart_type::kEnvelopeSpectrum];
 	
-	//Находим совпадение
+	//РќР°С…РѕРґРёРј СЃРѕРІРїР°РґРµРЅРёРµ
 	if(!psk_vec.empty() && !env_vec.empty())
 	{
 		std::vector<float> matched_vec;
@@ -70,7 +70,7 @@ void HarmonicEstimator::EstimateSymbolRate(aqua_opt<double>& matched_bd_hz, aqua
 					matched_vec.push_back(it_psk);
 				}
 			}
-		} //Хорошо бы ещё учитывать силу пика 
+		} //РҐРѕСЂРѕС€Рѕ Р±С‹ РµС‰С‘ СѓС‡РёС‚С‹РІР°С‚СЊ СЃРёР»Сѓ РїРёРєР° 
 		if (!matched_vec.empty()) {
 			matched_bd_hz = matched_vec.back();
 			if (symbol_rate_hz_ && std::abs(symbol_rate_hz_.value() - matched_bd_hz) < 0.001 * bw_hz_) {
@@ -81,9 +81,9 @@ void HarmonicEstimator::EstimateSymbolRate(aqua_opt<double>& matched_bd_hz, aqua
 		}
 	}
 	
-	//Ещё можно исходить из символьной от спектра степени
+	//Р•С‰С‘ РјРѕР¶РЅРѕ РёСЃС…РѕРґРёС‚СЊ РёР· СЃРёРјРІРѕР»СЊРЅРѕР№ РѕС‚ СЃРїРµРєС‚СЂР° СЃС‚РµРїРµРЅРё
 	
-	//Крайние варианты
+	//РљСЂР°Р№РЅРёРµ РІР°СЂРёР°РЅС‚С‹
 	if (strength_symbol_rate_hz_ < 1) {
 		if (!psk_vec.empty()) {
 			best_psk_hz = psk_vec.back();
@@ -98,7 +98,7 @@ void HarmonicEstimator::EstimateCarrier(aqua_opt<double>& mid_fc_hz)
 {
 	bool is_centered = false;
 	auto& cur_storage = storage_[analz_chart_type::kPowerSpectrum];
-	//Самый лучший вариант
+	//РЎР°РјС‹Р№ Р»СѓС‡С€РёР№ РІР°СЂРёР°РЅС‚
 	if(cur_storage.size() >= 3)
 	{
 		for (int left_idx = 0; left_idx < cur_storage.size() - 2; left_idx++) {
@@ -113,9 +113,9 @@ void HarmonicEstimator::EstimateCarrier(aqua_opt<double>& mid_fc_hz)
 			}
 		}
 	}
-	//Есть ещё вариант, если заключена символьная...
+	//Р•СЃС‚СЊ РµС‰С‘ РІР°СЂРёР°РЅС‚, РµСЃР»Рё Р·Р°РєР»СЋС‡РµРЅР° СЃРёРјРІРѕР»СЊРЅР°СЏ...
 
-	//Находим ближайшую к центру
+	//РќР°С…РѕРґРёРј Р±Р»РёР¶Р°Р№С€СѓСЋ Рє С†РµРЅС‚СЂСѓ
 	if (strength_carrier_hz_ < 1) {
 		double closest_hz = 0;
 		{

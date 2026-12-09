@@ -1,4 +1,4 @@
-﻿#include "scope_analyzer_window.h"
+#include "scope_analyzer_window.h"
 
 #include "GUI/Charts/ChartInterface.h"
 #include "Utilities/parse_tools.h"

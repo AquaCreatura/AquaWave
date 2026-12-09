@@ -4,10 +4,20 @@
 #include <QtCore/qdir.h>
 #include <QtCore/qfile.h>
 #include <QtCore/qjsondocument.h>
+#include <QtCore/qsettings.h>
 #include <QtCore/qstandardpaths.h>
 
 namespace aqua
 {
+	// QSettings keys for the two paths that are persisted today. The scheme/file
+	// paths live in QSettings (registry on Windows); the JSON file store behind
+	// Get()/Set()/Flush() below is kept as future potential and is currently
+	// unused by these accessors.
+	namespace
+	{
+		const QString kQsCurrentScheme    = QStringLiteral("scheme/current");
+		const QString kQsLastSuccessFile  = QStringLiteral("file/lastSuccess");
+	}
 	AquaDatabase& AquaDatabase::Instance()
 	{
 		static AquaDatabase instance;
@@ -38,22 +48,22 @@ namespace aqua
 
 	QString AquaDatabase::GetCurrentScheme() const
 	{
-		return Get(QString::fromLatin1(kKeyCurrentScheme));
+		return QSettings().value(kQsCurrentScheme, QString()).toString();
 	}
 
 	void AquaDatabase::SetCurrentScheme(const QString& path)
 	{
-		Set(QString::fromLatin1(kKeyCurrentScheme), path);
+		QSettings().setValue(kQsCurrentScheme, path);
 	}
 
 	QString AquaDatabase::GetLastSuccessFilePath() const
 	{
-		return Get(QString::fromLatin1(kKeyLastSuccessFile));
+		return QSettings().value(kQsLastSuccessFile, QString()).toString();
 	}
 
 	void AquaDatabase::SetLastSuccessFilePath(const QString& path)
 	{
-		Set(QString::fromLatin1(kKeyLastSuccessFile), path);
+		QSettings().setValue(kQsLastSuccessFile, path);
 	}
 
 	void AquaDatabase::Load()

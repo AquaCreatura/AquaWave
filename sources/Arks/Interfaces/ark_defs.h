@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef ARK_DEFINES
 #define ARK_DEFINES
 

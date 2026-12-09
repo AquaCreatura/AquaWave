@@ -1,4 +1,4 @@
-﻿#include "qt_utility.h"
+#include "qt_utility.h"
 
 #include <QIcon>
 

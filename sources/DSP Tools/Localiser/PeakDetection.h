@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "DSP Tools/Pipelines/BasePipes.h"
 #include "Interfaces/special_defs/spectral_viewer_defs.h"
 

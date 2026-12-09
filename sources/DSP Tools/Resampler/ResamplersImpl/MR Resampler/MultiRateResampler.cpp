@@ -1,4 +1,4 @@
-﻿#include "MultiRateResampler.h"
+#include "MultiRateResampler.h"
 
 #include <algorithm>
 

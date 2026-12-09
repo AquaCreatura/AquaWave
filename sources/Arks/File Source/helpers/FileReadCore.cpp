@@ -1,4 +1,5 @@
-﻿#include "FileReadCore.h"
+#include "Utilities/aqua_log.h"
+#include "FileReadCore.h"
 
 #include <qdebug.h>
 
@@ -27,7 +28,7 @@ bool FileReader::SetFileParams(const FileSourceDescription &params) {
 
     ifstream_.open(params.file_name_.toLocal8Bit().constData(), std::ios::binary | std::ios::ate);
     if (!ifstream_.is_open()) {
-        qDebug() << "Error: Could not open file " << params.file_name_ ;
+        AQUA_LOG_ERROR(file) << "Error: Could not open file " << params.file_name_ ;
         return false; // Ошибка открытия файла
     }
 
@@ -46,13 +47,13 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
     read_data.clear();
 
     if (!ifstream_.is_open()) {
-        qDebug() << "Error: File is not open for reading." ;
+        AQUA_LOG_ERROR(file) << "Error: File is not open for reading." ;
         return false;
     }
 
     size_t sample_size = GetSampleSize(data_type_);
     if (sample_size == 0) {
-        qDebug() << "Error: Unsupported data type for reading." ;
+        AQUA_LOG_ERROR(file) << "Error: Unsupported data type for reading." ;
         return false;
     }
 
@@ -63,7 +64,7 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
     // Вычисляем фактическое количество сэмплов, которое можно прочитать
     size_t actual_read_samples = 0;
     if (start_sample >= file_size_samples_) {
-        qDebug() << "Warning: Start sample " << start_sample << " is beyond file size " << file_size_samples_ << "." ;
+        AQUA_LOG_WARN(file) << "Warning: Start sample " << start_sample << " is beyond file size " << file_size_samples_ << "." ;
         return false; // Начальный сэмпл за пределами файла
     } else {
         size_t available_samples = file_size_samples_ - start_sample;
@@ -79,7 +80,7 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
 
     ifstream_.seekg(start_sample * sample_size + last_params_.first_sample_offset, std::ios::beg);
     if (ifstream_.fail()) {
-        qDebug() << "Error: Failed to seek to position " << start_sample * sample_size << " bytes." ;
+        AQUA_LOG_ERROR(file) << "Error: Failed to seek to position " << start_sample * sample_size << " bytes." ;
         read_data.clear();
         return false; // Ошибка позиционирования
     }
@@ -89,7 +90,7 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
     // Проверяем, сколько байт было фактически прочитано
     std::streamsize bytes_gcount = ifstream_.gcount();
     if (bytes_gcount != static_cast<std::streamsize>(bytes_to_read)) {
-        qDebug() << "Warning: Expected to read " << bytes_to_read << " bytes, but read " << bytes_gcount << " bytes." ;
+        AQUA_LOG_WARN(file) << "Warning: Expected to read " << bytes_to_read << " bytes, but read " << bytes_gcount << " bytes." ;
         size_t full_samples_read = static_cast<size_t>(bytes_gcount) / sample_size;
         read_data.resize(full_samples_read * sample_size); // Обрезать буфер, если прочитано меньше
         return false; // Частичное чтение или ошибка чтения
@@ -147,7 +148,7 @@ bool FileReader::GetDataAround(const double ratio_point, const size_t data_size,
     }
 
     if (!IsFileReady()) {
-        qDebug() << "Error: File is not ready for GetDataAround." ;
+        AQUA_LOG_ERROR(file) << "Error: File is not ready for GetDataAround." ;
         return false;
     }
 
@@ -182,11 +183,11 @@ bool FileReader::GetDataAround(const double ratio_point, const size_t data_size,
 
 bool StreamReader::Init(const size_t start_sample, const size_t total_samples) {
     if (!ifstream_.is_open()) {
-        qDebug() << "Error: File not open. Call FileReader::SetFileParams() first." ;
+        AQUA_LOG_ERROR(file) << "Error: File not open. Call FileReader::SetFileParams() first." ;
         return false;
     }
     if (start_sample >= file_size_samples_) {
-        qDebug() << "Error: Start position " << start_sample << " is beyond file size " << file_size_samples_ << "." ;
+        AQUA_LOG_ERROR(file) << "Error: Start position " << start_sample << " is beyond file size " << file_size_samples_ << "." ;
         return false;
     }
 
@@ -195,7 +196,7 @@ bool StreamReader::Init(const size_t start_sample, const size_t total_samples) {
     size_t effective_total_samples = total_samples;
     if (start_sample + total_samples > file_size_samples_) {
         effective_total_samples = file_size_samples_ - start_sample;
-        qDebug() << "Warning: Requested total samples (" << total_samples << ") from start " << start_sample
+        AQUA_LOG_WARN(file) << "Warning: Requested total samples (" << total_samples << ") from start " << start_sample
                   << " exceed file size (" << file_size_samples_ << "). Truncating to " << effective_total_samples << " samples." ;
     }
 
@@ -209,7 +210,7 @@ bool StreamReader::Init(const size_t start_sample, const size_t total_samples) {
 
 bool StreamReader::InitStartEndRatio(const Limits<double>& time_bounds) {
     if (!ifstream_.is_open()) {
-        qDebug() << "Error: File not open";
+        AQUA_LOG_ERROR(file) << "Error: File not open";
         return false;
     }
 
@@ -248,7 +249,7 @@ bool StreamReader::ReadStream(std::vector<uint8_t>& vec, const size_t block_size
 
     const size_t sample_size = GetSampleSize(data_type_);
     if (sample_size == 0) {
-        qDebug() << "Error: Unsupported data type for stream reading." ;
+        AQUA_LOG_ERROR(file) << "Error: Unsupported data type for stream reading." ;
         is_initialized_ = false;
         return false;
     }

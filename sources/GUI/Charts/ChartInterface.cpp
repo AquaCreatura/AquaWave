@@ -1,6 +1,9 @@
-﻿#include "ChartInterface.h"
+#include "ChartInterface.h"
 
 #include "GUI/Tools/gui_worker.h"
+#include "Utilities/ThemeManager.h"
+
+#include <QPointer>
 
 ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder> selection_holder, ChartDomainType passed_domain) :
     QWidget(parent), scale_info_(passed_domain), axis_man_(scale_info_), bg_image_(scale_info_), selection_drawer_(scale_info_),
@@ -16,12 +19,13 @@ ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder>
 	SetVerticalSuffix("power");
     connect(&redraw_timer_, &QTimer::timeout, this, QOverload<>::of(&ChartInterface::update));
 
-    SetBackgroundImages(
-        ":/AquaWave/sources/GUI/External/background/black_mountain.jpg",
-        ":/AquaWave/sources/GUI/External/background/cutted_clouds.jpg"
-    );
-	//cutted_sky.png"
-	EnableDarkMode(false);
+    // Single base artwork; ImageBG tints it lighter (light theme) / darker (dark theme).
+    SetBackgroundImage(":/AquaWave/sources/GUI/External/background/cutted_clouds.jpg");
+
+	// Follow the active theme and update live on switch.
+	QPointer<ChartInterface> self(this);
+	aqua::ThemeManager::instance().addListener([self](aqua::Theme t) { if (self) self->EnableDarkMode(t == aqua::Theme::Dark); });
+	EnableDarkMode(aqua::ThemeManager::instance().isDark());
 	layout_ = new QVBoxLayout(this);
 }
 

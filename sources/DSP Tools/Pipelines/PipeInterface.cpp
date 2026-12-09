@@ -1,4 +1,4 @@
-﻿#include "PipeInterface.h"
+#include "PipeInterface.h"
 
 using namespace pipes;
 

@@ -1,4 +1,4 @@
-﻿// FarrowInterpolator.cpp
+// FarrowInterpolator.cpp
 #include "FarrowInterpolator.h"
 
 #include <algorithm>

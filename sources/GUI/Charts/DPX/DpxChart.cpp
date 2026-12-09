@@ -1,4 +1,4 @@
-﻿#include "DpxChart.h"
+#include "DpxChart.h"
 
 ChartDPX::ChartDPX(QWidget * parrent, ChartDomainType domain, std::shared_ptr<SelectionHolder> selection_holder):
     ChartInterface(parrent, selection_holder, domain), tiler_(scale_info_)

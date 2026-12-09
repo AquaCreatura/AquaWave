@@ -1,4 +1,4 @@
-﻿#ifndef RESAMPLER_TOOLS
+#ifndef RESAMPLER_TOOLS
 #define RESAMPLER_TOOLS
 #pragma once
 #include "../../basic/filter_tools.h"

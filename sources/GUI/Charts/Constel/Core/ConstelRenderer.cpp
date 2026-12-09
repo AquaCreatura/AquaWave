@@ -1,4 +1,4 @@
-﻿#include "ConstelRenderer.h"
+#include "ConstelRenderer.h"
 
 #include "GUI/Tools/gui_conversions.h"
 

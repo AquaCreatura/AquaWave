@@ -1,0 +1,48 @@
+name: build
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Qt 5.14.2 (msvc2017_64) via aqt
+        run: |
+          python -m pip install --upgrade pip aqtinstall
+          aqt install-qt windows desktop 5.14.2 win64_msvc2017_64 -O C:\Qt
+          # Qt 5.14.2 open-source; if a mirror build is flagged Enterprise,
+          # force the edition so qmake does not run the commercial license check.
+          $pri = "C:\Qt\5.14.2\msvc2017_64\mkspecs\qconfig.pri"
+          (Get-Content $pri) -replace 'QT_EDITION =.*','QT_EDITION = OpenSource' -replace 'QT_LICHECK =.*','QT_LICHECK =' | Set-Content $pri
+
+      - name: Install Intel oneAPI Base Toolkit (IPP + TBB)
+        run: winget install --id Intel.OneAPI.BaseToolkit -e --accept-package-agreements --accept-source-agreements --silent
+
+      - name: Configure (CMake)
+        run: >
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          -DQTDIR="C:/Qt/5.14.2/msvc2017_64"
+          -DONEAPI_ROOT="C:/Program Files (x86)/Intel/oneAPI"
+
+      - name: Build (Debug)
+        run: cmake --build build --config Debug --parallel
+
+      - name: Smoke test (console)
+        run: |
+          $env:PATH = "C:\Qt\5.14.2\msvc2017_64\bin;C:\Program Files (x86)\Intel\oneAPI\tbb\latest\bin;C:\Program Files (x86)\Intel\oneAPI\compiler\latest\bin;build\third_party\qwindowkit\out\bin\Debug;" + $env:PATH
+          .\build\Debug\AquaWave.exe --help

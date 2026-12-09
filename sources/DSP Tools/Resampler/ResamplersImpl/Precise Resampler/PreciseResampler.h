@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../../tools/resampler_tools.h"
 #include "../ResamperInterface.h"
 #include "Interpolator/FarrowInterpolator.h"

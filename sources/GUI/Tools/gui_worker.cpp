@@ -1,4 +1,4 @@
-﻿#include "gui_worker.h"
+#include "gui_worker.h"
 
 #include <algorithm>
 #include <math.h>

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <qdialog.h>
 #include "ui_file_saved_dialog.h"
 #include "ui_selection_writer_window.h"

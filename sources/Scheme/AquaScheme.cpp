@@ -38,8 +38,13 @@ namespace scheme
 		if (!current.isEmpty() && QFile::exists(current) && OpenScheme(current))
 			return;
 
-		// Fall back to a default scheme file in the writable scheme directory if
-		// one exists, otherwise start from a brand new (unsaved) default scheme.
+		// Fall back to the auto-saved working scheme, then a default scheme file
+		// in the writable scheme directory, otherwise start from a brand new
+		// (unsaved) default scheme.
+		const QString working = aqua::SchemeDirectory() + QStringLiteral("/current.json");
+		if (QFile::exists(working) && OpenScheme(working))
+			return;
+
 		const QString fallback = aqua::SchemeDirectory() + QStringLiteral("/scheme.json");
 		if (QFile::exists(fallback) && OpenScheme(fallback))
 			return;
@@ -57,6 +62,12 @@ namespace scheme
 
 		graph_ = std::move(loaded);
 		path_ = path;
+		transient_ = false;
+
+		// Restore the auto-save preference stored with the scheme.
+		autosave_ = graph_.autosave;
+		if (window_)
+			window_->SetAutoSave(autosave_);
 
 		for (const auto& node : graph_.nodes)
 			BuildNode(node);
@@ -75,6 +86,8 @@ namespace scheme
 	{
 		ClearRuntime();
 		path_.clear();
+		transient_ = false;
+		graph_.autosave = autosave_;
 		aqua::AquaDatabase::Instance().SetCurrentScheme(QString());
 
 		for (const auto& node : graph_.nodes)
@@ -91,6 +104,11 @@ namespace scheme
 		// file was opened straight from the command line): it is needed later
 		// if the user decides to save this scheme.
 		aqua::AquaDatabase::Instance().Initialize();
+
+		// A scheme built for an opened file is transient: it is deliberately not
+		// tied to any file and never autosaved, so it cannot clobber the user's
+		// saved working scheme.
+		transient_ = true;
 
 		// Remove the existing nodes through the normal path so listeners (tabs,
 		// storage) are notified before the objects are destroyed.
@@ -367,8 +385,16 @@ namespace scheme
 
 	void AquaScheme::MaybeSave()
 	{
-		if (autosave_)
-			SaveScheme();
+		if (!autosave_ || transient_)
+			return;
+
+		// A normal working scheme with no explicit path is persisted to a
+		// dedicated default file so it survives restarts (reloaded via the
+		// database on the next launch).
+		if (path_.isEmpty())
+			path_ = aqua::SchemeDirectory() + QStringLiteral("/current.json");
+
+		SaveScheme();
 	}
 
 	std::string AquaScheme::UniqueNodeId(aqua::ArkType type) const
@@ -504,7 +530,12 @@ namespace scheme
 	void AquaScheme::OnAutoSaveChanged(bool enabled)
 	{
 		autosave_ = enabled;
+		graph_.autosave = enabled;
 		if (enabled)
 			MaybeSave();
+		else if (!path_.isEmpty())
+			// Turning the preference off is itself a deliberate change worth
+			// recording, so persist it once even though autosave is now disabled.
+			SaveScheme();
 	}
 }

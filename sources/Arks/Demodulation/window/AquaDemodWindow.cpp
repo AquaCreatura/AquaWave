@@ -1,4 +1,4 @@
-﻿#include "AquaDemodWindow.h"
+#include "AquaDemodWindow.h"
 
 #include "DSP Tools/Modem/ModulationPoints.h"
 

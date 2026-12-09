@@ -7,6 +7,7 @@
 #include "GUI/External/Window/QMainMenuHelper.h"
 #include "GUI/External/Window/image_shower.h"
 #include "Utilities/qt_utility.h"
+#include "Utilities/ThemeManager.h"
 #include "Arks/Interfaces/ark_interface.h"
 
 MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
@@ -27,9 +28,9 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     m_menuHelper = new QMainMenuHelper(this);
     m_menuHelper->createMenuBar(this);
 
-    QFile style_file(":/AquaWave/sources/GUI/External/Themes/light_scheme.qss");
-    if (style_file.open(QFile::ReadOnly))
-        setStyleSheet(style_file.readAll());
+    // Global theme (persisted user choice) is owned by ThemeManager.
+    aqua::ThemeManager::instance().addListener([this](aqua::Theme) { RefreshTabIcons(); });
+    aqua::ThemeManager::instance().applySaved();
 
     connect(ui.main_tab_widget, &QTabWidget::currentChanged, this, [this](int) {
         ApplyTabState();
@@ -52,8 +53,6 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
         m_scheme.Initialize();
     else
         m_scheme.NewFileScheme();
-
-    qApp->setStyleSheet(styleSheet());
 
     SetSourceFileName(file_path);
 
@@ -150,10 +149,8 @@ void MainAquaWindow::AddPage(const QString& node_id, QWidget* widget, const Page
 
     m_pages[node_id] = page;
 
-    QIcon icon = buildButtonIcon(
-        page.icon_path, page.icon_path,
-        page.icon_path, page.icon_path,
-        page.icon_path);
+    const QString themed = aqua::ThemeManager::instance().themedIcon(page.icon_path);
+    QIcon icon = buildButtonIcon(themed, themed, themed, themed, themed);
     ui.main_tab_widget->addTab(widget, icon, page.title);
 
     ApplyTabState();
@@ -183,6 +180,19 @@ void MainAquaWindow::ApplyTabState()
                                            : aqua::DoveParrent::kDeactivate);
         if (page.second.post_dove)
             page.second.post_dove(dove);
+    }
+}
+
+void MainAquaWindow::RefreshTabIcons()
+{
+    for (auto& node_page : m_pages)
+    {
+        Page& page = node_page.second;
+        const int index = ui.main_tab_widget->indexOf(page.widget);
+        if (index < 0)
+            continue;
+        const QString themed = aqua::ThemeManager::instance().themedIcon(page.icon_path);
+        ui.main_tab_widget->setTabIcon(index, buildButtonIcon(themed, themed, themed, themed, themed));
     }
 }
 

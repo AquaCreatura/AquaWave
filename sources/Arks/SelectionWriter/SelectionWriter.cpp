@@ -1,4 +1,5 @@
-﻿#include "SelectionWriter.h"
+#include "Utilities/aqua_log.h"
+#include "SelectionWriter.h"
 
 #include "Arks/Interfaces/special_defs/file_souce_defs.h"
 #include "Arks/Interfaces/special_defs/file_writer_defs.h"
@@ -24,7 +25,7 @@ file_writer::SelectionWriter::SelectionWriter()
 }
 file_writer::SelectionWriter::~SelectionWriter()
 {
-	qDebug() << "Selection writer destroyed! \n";
+	AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
 bool file_writer::SelectionWriter::SendData(aqua::DataInfo const & data_info) //Вызывается асинхронно не в потоке GUI

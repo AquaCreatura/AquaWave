@@ -1,4 +1,5 @@
-﻿#include "SpectrumDPX.h"
+#include "Utilities/aqua_log.h"
+#include "SpectrumDPX.h"
 
 #include "special_defs/analyzer_defs.h"
 
@@ -61,7 +62,7 @@ dpx_core::SpectrumDpx::SpectrumDpx(kDpxChartType chart_type)
 
 dpx_core::SpectrumDpx::~SpectrumDpx()
 {
-	qDebug() << "Dpx spectrum destroyed! \n";
+	AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
 // Отправляет данные для обработки спектра и отображения.

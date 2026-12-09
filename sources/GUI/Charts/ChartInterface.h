@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "GUI/Tools/Chart drawers/AxisPainter.h"
 #include "GUI/Tools/Chart drawers/ImageBackGround.h"
 #include "GUI/Tools/Chart drawers/SelectionDrawer.h"

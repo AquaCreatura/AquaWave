@@ -23,6 +23,7 @@ int main(int argc, char *argv[])
 
     QApplication a(argc, argv);
 	// Names the standard writable data location (schemes, AquaWave.db).
+	QCoreApplication::setOrganizationName(QStringLiteral("AquaCreatura"));
 	QCoreApplication::setApplicationName(QStringLiteral("AquaWave"));
 	QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     const auto cur_icon = QIcon(":/AquaWave/wave.png");
@@ -31,12 +32,12 @@ int main(int argc, char *argv[])
     QString file_path;
 	if (argc >= 2) {
 		file_path = QString::fromLocal8Bit(argv[1]);
-		//Надо просто передавать %P%N
-		{// Стучимся в Total Commander за активным путем
+		//РќР°РґРѕ РїСЂРѕСЃС‚Рѕ РїРµСЂРµРґР°РІР°С‚СЊ %P%N
+		{// РЎС‚СѓС‡РёРјСЃСЏ РІ Total Commander Р·Р° Р°РєС‚РёРІРЅС‹Рј РїСѓС‚РµРј
 			wchar_t b[512] = { 0 };
 			GetWindowTextW((HWND)SendMessage(FindWindowA("TTOTAL_CMD", nullptr), 1074, 21, 0), b, 512);
 			QString tcDir = QString::fromWCharArray(b).split('>')[0].remove('*').trimmed();
-			// 3. Если путь из TC получен — склеиваем его с именем файла, иначе — берем дефолтный абсолютный путь
+			// 3. Р•СЃР»Рё РїСѓС‚СЊ РёР· TC РїРѕР»СѓС‡РµРЅ вЂ” СЃРєР»РµРёРІР°РµРј РµРіРѕ СЃ РёРјРµРЅРµРј С„Р°Р№Р»Р°, РёРЅР°С‡Рµ вЂ” Р±РµСЂРµРј РґРµС„РѕР»С‚РЅС‹Р№ Р°Р±СЃРѕР»СЋС‚РЅС‹Р№ РїСѓС‚СЊ
 			file_path = tcDir.isEmpty() ? QFileInfo(file_path).absoluteFilePath() : QDir(tcDir).absoluteFilePath(file_path);
 		}
 	}

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "constel_defs.h"
 
 #include <qpixmap.h>

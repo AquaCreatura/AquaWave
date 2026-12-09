@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "aqua_defines.h"
 
 #include <qimage.h>

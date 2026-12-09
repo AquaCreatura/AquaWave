@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Core/ConstelCore.h"
 #include "GUI/Tools/Chart drawers/ImageBackGround.h"
 

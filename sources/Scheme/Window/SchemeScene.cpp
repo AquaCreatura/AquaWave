@@ -1,6 +1,7 @@
 #include "SchemeScene.h"
 
 #include "SchemeStyle.h"
+#include "Utilities/ThemeManager.h"
 
 #include <QtCore/qpair.h>
 #include <QtCore/qstringlist.h>
@@ -8,6 +9,7 @@
 #include <QtGui/qpainter.h>
 
 #include <algorithm>
+#include <QPointer>
 #include <QtGui/qpainterpath.h>
 #include <QtGui/qpen.h>
 #include <QtWidgets/qgraphicsitem.h>
@@ -34,7 +36,24 @@ namespace scheme
 		: QGraphicsScene(parent)
 	{
 		setSceneRect(0.0, 0.0, style::kSceneBaseWidth, style::kSceneBaseHeight);
+		style::ApplyTheme(aqua::ThemeManager::instance().isDark());
 		setBackgroundBrush(style::kBackground);
+
+		// Follow the active theme live: recolour the palette, refresh the canvas
+		// background and repaint every node/link. QPointer guards against the
+		// scene being destroyed while the listener is still registered.
+		QPointer<SchemeScene> self(this);
+		aqua::ThemeManager::instance().addListener([self](aqua::Theme t) {
+			if (!self)
+				return;
+			const bool dark = (t == aqua::Theme::Dark);
+			style::ApplyTheme(dark);
+			self->setBackgroundBrush(style::kBackground);
+			// Node icons are theme-specific (light/dark glyph variants).
+			for (SchemeNodeItem* node : self->node_items_)
+				node->ReloadIcon();
+			self->update();
+		});
 	}
 
 	void SchemeScene::SetGraph(SchemeGraph* graph)
@@ -110,9 +129,9 @@ namespace scheme
 
 	void SchemeScene::ShrinkSceneToNodes(bool expand_only)
 	{
-		// Пока идёт активный drag любого item, менять sceneRect в меньшую
-		// сторону нельзя: view клампит scroll и нод «уезжает» от курсора
-		// (это же и причина падения — setSceneRect из mouseMove/Release).
+		// РџРѕРєР° РёРґС‘С‚ Р°РєС‚РёРІРЅС‹Р№ drag Р»СЋР±РѕРіРѕ item, РјРµРЅСЏС‚СЊ sceneRect РІ РјРµРЅСЊС€СѓСЋ
+		// СЃС‚РѕСЂРѕРЅСѓ РЅРµР»СЊР·СЏ: view РєР»Р°РјРїРёС‚ scroll Рё РЅРѕРґ В«СѓРµР·Р¶Р°РµС‚В» РѕС‚ РєСѓСЂСЃРѕСЂР°
+		// (СЌС‚Рѕ Р¶Рµ Рё РїСЂРёС‡РёРЅР° РїР°РґРµРЅРёСЏ вЂ” setSceneRect РёР· mouseMove/Release).
 		if (mouseGrabberItem() != nullptr)
 			expand_only = true;
 

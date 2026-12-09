@@ -1,9 +1,12 @@
-﻿#pragma once
+#pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
 #include <iomanip>
+#include <limits>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -117,7 +120,7 @@ inline std::string gen_time_string(const std::string& comment = "") {
 }
 
 inline double GetPrecission(double value) {
-	return std::max(0., -1 * log10(value + std::numeric_limits<double>::epsilon()) + 3);
+	return std::max(0.0, -1.0 * std::log10(value + std::numeric_limits<double>::epsilon()) + 3.0);
 }
 
 inline std::string ValueToString(double v, int precision, const char* divider = ",") {

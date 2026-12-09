@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Utilities/utility_aqua.h"
 #include "Utilities/qt_utility.h"
 #include "GUI/Charts/Constel/ConstelChart.h"

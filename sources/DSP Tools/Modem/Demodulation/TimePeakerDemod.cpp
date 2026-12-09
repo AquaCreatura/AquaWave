@@ -1,4 +1,4 @@
-﻿#include "TimePeakerDemod.h"
+#include "TimePeakerDemod.h"
 
 #include <algorithm>
 #include <cmath>

@@ -11,5 +11,26 @@
         <file>button_images/stop_water_button.png</file>
         <file>button_images/refresh_water_button.png</file>
         <file>button_images/ok_water_button.png</file>
+        <file>button_images/light/graph.png</file>
+        <file>button_images/light/spectrum.png</file>
+        <file>button_images/light/analyze_icon.png</file>
+        <file>button_images/light/ccm_demod.png</file>
+        <file>button_images/light/waterfall.png</file>
+        <file>button_images/light/horizontal_extended.png</file>
+        <file>button_images/dark/graph.png</file>
+        <file>button_images/dark/spectrum.png</file>
+        <file>button_images/dark/analyze_icon.png</file>
+        <file>button_images/dark/ccm_demod.png</file>
+        <file>button_images/dark/waterfall.png</file>
+        <file>button_images/dark/horizontal_extended.png</file>
+        <file>button_images/save.png</file>
+        <file>button_images/new.png</file>
+        <file>button_images/open.png</file>
+        <file>button_images/light/save.png</file>
+        <file>button_images/light/new.png</file>
+        <file>button_images/light/open.png</file>
+        <file>button_images/dark/save.png</file>
+        <file>button_images/dark/new.png</file>
+        <file>button_images/dark/open.png</file>
     </qresource>
 </RCC>

@@ -47,6 +47,11 @@ namespace scheme
 			return false;
 
 		const QJsonObject root = document.object();
+		// Restore the auto-save preference; older files without the key default
+		// to the graph's current value (true for a freshly-constructed graph).
+		if (root.contains(Key("autosave")))
+			graph.autosave = root.value(Key("autosave")).toBool();
+
 		const QJsonArray nodes = root.value(Key("nodes")).toArray();
 		const QJsonArray links = root.value(Key("links")).toArray();
 		std::set<std::string> seen_ids;
@@ -128,6 +133,7 @@ namespace scheme
 		QJsonObject root;
 		root.insert(Key("nodes"), QJsonValue(nodes));
 		root.insert(Key("links"), QJsonValue(links));
+		root.insert(Key("autosave"), QJsonValue(graph.autosave));
 
 		QFile file(path);
 		if (!file.open(QFile::WriteOnly | QFile::Truncate))

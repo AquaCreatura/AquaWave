@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "GUI/gui_defs.h"
 
 #include <ipps.h>

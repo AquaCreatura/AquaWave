@@ -1,4 +1,4 @@
-﻿#include "freq_shifter.h"
+#include "freq_shifter.h"
 
 #include <vector>
 

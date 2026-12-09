@@ -27,8 +27,8 @@ namespace scheme
 	{
 		setRenderHint(QPainter::Antialiasing, true);
 		setRenderHint(QPainter::TextAntialiasing, true);
-		// Rubber band ðèñóåì ñàìè, ÷òîáû îí áûë ïðèâÿçàí ê êîîðäèíàòàì ñöåíû
-		// (âñòðîåííûé ðàáîòàåò â êîîðäèíàòàõ viewport'à è «ïëûâ¸ò» ïðè ïàíîðàìå).
+		// Rubber band Ñ€Ð¸ÑÑƒÐµÐ¼ ÑÐ°Ð¼Ð¸, Ñ‡Ñ‚Ð¾Ð±Ñ‹ Ð¾Ð½ Ð±Ñ‹Ð» Ð¿Ñ€Ð¸Ð²ÑÐ·Ð°Ð½ Ðº ÐºÐ¾Ð¾Ñ€Ð´Ð¸Ð½Ð°Ñ‚Ð°Ð¼ ÑÑ†ÐµÐ½Ñ‹
+		// (Ð²ÑÑ‚Ñ€Ð¾ÐµÐ½Ð½Ñ‹Ð¹ Ñ€Ð°Ð±Ð¾Ñ‚Ð°ÐµÑ‚ Ð² ÐºÐ¾Ð¾Ñ€Ð´Ð¸Ð½Ð°Ñ‚Ð°Ñ… viewport'Ð° Ð¸ Â«Ð¿Ð»Ñ‹Ð²Ñ‘Ñ‚Â» Ð¿Ñ€Ð¸ Ð¿Ð°Ð½Ð¾Ñ€Ð°Ð¼Ðµ).
 		setDragMode(QGraphicsView::NoDrag);
 		setRubberBandSelectionMode(Qt::IntersectsItemShape);
 		setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
@@ -61,9 +61,9 @@ namespace scheme
 		{
 			QGraphicsView::mousePressEvent(event);
 
-			// Êëèê ïî ïóñòîìó ìåñòó — ñòàðòóåì ñîáñòâåííûé rubber band,
-			// ïðèâÿçàííûé ê òî÷êå ñöåíû. Åñëè ïîä êóðñîðîì áûë àéòåì,
-			// îí óæå çàáðàë grabber, è rubber band íå íóæåí.
+			// ÐšÐ»Ð¸Ðº Ð¿Ð¾ Ð¿ÑƒÑÑ‚Ð¾Ð¼Ñƒ Ð¼ÐµÑÑ‚Ñƒ â€” ÑÑ‚Ð°Ñ€Ñ‚ÑƒÐµÐ¼ ÑÐ¾Ð±ÑÑ‚Ð²ÐµÐ½Ð½Ñ‹Ð¹ rubber band,
+			// Ð¿Ñ€Ð¸Ð²ÑÐ·Ð°Ð½Ð½Ñ‹Ð¹ Ðº Ñ‚Ð¾Ñ‡ÐºÐµ ÑÑ†ÐµÐ½Ñ‹. Ð•ÑÐ»Ð¸ Ð¿Ð¾Ð´ ÐºÑƒÑ€ÑÐ¾Ñ€Ð¾Ð¼ Ð±Ñ‹Ð» Ð°Ð¹Ñ‚ÐµÐ¼,
+			// Ð¾Ð½ ÑƒÐ¶Ðµ Ð·Ð°Ð±Ñ€Ð°Ð» grabber, Ð¸ rubber band Ð½Ðµ Ð½ÑƒÐ¶ÐµÐ½.
 			if (scene() && !scene()->mouseGrabberItem())
 			{
 				rubber_band_active_ = true;
@@ -87,9 +87,9 @@ namespace scheme
 			horizontalScrollBar()->setValue(pan_origin_.x() - delta.x());
 			verticalScrollBar()->setValue(pan_origin_.y() - delta.y());
 
-			// Rubber band àêòèâåí — ïåðåðèñîâûâàåì åãî îò ôèêñèðîâàííîé
-			// òî÷êè ñöåíû ê òåêóùåé ïîçèöèè ìûøè (mapToScene óæå ó÷èòûâàåò
-			// íîâûé scroll). Selection â ñöåíå îáíîâëÿåòñÿ êàæäûé êàäð.
+			// Rubber band Ð°ÐºÑ‚Ð¸Ð²ÐµÐ½ â€” Ð¿ÐµÑ€ÐµÑ€Ð¸ÑÐ¾Ð²Ñ‹Ð²Ð°ÐµÐ¼ ÐµÐ³Ð¾ Ð¾Ñ‚ Ñ„Ð¸ÐºÑÐ¸Ñ€Ð¾Ð²Ð°Ð½Ð½Ð¾Ð¹
+			// Ñ‚Ð¾Ñ‡ÐºÐ¸ ÑÑ†ÐµÐ½Ñ‹ Ðº Ñ‚ÐµÐºÑƒÑ‰ÐµÐ¹ Ð¿Ð¾Ð·Ð¸Ñ†Ð¸Ð¸ Ð¼Ñ‹ÑˆÐ¸ (mapToScene ÑƒÐ¶Ðµ ÑƒÑ‡Ð¸Ñ‚Ñ‹Ð²Ð°ÐµÑ‚
+			// Ð½Ð¾Ð²Ñ‹Ð¹ scroll). Selection Ð² ÑÑ†ÐµÐ½Ðµ Ð¾Ð±Ð½Ð¾Ð²Ð»ÑÐµÑ‚ÑÑ ÐºÐ°Ð¶Ð´Ñ‹Ð¹ ÐºÐ°Ð´Ñ€.
 			if (rubber_band_active_)
 			{
 				rubber_current_scene_ = mapToScene(event->pos());
@@ -101,8 +101,8 @@ namespace scheme
 				return;
 			}
 
-			// Ïåðåòàñêèâàíèå íîäà ïðè ïàíîðàìå: ïðîáðàñûâàåì, òîëüêî åñëè
-			// â ñöåíå åñòü grabber (èíà÷å íå÷åãî «äâèãàòü»).
+			// ÐŸÐµÑ€ÐµÑ‚Ð°ÑÐºÐ¸Ð²Ð°Ð½Ð¸Ðµ Ð½Ð¾Ð´Ð° Ð¿Ñ€Ð¸ Ð¿Ð°Ð½Ð¾Ñ€Ð°Ð¼Ðµ: Ð¿Ñ€Ð¾Ð±Ñ€Ð°ÑÑ‹Ð²Ð°ÐµÐ¼, Ñ‚Ð¾Ð»ÑŒÐºÐ¾ ÐµÑÐ»Ð¸
+			// Ð² ÑÑ†ÐµÐ½Ðµ ÐµÑÑ‚ÑŒ grabber (Ð¸Ð½Ð°Ñ‡Ðµ Ð½ÐµÑ‡ÐµÐ³Ð¾ Â«Ð´Ð²Ð¸Ð³Ð°Ñ‚ÑŒÂ»).
 			if ((event->buttons() & (Qt::LeftButton | Qt::MiddleButton)) &&
 				scene() && scene()->mouseGrabberItem())
 				QGraphicsView::mouseMoveEvent(event);
@@ -129,8 +129,8 @@ namespace scheme
 	{
 		if (event->button() == Qt::RightButton && panning_)
 		{
-			// Îòïóñêàíèå ïðàâîé ÍÅ òðîãàåò rubber band — ïðîäîëæàåì
-			// ðèñîâàòü åãî, ïîêà çàæàòà ëåâàÿ.
+			// ÐžÑ‚Ð¿ÑƒÑÐºÐ°Ð½Ð¸Ðµ Ð¿Ñ€Ð°Ð²Ð¾Ð¹ ÐÐ• Ñ‚Ñ€Ð¾Ð³Ð°ÐµÑ‚ rubber band â€” Ð¿Ñ€Ð¾Ð´Ð¾Ð»Ð¶Ð°ÐµÐ¼
+			// Ñ€Ð¸ÑÐ¾Ð²Ð°Ñ‚ÑŒ ÐµÐ³Ð¾, Ð¿Ð¾ÐºÐ° Ð·Ð°Ð¶Ð°Ñ‚Ð° Ð»ÐµÐ²Ð°Ñ.
 			panning_ = false;
 			viewport()->unsetCursor();
 			event->accept();
@@ -178,13 +178,13 @@ namespace scheme
 		QPainterPath path;
 		path.addRect(rect);
 
-		// Qt::KeyboardModifiers íåëüçÿ ïåðåäàòü íàïðÿìóþ: âòîðîé àðãóìåíò
-		// setSelectionArea äîëæåí áûòü Qt::ItemSelectionOperation.
-		// Ctrl ýêâèâàëåíòåí äîáàâëåíèþ ê âûäåëåíèþ, èíà÷å — çàìåíà.
+		// Qt::KeyboardModifiers Ð½ÐµÐ»ÑŒÐ·Ñ Ð¿ÐµÑ€ÐµÐ´Ð°Ñ‚ÑŒ Ð½Ð°Ð¿Ñ€ÑÐ¼ÑƒÑŽ: Ð²Ñ‚Ð¾Ñ€Ð¾Ð¹ Ð°Ñ€Ð³ÑƒÐ¼ÐµÐ½Ñ‚
+		// setSelectionArea Ð´Ð¾Ð»Ð¶ÐµÐ½ Ð±Ñ‹Ñ‚ÑŒ Qt::ItemSelectionOperation.
+		// Ctrl ÑÐºÐ²Ð¸Ð²Ð°Ð»ÐµÐ½Ñ‚ÐµÐ½ Ð´Ð¾Ð±Ð°Ð²Ð»ÐµÐ½Ð¸ÑŽ Ðº Ð²Ñ‹Ð´ÐµÐ»ÐµÐ½Ð¸ÑŽ, Ð¸Ð½Ð°Ñ‡Ðµ â€” Ð·Ð°Ð¼ÐµÐ½Ð°.
 		const Qt::ItemSelectionOperation op =
 			(mods & Qt::ControlModifier) ? Qt::AddToSelection : Qt::ReplaceSelection;
 
-		// Ïåðåãðóçêà: (path, selectionOperation, mode, deviceTransform)
+		// ÐŸÐµÑ€ÐµÐ³Ñ€ÑƒÐ·ÐºÐ°: (path, selectionOperation, mode, deviceTransform)
 		scene()->setSelectionArea(path, op, Qt::IntersectsItemShape, QTransform());
 	}
 

@@ -1,4 +1,5 @@
-﻿#include "ScopeAnalyzer.h"
+#include "Utilities/aqua_log.h"
+#include "ScopeAnalyzer.h"
 
 #include "Arks/Demodulation/AquaDemod.h"
 #include "Elements/DPX Spectrum/SpectrumDPX.h"
@@ -66,7 +67,7 @@ ScopeAnalyzer::~ScopeAnalyzer()
 		if (auto aqua_demod = std::dynamic_pointer_cast<demodulator::AquaDemod>(demod->second))
 			aqua_demod->PostDove(std::make_shared<DoveParrent>(DoveParrent::kStop));
 	}
-	qDebug() << "Scope analyzer destroyed! \n";
+	AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
 bool ScopeAnalyzer::SendData(aqua::DataInfo const & passed_unit)
@@ -84,7 +85,7 @@ bool ScopeAnalyzer::SendData(aqua::DataInfo const & passed_unit)
 		auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - last_time).count();
 
 		if (elapsed >= 1) {
-			qDebug() << "SendData calls per second:" << call_count << "\n";
+			AQUA_LOG_INFO(ark) << "SendData calls per second:" << call_count << "\n";
 			call_count = 0;
 			last_time = now;
 		}

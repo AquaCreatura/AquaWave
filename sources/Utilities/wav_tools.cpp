@@ -1,4 +1,4 @@
-﻿#include "wav_tools.h"
+#include "wav_tools.h"
 
 #include <fstream>
 

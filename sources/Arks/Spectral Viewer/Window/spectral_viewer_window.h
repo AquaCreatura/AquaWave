@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Arks/Interfaces/ark_interface.h"
 
 #include <qbuttongroup.h>
@@ -32,6 +32,7 @@ namespace spectral_viewer {
         bool eventFilter(QObject* obj, QEvent* event) override;
         void UpdateFFtCombobox(int max_order, int cur_fft_order);
         void SetupSideMenu();
+        void ApplySideThemeIcons();
         void AnimateWidth(int target_width);
         void resizeEvent(QResizeEvent* event) override;
     private:

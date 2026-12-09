@@ -1,10 +1,12 @@
-﻿#include "spectral_viewer_window.h"
+#include "spectral_viewer_window.h"
 
 #include "GUI/Charts/ChartInterface.h"
 #include "Utilities/parse_tools.h"
+#include "Utilities/ThemeManager.h"
 
 #include <qshortcut.h>
 #include <qtimer.h>
+#include <QPointer>
 
 using namespace spectral_viewer;
 
@@ -92,14 +94,16 @@ void SpectralViewerWindow::SwitchTo(ChartType type)
 
 void SpectralViewerWindow::SetupSideMenu()
 {
-    ui_.extend_frame_button->setIcon(QIcon(":/buttons/button_images/horizontal_extended.png"));
+    // Theme-aware side icons; re-applied live on theme change (guarded against
+    // this window being destroyed first).
+    ApplySideThemeIcons();
+
     ui_.extend_frame_button->setIconSize(QSize(20, 20));
-
-    ui_.spectrgoram_side_pushbutton->setIcon(QIcon(":/buttons/button_images/waterfall.png"));
     ui_.spectrgoram_side_pushbutton->setIconSize(QSize(20, 20));
-
-    ui_.analysis_side_pushbutton->setIcon(QIcon(":/buttons/button_images/graph.png"));
     ui_.analysis_side_pushbutton->setIconSize(QSize(20, 20));
+
+    QPointer<SpectralViewerWindow> self(this);
+    aqua::ThemeManager::instance().addListener([self](aqua::Theme) { if (self) self->ApplySideThemeIcons(); });
 
     ui_.verticalFrame->installEventFilter(this);
 
@@ -123,6 +127,14 @@ void SpectralViewerWindow::SetupSideMenu()
     ui_.verticalFrame->setMaximumWidth(kCollapsedWidth);
     ui_.spectrgoram_side_pushbutton->setText(QString());
     ui_.analysis_side_pushbutton->setText(QString());
+}
+
+void SpectralViewerWindow::ApplySideThemeIcons()
+{
+    auto& tm = aqua::ThemeManager::instance();
+    ui_.extend_frame_button->setIcon(QIcon(tm.themedIcon(":/buttons/button_images/horizontal_extended.png")));
+    ui_.spectrgoram_side_pushbutton->setIcon(QIcon(tm.themedIcon(":/buttons/button_images/waterfall.png")));
+    ui_.analysis_side_pushbutton->setIcon(QIcon(tm.themedIcon(":/buttons/button_images/graph.png")));
 }
 
 void SpectralViewerWindow::SetMenuExpanded(bool expanded)

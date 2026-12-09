@@ -1,4 +1,4 @@
-﻿#include "special_defs/file_souce_defs.h"
+#include "special_defs/file_souce_defs.h"
 
 #include <qdialog.h>
 #include "ui_file_settings_dialog.h"

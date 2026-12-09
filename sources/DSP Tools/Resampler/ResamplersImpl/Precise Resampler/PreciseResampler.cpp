@@ -1,4 +1,4 @@
-﻿#include "PreciseResampler.h"
+#include "PreciseResampler.h"
 
 using namespace aqua_resampler;
 

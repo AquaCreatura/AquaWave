@@ -1,4 +1,4 @@
-﻿#include "Arks/Interfaces/special_defs/analyzer_defs.h"
+#include "Arks/Interfaces/special_defs/analyzer_defs.h"
 
 #include <map>
 #include <vector>

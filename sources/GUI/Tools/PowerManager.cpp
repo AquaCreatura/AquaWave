@@ -1,4 +1,4 @@
-﻿#include "PowerManager.h"
+#include "PowerManager.h"
 
 #include "Utilities/calc_tools.h"
 

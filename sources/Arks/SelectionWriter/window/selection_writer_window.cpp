@@ -1,4 +1,4 @@
-﻿#include "selection_writer_window.h"
+#include "selection_writer_window.h"
 
 #include "Utilities/qt_utility.h"
 

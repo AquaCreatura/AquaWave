@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include <Arks/Interfaces/special_defs/analyzer_defs.h>
 #include "GUI/Tools/CopyValueLabel.h"
 #include "Utilities/qt_utility.h"

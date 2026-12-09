@@ -41,6 +41,7 @@ private:
     void AddPage(const QString& node_id, QWidget* widget, const Page& page);
     void RemovePage(const QString& node_id);
     void ApplyTabState();
+    void RefreshTabIcons();
     void SetSourceFileName(const QString& file_path);
 
     ShipStorage m_storage;

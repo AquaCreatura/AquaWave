@@ -1,4 +1,4 @@
-﻿#include "ImageBackGround.h"
+#include "ImageBackGround.h"
 
 namespace aqua_gui
 {
@@ -6,32 +6,49 @@ namespace aqua_gui
 ImageBG::ImageBG(const ChartScaleInfo& scale_info)
     : scale_info_(scale_info)
 {
-	EnableDarkMode(true);
+	EnableDarkMode(false);
+}
+
+void ImageBG::ApplyThemeTint()
+{
+	if (original_image_.isNull())
+		return;
+	// Derive the displayed base from the untouched source, tinted for the theme:
+	//   light theme -> lighten (white veil), dark theme -> darken (black veil).
+	base_image_ = original_image_.convertToFormat(QImage::Format_ARGB32);
+	QPainter painter(&base_image_);
+	painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
+	const QColor tint = is_dark_mode_ ? QColor(0, 0, 0, 95)
+	                                  : QColor(255, 255, 255, 45);
+	painter.fillRect(base_image_.rect(), tint);
+	painter.end();
+	image_zoomer_.SetNewBase(&base_image_);
+	need_redraw_ = true;
 }
 
 void ImageBG::EnableDarkMode(const bool is_dark)
 {
 	is_dark_mode_ = is_dark;
-	const QString& target_path = is_dark ? dark_image_path_ : light_image_path_;
-	if (!target_path.isEmpty() && target_path != current_image_path_) {
-		LoadImage(target_path);
-		current_image_path_ = target_path;
-		need_redraw_ = true;
-	}
+	ApplyThemeTint();
 }
 
 void ImageBG::SetImagePaths(const QString& dark_path, const QString& light_path)
 {
 	dark_image_path_ = dark_path;
 	light_image_path_ = light_path;
-	EnableDarkMode(is_dark_mode_);
+	const QString& target_path = is_dark_mode_ ? dark_path : light_path;
+	if (!target_path.isEmpty() && target_path != current_image_path_) {
+		LoadImage(target_path);
+		current_image_path_ = target_path;
+	}
 }
 
 bool ImageBG::LoadImage(const QString& image_path)
 {
-    base_image_.load(image_path);
-    if (base_image_.isNull()) return false;
-    return image_zoomer_.SetNewBase(&base_image_);
+    original_image_ = QImage(image_path);
+    if (original_image_.isNull()) return false;
+    ApplyThemeTint();
+    return true;
 }
 
 bool ImageBG::InitImage(const QString& image_path)

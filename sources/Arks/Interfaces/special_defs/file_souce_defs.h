@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef FILE_SRC_DEFINES
 #define FILE_SRC_DEFINES
 #include "Arks/Interfaces/special_defs/sdr_source_defs.h"

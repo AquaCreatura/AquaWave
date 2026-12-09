@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #ifndef BASIC_DSP_TOOLS
 #define BASIC_DSP_TOOLS
 #include <ipps.h>

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "../basic/freq_shifter.h"
 #include "ark_defs.h"
 #include "ResamplersImpl/ResamperInterface.h"

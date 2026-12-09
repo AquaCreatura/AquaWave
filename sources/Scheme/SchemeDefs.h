@@ -66,6 +66,10 @@ namespace scheme
 		std::vector<SchemeNode>	nodes;
 		std::vector<SchemeLink>	links;
 
+		// Whether the scheme auto-saves on change. Persisted in the scheme .json
+		// and restored when the scheme is loaded.
+		bool					autosave = true;
+
 		void Clear()
 		{
 			nodes.clear();

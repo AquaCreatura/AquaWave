@@ -1,4 +1,4 @@
-﻿#ifndef IMAGEBG_H
+#ifndef IMAGEBG_H
 #define IMAGEBG_H
 
 #include "QimageZoomer.h"
@@ -42,8 +42,10 @@ private:
     HorVerLim<double> CalculateTargetDisplayValueBounds() const;
     void ResetRedrawFlags();
     bool LoadImage(const QString& image_path);
+    void ApplyThemeTint();
 
 private:
+    QImage                      original_image_;  // untinted source, per theme we re-derive base_image_
     QImage                      base_image_;
     QPixmap                     pixmap_to_show_;
     int                         base_width_  {0};

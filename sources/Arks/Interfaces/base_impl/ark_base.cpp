@@ -1,4 +1,4 @@
-﻿#include "ark_base.h"
+#include "ark_base.h"
 
 using namespace aqua;
 bool aqua::ArkBase::PostDove(DoveSptr const & sent_dove)

@@ -1,4 +1,5 @@
-﻿#include "ChartTiler.h"
+#include "Utilities/aqua_log.h"
+#include "ChartTiler.h"
 
 #include "Units/TileDPX.h"
 #include "Units/TileSPG.h"
@@ -99,7 +100,7 @@ void ChartTiler::UpdateTileView()
 		new_use_tile->UpdateFromTile(tiles_[tile_counter].get());
 	}
 	new_use_tile->is_data_updated_ = true;
-	qDebug() << "new tile id: " << new_tile_id;
+	AQUA_LOG_INFO(gui) << "new tile id: " << new_tile_id;
 	tile_id_ = new_tile_id;
 	
 }

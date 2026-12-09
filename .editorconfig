@@ -1,0 +1,21 @@
+root = true
+
+# Default: UTF-8 (no BOM), CRLF (Windows/VS), final newline, trim trailing space.
+[*]
+charset = utf-8
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = tab
+indent_size = 4
+
+[*.{csproj,vcxproj,vcxproj.filters,props,targets,sln,json,xml,config}]
+indent_style = space
+indent_size = 2
+
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

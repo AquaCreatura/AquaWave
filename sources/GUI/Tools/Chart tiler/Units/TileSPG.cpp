@@ -1,4 +1,4 @@
-﻿#include "TileSPG.h"
+#include "TileSPG.h"
 
 #include "GUI/Tools/gui_conversions.h"
 

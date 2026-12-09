@@ -1,4 +1,4 @@
-﻿// FarrowInterpolator.h
+// FarrowInterpolator.h
 #ifndef FARROWINTERPOLATOR_H
 #define FARROWINTERPOLATOR_H
 

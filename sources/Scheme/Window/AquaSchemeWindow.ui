@@ -37,18 +37,13 @@
        <height>0</height>
       </size>
      </property>
-     <property name="maximumSize">
-      <size>
-       <width>150</width>
-       <height>16777215</height>
-      </size>
-     </property>
-     <property name="styleSheet">
-      <string>QWidget#left_panel{background:#EAF3FB;}
-QPushButton{padding:6px;border:1px solid #4A96D8;border-radius:6px;background:#FFFFFF;}
-QPushButton:hover{background:#E1EFFA;}</string>
-     </property>
-     <layout class="QVBoxLayout" name="left_layout">
+      <property name="maximumSize">
+       <size>
+        <width>150</width>
+        <height>16777215</height>
+       </size>
+      </property>
+      <layout class="QVBoxLayout" name="left_layout">
       <property name="spacing">
        <number>6</number>
       </property>
@@ -150,18 +145,13 @@ QPushButton:hover{background:#E1EFFA;}</string>
        <height>0</height>
       </size>
      </property>
-     <property name="maximumSize">
-      <size>
-       <width>160</width>
-       <height>16777215</height>
-      </size>
-     </property>
-     <property name="styleSheet">
-      <string>QListWidget{border:none;padding:4px;background:#EAF3FB;}
-QListWidget::item{padding:2px;border:1px solid #4A96D8;border-radius:4px;margin-bottom:2px;background:#FFFFFF;color:#000000;}
-QListWidget::item:selected{border-color:#FF9F43;background:#E1EFFA;}</string>
-     </property>
-     <property name="uniformItemSizes">
+      <property name="maximumSize">
+       <size>
+        <width>160</width>
+        <height>16777215</height>
+       </size>
+      </property>
+      <property name="uniformItemSizes">
       <bool>true</bool>
      </property>
     </widget>

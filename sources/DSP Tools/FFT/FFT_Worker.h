@@ -1,18 +1,14 @@
-﻿#pragma once
+#pragma once
 
 #include <ipps.h>
 
+#include <bit>
 #include <vector>
 
-// Вспомогательная функция для получения ближайшей степени двойки
-// (Обычно это inline или в отдельном утилитарном файле)
+// Возвращает ближайшую степень двойки, не меньшую n (0 для n <= 0).
 inline int GetPow2Closest(int n) {
     if (n <= 0) return 0;
-    int power = 1;
-    while (power < n) {
-        power <<= 1;
-    }
-    return power;
+    return static_cast<int>(std::bit_ceil(static_cast<unsigned>(n)));
 }
 
 // Вспомогательные функции для обмена половинами данных
@@ -54,6 +50,10 @@ public:
     bool InverseFFT(const Ipp32fc* input_data, int input_data_size, Ipp32fc* output_data, int output_data_size);
 
 private:
+    // Common preamble for the vector-based FFT entry points: (re)initialise for
+    // the input size and make sure the output buffer is large enough.
+    bool PrepareBuffers(const std::vector<Ipp32fc>& input_data, std::vector<Ipp32fc>& output_data);
+
     int fft_size_;                      // Размер БПФ (ближайшая степень 2)
     int fft_order_;                     // Порядок БПФ (log2(fft_size_))
     bool swap_output_on_forward_;       // Флаг: выполнять ли обмен половинами после прямого БПФ

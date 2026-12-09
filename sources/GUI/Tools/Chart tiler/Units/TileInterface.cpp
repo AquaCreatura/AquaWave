@@ -1,4 +1,4 @@
-﻿#include "TileInterface.h"
+#include "TileInterface.h"
 
 #include "TileDPX.h"
 #include "TileSPG.h"

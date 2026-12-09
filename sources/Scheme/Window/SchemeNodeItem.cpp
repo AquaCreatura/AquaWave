@@ -3,9 +3,12 @@
 #include "SchemeScene.h"
 #include "SchemeStyle.h"
 #include "Scheme/SchemeCatalog.h"
+#include "Utilities/ThemeManager.h"
 
-#include <QtCore/qline.h>
+#include <QtCore/qcoreapplication.h>
 #include <QtCore/qfile.h>
+#include <QtCore/qfileinfo.h>
+#include <QtCore/qline.h>
 #include <QtCore/qtextstream.h>
 #include <QtCore/qmimedata.h>
 #include <QtGui/qfontmetrics.h>
@@ -15,6 +18,7 @@
 #include <QtGui/qicon.h>
 #include <QtWidgets/qgraphicssceneevent.h>
 #include <QtWidgets/qstyleoption.h>
+#include <QPointer>
 
 #include <algorithm>
 #include <cmath>
@@ -50,17 +54,44 @@ namespace scheme
 			QListWidgetItem* item = new QListWidgetItem(this);
 			item->setText(QString::fromUtf8(descriptor.title));
 			item->setData(Qt::UserRole, static_cast<int>(descriptor.type));
+			// Remember the base (theme-independent) icon path so it can be
+			// re-resolved to the light/dark variant when the theme changes.
+			item->setData(Qt::UserRole + 1, QString::fromUtf8(descriptor.icon_path));
 			item->setToolTip(tr("Drag onto the scheme or double-click to add"));
 			item->setSizeHint(QSize(0, 26));
-			if (descriptor.icon_path[0] != '\0')
-				item->setIcon(QIcon(QString::fromUtf8(descriptor.icon_path)));
 		}
+		RefreshIcons();
+
+		// Re-theme the palette icons live when the app theme switches.
+		QPointer<SchemePalette> self(this);
+		aqua::ThemeManager::instance().addListener([self](aqua::Theme) {
+			if (self)
+				self->RefreshIcons();
+		});
 
 		connect(this, &QListWidget::itemDoubleClicked, this,
 			[this](QListWidgetItem* item) {
 				if (item)
 					emit NodeRequested(item->data(Qt::UserRole).toInt());
 			});
+	}
+
+	void SchemePalette::RefreshIcons()
+	{
+		const aqua::ThemeManager& theme = aqua::ThemeManager::instance();
+		for (int i = 0; i < count(); ++i)
+		{
+			QListWidgetItem* row = this->item(i);
+			if (!row)
+				continue;
+			const QString base = row->data(Qt::UserRole + 1).toString();
+			if (base.isEmpty())
+			{
+				row->setIcon(QIcon());
+				continue;
+			}
+			row->setIcon(theme.themedIconSet(base));
+		}
 	}
 
 	QMimeData* SchemePalette::mimeData(const QList<QListWidgetItem*> items) const
@@ -84,14 +115,23 @@ namespace scheme
 		setZValue(1.0);
 
 		font_.setPointSizeF(style::kFontPointSize);
+		base_icon_path_ = node.icon_path;
+		ReloadIcon();
+	}
 
-		if (!node.icon_path.empty())
-		{
-			icon_ = QPixmap(ToQString(node.icon_path));
-			if (!icon_.isNull())
-				icon_ = icon_.scaled(static_cast<int>(style::kIconSize),
-					static_cast<int>(style::kIconSize), Qt::KeepAspectRatio, Qt::SmoothTransformation);
-		}
+	void SchemeNodeItem::ReloadIcon()
+	{
+		icon_ = QPixmap();
+		if (base_icon_path_.empty())
+			return;
+
+		// Resolve the light/dark variant for the active theme; themedIcon falls
+		// back to the base path when no variant exists.
+		const QString path = aqua::ThemeManager::instance().themedIcon(ToQString(base_icon_path_));
+		icon_ = QPixmap(path);
+		if (!icon_.isNull())
+			icon_ = icon_.scaled(static_cast<int>(style::kIconSize),
+				static_cast<int>(style::kIconSize), Qt::KeepAspectRatio, Qt::SmoothTransformation);
 	}
 
 	QString SchemeNodeItem::NodeIdQ() const

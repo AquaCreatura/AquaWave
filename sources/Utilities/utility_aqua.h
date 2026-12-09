@@ -1,91 +1,56 @@
-﻿#pragma once
-#include <memory>
+#pragma once
+#include <optional>
+#include <utility>
 
 namespace utility_aqua
 {
-    template<typename W>
-    struct aqua_opt
-    {
-    public:
-        // 1. Конструктор по умолчанию
-        aqua_opt() = default;
+	// aqua_opt<T> - optional value.
+	//
+	// Historically a hand-rolled wrapper over std::unique_ptr<T>. It is now a
+	// thin façade over std::optional<T> (no dynamic allocation, value semantics,
+	// correct copy/move) that deliberately preserves the original public API so
+	// existing call sites compile unchanged:
+	//   * value()   returns a default-constructed T when empty (does NOT throw,
+	//               unlike std::optional::value());
+	//   * emplace() and operator T* return a pointer (std::optional returns a
+	//               reference / has no conversion to T*).
+	// New code may prefer std::optional directly; this alias keeps migration
+	// incremental and safe.
+	template<typename W>
+	struct aqua_opt
+	{
+		aqua_opt() = default;
+		aqua_opt(const aqua_opt&) = default;
+		aqua_opt(aqua_opt&&) noexcept = default;
+		aqua_opt& operator=(const aqua_opt&) = default;
+		aqua_opt& operator=(aqua_opt&&) noexcept = default;
 
-        // 2. Конструктор копирования (Глубокая копия)
-        aqua_opt(const aqua_opt& other) {
-            if (other.val) {
-                val = std::make_unique<W>(*other.val);
-            }
-        }
+		// Construct in place (no args -> default-construct); returns a pointer,
+		// matching the old signature used as `opt.emplace()->field = x;`.
+		W* emplace() { opt_.emplace(); return std::addressof(*opt_); }
+		template<class... Args>
+		W* emplace(Args&&... args) { opt_.emplace(std::forward<Args>(args)...); return std::addressof(*opt_); }
 
-        // 3. Оператор присваивания копированием
-        aqua_opt& operator=(const aqua_opt& other) {
-            if (this != &other) {
-                if (other.val) {
-                    if (val)
-                        *val = *other.val;
-                    else
-                        val = std::make_unique<W>(*other.val);
-                }
-                else {
-                    reset();
-                }
-            }
-            return *this;
-        }
+		// Never throws: yields a default value when empty.
+		W value() const { return opt_ ? *opt_ : W(); }
+		W value_or(const W& fallback) const { return opt_ ? *opt_ : fallback; }
 
-        // 4. Конструктор перемещения (для оптимизации)
-        aqua_opt(aqua_opt&& other) noexcept = default;
+		// Pointer-like access; yields nullptr when empty (old behaviour).
+		operator W* () { return opt_ ? std::addressof(*opt_) : nullptr; }
+		W* operator->() { return opt_ ? std::addressof(*opt_) : nullptr; }
+		const W* operator->() const { return opt_ ? std::addressof(*opt_) : nullptr; }
+		W& operator*() { return *opt_; }
+		const W& operator*() const { return *opt_; }
 
-        // 5. Оператор присваивания перемещением
-        aqua_opt& operator=(aqua_opt&& other) noexcept = default;
+		operator bool() const { return opt_.has_value(); }
+		bool has_value() const { return opt_.has_value(); }
 
-        // Деструктор теперь не нужен, unique_ptr все сделает сам
+		// Assign a plain value (old signature returned the stored value).
+		const W& operator=(const W& v) { opt_ = v; return *opt_; }
 
-        W* emplace() {
-            if (val)
-                (*val) = W();
-            else
-                val = std::make_unique<W>();
-            return val.get();
-        }
+		void reset() { opt_.reset(); }
 
-        const W value() const {
-            return (val ? *val : W());
-        }
-
-        const W value_or(const W or_passed) const {
-            return (val ? *val : or_passed);
-        }
-
-        operator W* () {
-            return val.get();
-        }
-
-        W* operator->() {
-            return val.get();
-        }
-
-        const W* operator->() const {
-            return val.get();
-        }
-
-        operator bool() const {
-            return static_cast<bool>(val);
-        }
-
-        const W& operator=(const W& passed_val) {
-            if (val)
-                (*val) = passed_val;
-            else
-                val = std::make_unique<W>(passed_val);
-            return *val;
-        }
-
-        void reset() {
-            val.reset();
-        }
-
-    private:
-        std::unique_ptr<W> val;
-    };
+	private:
+		std::optional<W> opt_;
+	};
 };

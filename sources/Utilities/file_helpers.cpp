@@ -1,4 +1,4 @@
-﻿#include "file_helpers.h"
+#include "file_helpers.h"
 
 #include <ipps.h>
 #include <qdir.h>
@@ -280,12 +280,10 @@ bool CheckFileConnection(const QString& file_path, int timeout_ms)
 		QElapsedTimer timer; timer.restart();
 		if (!ping.waitForFinished(timeout_ms + 200) || ping.exitCode() != 0)
 		{
-			int spent = timer.elapsed();
 			ping.kill();
 			return false;
 		}
-		int spent = timer.elapsed();
-		spent = 0;
+		Q_UNUSED(timer);
 	}
 
 	return QFile::exists(file_path);

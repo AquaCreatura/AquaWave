@@ -11,6 +11,7 @@
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <cmath>
 
 namespace
@@ -207,6 +208,24 @@ namespace
 		return true;
 	}
 
+	// Allowed range for an integer frequency option.
+	enum class FreqRange { Any, NonNegative, Positive };
+
+	// Parse an already-"isSet" frequency option and validate its range. On failure
+	// fills `error` with the standard BadValue message and returns false.
+	bool ReadFreqOpt(const QCommandLineParser& parser, const char* name, int64_t& out_hz,
+		QString& error, FreqRange range)
+	{
+		if (!ParseFrequency(parser.value(name), out_hz) ||
+			(range == FreqRange::NonNegative && out_hz < 0) ||
+			(range == FreqRange::Positive && out_hz <= 0))
+		{
+			error = BadValue(name, parser.value(name));
+			return false;
+		}
+		return true;
+	}
+
 	// Reads one optional loop speed and validates it against its range.
 	bool ExtractLoop(const QCommandLineParser& parser, const char* name,
 		const aqua::Limits<double>& limits, utility_aqua::aqua_opt<double>& out_speed, QString& error)
@@ -235,16 +254,14 @@ namespace console
 {
 	bool ConsoleHelper::IsConsoleInvocation(const QStringList& arguments)
 	{
+		static const QStringList console_tokens{
+			"--dmd", "-dmd", "--mod", "-mod", "--help", "-h", "-?"
+		};
 		for (const QString& arg : arguments)
 		{
 			const QString a = arg.trimmed();
-			if (a.compare("--dmd", Qt::CaseInsensitive) == 0 ||
-				a.compare("-dmd", Qt::CaseInsensitive) == 0 ||
-				a.compare("--mod", Qt::CaseInsensitive) == 0 ||
-				a.compare("-mod", Qt::CaseInsensitive) == 0 ||
-				a.compare("--help", Qt::CaseInsensitive) == 0 ||
-				a.compare("-h", Qt::CaseInsensitive) == 0 ||
-				a.compare("-?", Qt::CaseInsensitive) == 0)
+			if (std::any_of(console_tokens.begin(), console_tokens.end(),
+				[&](const QString& token) { return a.compare(token, Qt::CaseInsensitive) == 0; }))
 				return true;
 		}
 		return false;
@@ -358,30 +375,21 @@ namespace console
 		int64_t hz = 0;
 		if (parser.isSet(options::kFileFc))
 		{
-			if (!ParseFrequency(parser.value(options::kFileFc), hz))
-			{
-				error = BadValue(options::kFileFc, parser.value(options::kFileFc));
+			if (!ReadFreqOpt(parser, options::kFileFc, hz, error, FreqRange::Any))
 				return std::nullopt;
-			}
 			params.file_carrier_hz = hz;
 		}
 		if (parser.isSet(options::kFileFs))
 		{
-			if (!ParseFrequency(parser.value(options::kFileFs), hz) || hz <= 0)
-			{
-				error = BadValue(options::kFileFs, parser.value(options::kFileFs));
+			if (!ReadFreqOpt(parser, options::kFileFs, hz, error, FreqRange::Positive))
 				return std::nullopt;
-			}
 			params.file_samplerate_hz = hz;
 		}
 		if (parser.isSet(options::kDmdFc))
 		{
 			// A zero carrier is valid: baseband signals are demodulated at 0 Hz.
-			if (!ParseFrequency(parser.value(options::kDmdFc), hz) || hz < 0)
-			{
-				error = BadValue(options::kDmdFc, parser.value(options::kDmdFc));
+			if (!ReadFreqOpt(parser, options::kDmdFc, hz, error, FreqRange::NonNegative))
 				return std::nullopt;
-			}
 			params.demod_carrier_hz = hz;
 		}
 		else
@@ -391,11 +399,8 @@ namespace console
 		}
 		if (parser.isSet(options::kDmdSr))
 		{
-			if (!ParseFrequency(parser.value(options::kDmdSr), hz) || hz <= 0)
-			{
-				error = BadValue(options::kDmdSr, parser.value(options::kDmdSr));
+			if (!ReadFreqOpt(parser, options::kDmdSr, hz, error, FreqRange::Positive))
 				return std::nullopt;
-			}
 			params.demod_symbol_rate_hz = hz;
 		}
 		else
@@ -454,11 +459,8 @@ namespace console
 		int64_t hz = 0;
 		if (parser.isSet(options::kSymRate))
 		{
-			if (!ParseFrequency(parser.value(options::kSymRate), hz) || hz <= 0)
-			{
-				error = BadValue(options::kSymRate, parser.value(options::kSymRate));
+			if (!ReadFreqOpt(parser, options::kSymRate, hz, error, FreqRange::Positive))
 				return std::nullopt;
-			}
 			params.symbol_rate_hz = hz;
 		}
 
@@ -476,11 +478,8 @@ namespace console
 		if (parser.isSet(options::kOutSize))
 		{
 			int64_t bytes = 0;
-			if (!ParseFrequency(parser.value(options::kOutSize), bytes) || bytes < 0)
-			{
-				error = BadValue(options::kOutSize, parser.value(options::kOutSize));
+			if (!ReadFreqOpt(parser, options::kOutSize, bytes, error, FreqRange::NonNegative))
 				return std::nullopt;
-			}
 			params.out_size_bytes = bytes;
 		}
 

@@ -1,7 +1,11 @@
-﻿#include "DSP Tools/Resampler/ResamplerMan.h"
+#include "DSP Tools/Resampler/ResamplerMan.h"
 #include "FileReadCore.h"
 
+#ifdef emit
+#undef emit
+#endif
 #include <tbb/spin_mutex.h>
+#define emit
 
 #include <future>
 #include <unordered_map>

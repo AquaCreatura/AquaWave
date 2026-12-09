@@ -1,4 +1,4 @@
-﻿#include "gui_conversions.h"
+#include "gui_conversions.h"
 
 #include <cmath>
 

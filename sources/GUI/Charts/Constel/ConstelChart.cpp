@@ -1,4 +1,8 @@
-﻿#include "ConstelChart.h"
+#include "ConstelChart.h"
+
+#include "Utilities/ThemeManager.h"
+
+#include <QPointer>
 
 using namespace aqua_gui;
 using namespace constel;
@@ -6,6 +10,10 @@ ChartConstel::ChartConstel(QWidget * parrent):
 	QWidget(parrent), bg_image_(scale_info_)
 {
 	bg_image_.InitImage(":/AquaWave/sources/GUI/External/background/sym_sky.jpg");
+	// Tint the constellation backdrop per theme and keep it in sync live.
+	QPointer<ChartConstel> self(this);
+	aqua::ThemeManager::instance().addListener([self](aqua::Theme t) { if (self) self->bg_image_.EnableDarkMode(t == aqua::Theme::Dark); });
+	bg_image_.EnableDarkMode(aqua::ThemeManager::instance().isDark());
 	setMaximumWidth(257 * 5);
 	setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
 	scale_info_.pix_info_.margin_px = { 0,0 };

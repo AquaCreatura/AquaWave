@@ -1,4 +1,4 @@
-﻿#include "QimageZoomer.h"
+#include "QimageZoomer.h"
 
 #include "GUI/Tools/gui_conversions.h"
 

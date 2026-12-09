@@ -1,4 +1,4 @@
-﻿#include "PeakDetection.h"
+#include "PeakDetection.h"
 
 #include <algorithm>
 #include <cmath>

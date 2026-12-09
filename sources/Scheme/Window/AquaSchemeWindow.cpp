@@ -3,15 +3,20 @@
 #include "SchemeScene.h"
 #include "SchemeView.h"
 #include "SchemeNodeItem.h"
+#include "Utilities/ThemeManager.h"
 
 #include "Database/AquaDatabase.h"
 
 #include <QtCore/qcoreapplication.h>
 #include <QtCore/qfileinfo.h>
 #include <QtCore/qobject.h>
+#include <QtCore/qsize.h>
 #include <QtGui/qevent.h>
+#include <QtGui/qicon.h>
+#include <QtWidgets/qpushbutton.h>
 #include <QtWidgets/qscrollbar.h>
 #include <QtWidgets/qfiledialog.h>
+#include <QPointer>
 
 namespace scheme
 {
@@ -19,6 +24,25 @@ namespace scheme
 		: QDialog(parent)
 	{
 		ui_.setupUi(this);
+
+		// Left-panel action buttons: themed icon glyph with a text label beside
+		// it (floppy / plus / magnifier). AutoSave checkbox stays text-only.
+		ui_.save_button->setText(tr("Save"));
+		ui_.new_button->setText(tr("New"));
+		ui_.choose_button->setText(tr("Choose"));
+		ui_.save_button->setToolTip(tr("Save"));
+		ui_.new_button->setToolTip(tr("New"));
+		ui_.choose_button->setToolTip(tr("Choose"));
+		ui_.save_button->setIconSize(QSize(20, 20));
+		ui_.new_button->setIconSize(QSize(20, 20));
+		ui_.choose_button->setIconSize(QSize(20, 20));
+		ApplyButtonIcons();
+
+		QPointer<AquaSchemeWindow> self(this);
+		aqua::ThemeManager::instance().addListener([self](aqua::Theme) {
+			if (self)
+				self->ApplyButtonIcons();
+		});
 
 		scene_ = new SchemeScene(this);
 		view_ = new SchemeView(ui_.canvas);
@@ -117,5 +141,21 @@ namespace scheme
 		QDialog::showEvent(event);
 		if (view_)
 			view_->setFocus();
+	}
+
+	void AquaSchemeWindow::ApplyButtonIcons()
+	{
+		const aqua::ThemeManager& theme = aqua::ThemeManager::instance();
+		struct Binding { QPushButton* button; const char* base_path; };
+		const Binding bindings[] = {
+			{ ui_.save_button,   ":/buttons/button_images/save.png" },
+			{ ui_.new_button,    ":/buttons/button_images/new.png" },
+			{ ui_.choose_button, ":/buttons/button_images/open.png" },
+		};
+		for (const auto& binding : bindings)
+		{
+			if (binding.button)
+				binding.button->setIcon(theme.themedIconSet(QString::fromLatin1(binding.base_path)));
+		}
 	}
 }

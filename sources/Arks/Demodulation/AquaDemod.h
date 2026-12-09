@@ -1,11 +1,15 @@
-﻿#pragma once
+#pragma once
 #include "Arks/Interfaces/base_impl/ark_base.h"
 #include "DSP Tools/Modem/Demodulation/ContinuousDemodulator.h"
 #include "window/AquaDemodWindow.h"
 
 #include <qpointer.h>
 #include <qtimer.h>
+#ifdef emit
+#undef emit
+#endif
 #include <tbb/spin_mutex.h>
+#define emit
 
 #include <memory>
 #include <string>

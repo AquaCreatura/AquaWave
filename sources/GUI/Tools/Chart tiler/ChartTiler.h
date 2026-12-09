@@ -1,10 +1,14 @@
-﻿#pragma once
+#pragma once
 #include "GUI/Tools/Chart drawers/QimageZoomer.h"
 #include "GUI/Tools/gui_worker.h"
 #include "Units/TileInterface.h"
 
 #include <qelapsedtimer.h>
+#ifdef emit
+#undef emit
+#endif
 #include <tbb/spin_mutex.h>
+#define emit
 
 using namespace aqua_gui;
 //Works synchoniously

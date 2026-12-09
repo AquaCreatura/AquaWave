@@ -28,6 +28,12 @@ PreviewLogoShower::PreviewLogoShower(QWidget* geometry_ref,
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
 
+    // The app-wide theme stylesheet sets a background-color on every QWidget;
+    // this splash paints a translucent pixmap itself, so neutralise the global
+    // rule for this widget (its own stylesheet takes precedence) and keep it
+    // transparent regardless of the active theme.
+    setStyleSheet(QStringLiteral("PreviewLogoShower { background: transparent; border: none; }"));
+
     // 1. Определяем размер сплэша
     QRect startRect;
     if (m_geometry_ref_) {

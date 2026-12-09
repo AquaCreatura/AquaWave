@@ -1,4 +1,4 @@
-﻿#include "FileSourceDialog.h"
+#include "FileSourceDialog.h"
 
 #include "Utilities/file_helpers.h"
 #include "Utilities/parse_tools.h"

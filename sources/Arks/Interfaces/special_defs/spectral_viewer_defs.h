@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Arks/Interfaces/ark_interface.h"
 #include "GUI/Tools/Chart drawers/SelectionDrawer.h"
 

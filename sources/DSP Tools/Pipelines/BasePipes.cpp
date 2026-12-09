@@ -1,4 +1,4 @@
-﻿#include "BasePipes.h"
+#include "BasePipes.h"
 
 #include <ippvm.h>
 
@@ -6,13 +6,13 @@
 
 using namespace pipes;
 //===================================================== FFt ====================================================
-void FFtPipe::ProcessData(PipeHolder::sptr meta_data)
+bool FFtPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &passed_data = meta_data->complex_float_data;
 	auto &processed_data = meta_data->float_data;
 
 	if (passed_data.empty()) {
-		if (processed_data.empty()) return;
+		if (processed_data.empty()) return false;
 		passed_data.resize(processed_data.size());
 		ippsRealToCplx_32f(processed_data.data(), nullptr, passed_data.data(), passed_data.size());
 	}
@@ -21,30 +21,30 @@ void FFtPipe::ProcessData(PipeHolder::sptr meta_data)
 	transformed_data.resize(passed_data.size());
 	fft_worker_.EnableSwapOnForward(true);
 	if (!fft_worker_.ForwardFFT(passed_data, transformed_data))
-		return;
+		return false;
 	passed_data.swap(transformed_data);
 	transformed_data.clear();
 	processed_data.resize(passed_data.size());
 	ippsPowerSpectr_32fc(passed_data.data(), processed_data.data(), processed_data.size());
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 //========================================================== Acf ===========================================================
-void AcfPipe::ProcessData(PipeHolder::sptr meta_data)
+bool AcfPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &passed_data = meta_data->complex_float_data;
 	auto &processed_data = meta_data->float_data;
-	if (passed_data.size() < 16) return;
+	if (passed_data.size() < 16) return false;
 
 	acf_worker_.AbsProcess32fc( passed_data, processed_data, ippAlgAuto | ippsNormA );
 	
 	const int samples_to_zero =  std::max(2ui64, processed_data.size() / 100); //Чтобы лучше нормировалось
 	ippsZero_32f(processed_data.data(), samples_to_zero);
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 //========================================================= EnvelopePipe ========================================
 
-void pipes::EnvelopePipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::EnvelopePipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &complex_data = meta_data->complex_float_data;
 	auto &float_data = meta_data->float_data;
@@ -52,12 +52,12 @@ void pipes::EnvelopePipe::ProcessData(PipeHolder::sptr meta_data)
 	float_data.resize(complex_data.size());
 	ippsMagnitude_32fc(complex_data.data(), float_data.data(), float_data.size());
 	complex_data.clear(); //Больше неактуально
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 //================================ PhasorPipe =============================
 
-void pipes::PhasorPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::PhasorPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &complex_data = meta_data->complex_float_data;
 	auto &float_data = meta_data->float_data;
@@ -68,26 +68,26 @@ void pipes::PhasorPipe::ProcessData(PipeHolder::sptr meta_data)
 
 	ippsAbs_32f_I(float_data.data(), float_data.size()); 
 	//ippsMulC_32f_I(1, float_data.data(), float_data.size());
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 //============================== MulByItSelfPipe ===============================
 
-void pipes::MulByItSelfPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::MulByItSelfPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &complex_data = meta_data->complex_float_data;
 	ippsSqr_32fc_I(complex_data.data(), complex_data.size()); //2
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 
 
-void pipes::SamplesDiffPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::SamplesDiffPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &base = meta_data->complex_float_data;
 
 	const int N = static_cast<int>(base.size());
-	if (N < 2) return;
+	if (N < 2) return false;
 	auto &res = meta_data->buffer_32fc;
 	res.resize(N);
 
@@ -100,15 +100,14 @@ void pipes::SamplesDiffPipe::ProcessData(PipeHolder::sptr meta_data)
 	res.swap(base);
 	base[0] = { 0.f, 0.f };
 
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
-void pipes::PowerToDbPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::PowerToDbPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	// Вычисляем магнитуду (амплитуду) комплексных чисел.
 	ProcessData(meta_data->float_data.data(), meta_data->float_data.size());
-
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 void pipes::PowerToDbPipe::ProcessData(Ipp32f* passed_data_ptr, size_t passed_data_size)
@@ -122,7 +121,7 @@ pipes::PrecisedPartSaver::PrecisedPartSaver(double start_ratio, double end_ratio
 {
 }
 
-void pipes::PrecisedPartSaver::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::PrecisedPartSaver::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto process = [this](auto& vec)
 	{
@@ -150,18 +149,18 @@ void pipes::PrecisedPartSaver::ProcessData(PipeHolder::sptr meta_data)
 
 	process(meta_data->float_data);
 	process(meta_data->complex_float_data);
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 pipes::ZeroFirstSamples::ZeroFirstSamples(const double zero_ratio) : zero_ratio_(zero_ratio)
 {
 }
 
-void pipes::ZeroFirstSamples::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::ZeroFirstSamples::DoProcess(PipeHolder::sptr meta_data)
 {
 	ippsZero_32f(meta_data->float_data.data(), meta_data->float_data.size() * zero_ratio_);
 	ippsZero_32fc(meta_data->complex_float_data.data(), meta_data->complex_float_data.size() * zero_ratio_);
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
 pipes::ResamplerPipe::ResamplerPipe(int64_t passed_sr, int64_t need_sr, int64_t need_bw)
@@ -176,22 +175,22 @@ pipes::ResamplerPipe::ResamplerPipe(int64_t passed_fc, int64_t passed_sr, int64_
 	man_.SetTargetParams(need_fc, need_sr, need_bw);
 }
 
-void pipes::ResamplerPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::ResamplerPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &passed = meta_data->complex_float_data;
 	if (!man_.ProcessBlock(passed.data(), passed.size()))
-		return;
+		return false;
 	auto &processed = man_.GetProcessedData();
 	std::swap(passed, processed);
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
-void pipes::DcRemovePipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::DcRemovePipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto& data = meta_data->complex_float_data;
 
 	if (data.empty())
-		return;
+		return false;
 
 	Ipp32fc mean = { 0.0f, 0.0f };
 
@@ -199,50 +198,48 @@ void pipes::DcRemovePipe::ProcessData(PipeHolder::sptr meta_data)
 
 	ippsSubC_32fc_I( mean, data.data(), static_cast<int>(data.size()));
 
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }
 
-void pipes::MulByConstPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::MulByConstPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto& complex_data = meta_data->complex_float_data;
-	ippsMulC_32f_I(mul_koeff_, (float*)complex_data.data(), complex_data.size() * 2); //2
-	if (next_) next_->ProcessData(meta_data);
+	ippsMulC_32f_I(mul_koeff_, reinterpret_cast<float*>(complex_data.data()), complex_data.size() * 2); //2
+	return true;
 }
 
-void pipes::SqrtPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::SqrtPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto& float_data = meta_data->float_data;
-	ippsSqrt_32f_I((float*)float_data.data(), float_data.size()); //2
-	if (next_) next_->ProcessData(meta_data);
+	ippsSqrt_32f_I(reinterpret_cast<float*>(float_data.data()), float_data.size()); //2
+	return true;
 }
 
-void pipes::RmsNormPipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::RmsNormPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto& float_data = meta_data->float_data;
 	float norm_val = 1.f;
 	IppStatus status = ippsNorm_L2_32f(float_data.data(), float_data.size(), &norm_val);
 	if (status != ippStsNoErr) {
-		return;
+		return false;
 	}
-	constexpr Ipp64f EPSILON = 1e-12;
-	if (norm_val < 1e-12 || !std::isfinite(norm_val)) {
-		return;
+	constexpr float EPSILON = 1e-12f;
+	if (norm_val < EPSILON || !std::isfinite(norm_val)) {
+		return false;
 	}
 	ippsDivC_32f_I(norm_val / upscale_val_, float_data.data(), float_data.size());
-	if (next_) next_->ProcessData(meta_data);
-	return;
+	return true;
 }
 
-void pipes::LinearScalePipe::ProcessData(PipeHolder::sptr meta_data)
+bool pipes::LinearScalePipe::DoProcess(PipeHolder::sptr meta_data)
 {
-	target_koeff_;
 	auto& data = meta_data->complex_float_data;
-	if (data.empty()) { if (next_) next_->ProcessData(meta_data); return; }
+	if (data.empty()) return true;
 
 	Ipp32f max_abs = 0;
-	ippsMaxAbs_32f((float*)data.data(), data.size() * 2, &max_abs);
+	ippsMaxAbs_32f(reinterpret_cast<float*>(data.data()), data.size() * 2, &max_abs);
 
-	ippsMulC_32f_I(target_koeff_ / max_abs, (float*)data.data(), data.size() * 2);
+	ippsMulC_32f_I(target_koeff_ / max_abs, reinterpret_cast<float*>(data.data()), data.size() * 2);
 
-	if (next_) next_->ProcessData(meta_data);
+	return true;
 }

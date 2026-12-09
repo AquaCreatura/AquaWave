@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "../ModulationPoints.h"
 #include "EqaliserAqua.h"

@@ -1,4 +1,4 @@
-﻿#include "SelectionDrawer.h"
+#include "SelectionDrawer.h"
 
 #include "GUI/Tools/gui_worker.h"
 #include "Utilities/parse_tools.h"

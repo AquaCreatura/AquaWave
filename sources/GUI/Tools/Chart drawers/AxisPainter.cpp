@@ -1,4 +1,5 @@
-﻿#include "AxisPainter.h"
+#include "Utilities/aqua_log.h"
+#include "AxisPainter.h"
 
 #include "Utilities/parse_tools.h"
 
@@ -250,7 +251,7 @@ bool AxisManager::LinesInfo::FillLineVectors(const int distance_px_, const Limit
 	const double high = is_inverted ? val_bounds.low : val_bounds.high;
 	const double delta_val = high - low;
     if (delta_val <= 0.0 || distance_px_ <= 0 || !std::isfinite(delta_val) || delta_val < 1.e-20) {
-        qDebug() << "FillLineVectors error passed values\n";
+        AQUA_LOG_WARN(gui) << "FillLineVectors error passed values\n";
         return false;                       // некорректные данные
     }
 		

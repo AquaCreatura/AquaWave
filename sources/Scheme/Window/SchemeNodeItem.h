@@ -23,6 +23,9 @@ namespace scheme
 	public:
 		explicit SchemePalette(QWidget* parent = nullptr);
 
+		// Re-resolve every row's icon for the active theme (light/dark variant).
+		void RefreshIcons();
+
 	signals:
 		void NodeRequested(int ark_type);
 
@@ -54,6 +57,9 @@ namespace scheme
 		QPointF PortPos(Port port) const;
 		Port PortAt(const QPointF& local_pos) const;
 
+		// Re-resolve the node's icon for the active theme (light/dark variant).
+		void ReloadIcon();
+
 	signals:
 		void PositionChanged(SchemeNodeItem* item);
 		void MoveFinished();
@@ -66,6 +72,7 @@ namespace scheme
 	private:
 		std::string	id_;
 		std::string	title_;
+		std::string	base_icon_path_;
 		QPixmap		icon_;
 		QFont		font_;
 		bool		moved_ = false;

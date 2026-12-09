@@ -1,6 +1,10 @@
-﻿#include "ConstelCore.h"
+#include "ConstelCore.h"
 
+#ifdef emit
+#undef emit
+#endif
 #include <tbb/parallel_for.h>
+#define emit
 
 #include <algorithm>
 #include <cmath>

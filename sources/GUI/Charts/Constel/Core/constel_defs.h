@@ -1,8 +1,12 @@
-﻿#pragma once
+#pragma once
 #include "GUI/gui_defs.h"
 
 #include <ipps.h>
+#ifdef emit
+#undef emit
+#endif
 #include <tbb/spin_mutex.h>
+#define emit
 
 #include <vector>
 

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Arks/Interfaces/base_impl/ark_base.h"
 #include "DSP Tools/Pipelines/BasePipes.h"
 #include "GUI/Charts/SPG/SpgChart.h"

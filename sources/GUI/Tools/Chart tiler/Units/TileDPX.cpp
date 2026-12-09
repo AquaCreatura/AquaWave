@@ -1,4 +1,4 @@
-﻿#include "TileDPX.h"
+#include "TileDPX.h"
 
 #include "GUI/Tools/gui_conversions.h"
 #include "GUI/Tools/gui_worker.h"

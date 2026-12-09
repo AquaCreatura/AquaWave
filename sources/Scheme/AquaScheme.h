@@ -85,5 +85,10 @@ namespace scheme
 		std::unique_ptr<AquaSchemeWindow>	window_;
 		QString								path_;
 		bool								autosave_ = true;
+		// A scheme built for an opened file is transient: it is never written to
+		// disk nor recorded as the current scheme, so it cannot clobber the
+		// user's saved working scheme. A normal scheme persists (auto-saved to a
+		// default file) and is reloaded from the database on the next start.
+		bool								transient_ = false;
 	};
 }

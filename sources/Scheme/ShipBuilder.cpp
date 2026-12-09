@@ -1,4 +1,4 @@
-﻿#include "ShipBuilder.h"
+#include "ShipBuilder.h"
 
 #include "SchemeCatalog.h"
 
@@ -34,102 +34,79 @@ ShipEntry ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 	return entry;
 }
 
+namespace
+{
+	using Dove = aqua::DoveParrent;
+
+	// Bidirectional source/sink (un)bind: sink learns about its source, source
+	// learns about its sink. `source_thought`/`sink_thought` select add vs remove.
+	bool ExchangeSrcSink(aqua::ArkSptr source, aqua::ArkSptr sink,
+		Dove::DoveThought source_thought, Dove::DoveThought sink_thought)
+	{
+		if (!source || !sink)
+			return false;
+		try
+		{
+			aqua::DoveSptr dove = std::make_shared<Dove>();
+
+			dove->base_thought = source_thought;
+			dove->target_ark = source;
+			if (!sink->PostDove(dove)) return false;
+
+			dove->base_thought = sink_thought;
+			dove->target_ark = sink;
+			if (!source->PostDove(dove)) return false;
+		}
+		catch (...)
+		{
+			// The ark layer throws on inconsistent fleets; a bad link must not
+			// take the whole application down.
+			return false;
+		}
+		return true;
+	}
+
+	// Bidirectional command (un)bind between two arks.
+	bool ExchangeCmd(aqua::ArkSptr first, aqua::ArkSptr second, Dove::DoveThought thought)
+	{
+		if (!first || !second)
+			return false;
+		try
+		{
+			aqua::DoveSptr dove = std::make_shared<Dove>(thought);
+
+			dove->target_ark = first;
+			if (!second->PostDove(dove)) return false;
+
+			dove->target_ark = second;
+			if (!first->PostDove(dove)) return false;
+		}
+		catch (...)
+		{
+			return false;
+		}
+		return true;
+	}
+}
+
 bool ShipBuilder::Bind_SrcSink(aqua::ArkSptr source_ark, aqua::ArkSptr sink_ark)
 {
-	if (!source_ark || !sink_ark)
-		return false;
-
-	try
-	{
-		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>();
-
-		req_dove->base_thought = aqua::DoveParrent::kAddSource;
-		req_dove->target_ark = source_ark;
-		if (!sink_ark->PostDove(req_dove)) return false;
-
-		req_dove->base_thought = aqua::DoveParrent::kAddSink;
-		req_dove->target_ark = sink_ark;
-		if (!source_ark->PostDove(req_dove)) return false;
-	}
-	catch (...)
-	{
-		// The ark layer throws on inconsistent fleets; a bad link must not
-		// take the whole application down.
-		return false;
-	}
-
-	return true;
+	return ExchangeSrcSink(source_ark, sink_ark, Dove::kAddSource, Dove::kAddSink);
 }
 
 bool ShipBuilder::Bind_Cmd(aqua::ArkSptr first_ark, aqua::ArkSptr second_ark)
 {
-	if (!first_ark || !second_ark)
-		return false;
-
-	try
-	{
-		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kAddCmd);
-
-		req_dove->target_ark = first_ark;
-		if (!second_ark->PostDove(req_dove)) return false;
-
-		req_dove->target_ark = second_ark;
-		if (!first_ark->PostDove(req_dove)) return false;
-	}
-	catch (...)
-	{
-		return false;
-	}
-
-	return true;
+	return ExchangeCmd(first_ark, second_ark, Dove::kAddCmd);
 }
 
 bool ShipBuilder::Unbind_SrcSink(aqua::ArkSptr source_ark, aqua::ArkSptr sink_ark)
 {
-	if (!source_ark || !sink_ark)
-		return false;
-
-	try
-	{
-		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>();
-
-		req_dove->base_thought = aqua::DoveParrent::kRemoveSource;
-		req_dove->target_ark = source_ark;
-		if (!sink_ark->PostDove(req_dove)) return false;
-
-		req_dove->base_thought = aqua::DoveParrent::kRemoveSink;
-		req_dove->target_ark = sink_ark;
-		if (!source_ark->PostDove(req_dove)) return false;
-	}
-	catch (...)
-	{
-		return false;
-	}
-
-	return true;
+	return ExchangeSrcSink(source_ark, sink_ark, Dove::kRemoveSource, Dove::kRemoveSink);
 }
 
 bool ShipBuilder::Unbind_Cmd(aqua::ArkSptr first_ark, aqua::ArkSptr second_ark)
 {
-	if (!first_ark || !second_ark)
-		return false;
-
-	try
-	{
-		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kRemoveCmd);
-
-		req_dove->target_ark = first_ark;
-		if (!second_ark->PostDove(req_dove)) return false;
-
-		req_dove->target_ark = second_ark;
-		if (!first_ark->PostDove(req_dove)) return false;
-	}
-	catch (...)
-	{
-		return false;
-	}
-
-	return true;
+	return ExchangeCmd(first_ark, second_ark, Dove::kRemoveCmd);
 }
 
 QPointer<QWidget> ShipBuilder::GetWindow(aqua::ArkSptr ship)

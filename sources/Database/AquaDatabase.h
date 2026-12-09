@@ -5,10 +5,10 @@
 
 namespace aqua
 {
-	// Small JSON-backed key/value store that lives next to the executable as
-	// "AquaWave.db". It is a process-wide singleton: Initialize() once and then
-	// call Get()/Set() from anywhere. Right now it only keeps the path of the
-	// scheme the user is working with, but the API is generic on purpose.
+	// Persistence facade. The scheme path and last-opened-file path are stored
+	// in QSettings (registry on Windows) via the Get/Set methods below. The
+	// generic JSON key/value file store (Get/Set/Flush, "AquaWave.db") is kept
+	// as future potential and is not currently used by those accessors.
 	class AquaDatabase
 	{
 	public:

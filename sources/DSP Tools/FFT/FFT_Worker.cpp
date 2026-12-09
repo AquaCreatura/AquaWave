@@ -1,4 +1,4 @@
-﻿#include "FFT_Worker.h"
+#include "FFT_Worker.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -61,7 +61,7 @@ bool FFT_Worker::Init(int initial_data_size, const bool swap_output_on_forward) 
     }
 
     const int new_fft_size = GetPow2Closest(initial_data_size);
-    const int new_fft_order = static_cast<int>(std::log2(new_fft_size));
+    const int new_fft_order = std::countr_zero(static_cast<unsigned>(new_fft_size)); // log2 for a power of two
 
     // Если размер БПФ и флаг обмена не изменились, нет необходимости в повторной инициализации
     if (new_fft_size == fft_size_ && swap_output_on_forward == swap_output_on_forward_) {
@@ -168,17 +168,18 @@ void FFT_Worker::Reset() {
     pFFTSpec_ = nullptr; // Указатель теперь недействителен
 }
 
-bool FFT_Worker::ForwardFFT(const std::vector<Ipp32fc>& input_data, std::vector<Ipp32fc>& output_data) {
-    // Попытка инициализации/переинициализации, если размеры или режим обмена изменились
+bool FFT_Worker::PrepareBuffers(const std::vector<Ipp32fc>& input_data, std::vector<Ipp32fc>& output_data) {
     if (!Init(static_cast<int>(input_data.size()), swap_output_on_forward_)) {
-        return false; 
+        return false;
     }
-
-    // Убедимся, что выходной буфер имеет правильный размер
     if (output_data.size() < static_cast<size_t>(fft_size_)) {
         output_data.resize(fft_size_);
     }
+    return true;
+}
 
+bool FFT_Worker::ForwardFFT(const std::vector<Ipp32fc>& input_data, std::vector<Ipp32fc>& output_data) {
+    if (!PrepareBuffers(input_data, output_data)) return false;
     return ForwardFFT(input_data.data(), static_cast<int>(input_data.size()), output_data.data(), static_cast<int>(output_data.size()));
 }
 
@@ -210,16 +211,7 @@ bool FFT_Worker::ForwardFFT(const Ipp32fc* input_data, int input_data_size, Ipp3
 }
 
 bool FFT_Worker::InverseFFT(const std::vector<Ipp32fc>& input_data, std::vector<Ipp32fc>& output_data) {
-    // Попытка инициализации/переинициализации, если размеры или режим обмена изменились
-    if (!Init(static_cast<int>(input_data.size()), swap_output_on_forward_)) {
-        return false; 
-    }
-
-    // Убедимся, что выходной буфер имеет правильный размер
-    if (output_data.size() < static_cast<size_t>(fft_size_)) {
-        output_data.resize(fft_size_);
-    }
-
+    if (!PrepareBuffers(input_data, output_data)) return false;
     return InverseFFT(input_data.data(), static_cast<int>(input_data.size()), output_data.data(), static_cast<int>(output_data.size()));
 }
 

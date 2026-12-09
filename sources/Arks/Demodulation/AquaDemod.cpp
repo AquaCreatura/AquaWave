@@ -1,4 +1,4 @@
-﻿#include "AquaDemod.h"
+#include "AquaDemod.h"
 
 #include "Interfaces/special_defs/demodulator_defs.h"
 #include "Interfaces/special_defs/sdr_source_defs.h"

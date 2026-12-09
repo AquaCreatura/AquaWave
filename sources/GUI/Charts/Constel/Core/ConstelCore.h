@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "ConstelRenderer.h"
 
 #include <ipps.h>

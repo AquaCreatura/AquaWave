@@ -1,22 +1,22 @@
-/* ============================================
-   Space Scheme | Минималистичный космический дизайн
-   Тёмная материя, белый свет, акценты синей звезды
-   Вдохновлено стилистикой Starlink
-   Для Qt 5.14.2 | Чистота и бесконечность
+﻿/* ============================================
+   Space Scheme | ╨Ь╨╕╨╜╨╕╨╝╨░╨╗╨╕╤Б╤В╨╕╤З╨╜╤Л╨╣ ╨║╨╛╤Б╨╝╨╕╤З╨╡╤Б╨║╨╕╨╣ ╨┤╨╕╨╖╨░╨╣╨╜
+   ╨в╤С╨╝╨╜╨░╤П ╨╝╨░╤В╨╡╤А╨╕╤П, ╨▒╨╡╨╗╤Л╨╣ ╤Б╨▓╨╡╤В, ╨░╨║╤Ж╨╡╨╜╤В╤Л ╤Б╨╕╨╜╨╡╨╣ ╨╖╨▓╨╡╨╖╨┤╤Л
+   ╨Т╨┤╨╛╤Е╨╜╨╛╨▓╨╗╨╡╨╜╨╛ ╤Б╤В╨╕╨╗╨╕╤Б╤В╨╕╨║╨╛╨╣ Starlink
+   ╨Ф╨╗╤П Qt 5.14.2 | ╨з╨╕╤Б╤В╨╛╤В╨░ ╨╕ ╨▒╨╡╤Б╨║╨╛╨╜╨╡╤З╨╜╨╛╤Б╤В╤М
    ============================================ */
 
-/* ---------- Глобальный фон: космическая тьма ---------- */
+/* ---------- ╨У╨╗╨╛╨▒╨░╨╗╤М╨╜╤Л╨╣ ╤Д╨╛╨╜: ╨║╨╛╤Б╨╝╨╕╤З╨╡╤Б╨║╨░╤П ╤В╤М╨╝╨░ ---------- */
 QWidget {
-    background: #0A0A0A;
-    color: #F0F4F8;
+    background: #10191F;
+    color: #E6EDF3;
     font-family: "Segoe UI", "Helvetica", "Arial", sans-serif;
     font-size: 13px;
     font-weight: 400;
-    selection-background-color: #1E90FF;
+    selection-background-color: #E8925A;
     selection-color: #FFFFFF;
 }
 
-/* ---------- Панели и карточки: прозрачный минимализм ---------- */
+/* ---------- ╨Я╨░╨╜╨╡╨╗╨╕ ╨╕ ╨║╨░╤А╤В╨╛╤З╨║╨╕: ╨┐╤А╨╛╨╖╤А╨░╤З╨╜╤Л╨╣ ╨╝╨╕╨╜╨╕╨╝╨░╨╗╨╕╨╖╨╝ ---------- */
 QMainWindow, QDialog {
     background: transparent;
 }
@@ -28,69 +28,69 @@ QFrame {
 
 QFrame[class="glassCard"], QGroupBox {
     background: rgba(20, 20, 30, 0.7);
-    border: 1px solid rgba(100, 150, 255, 0.2);
+    border: 1px solid rgba(232, 146, 90, 0.2);
     border-radius: 8px;
     margin: 4px;
 }
 
-/* ---------- Кнопки: холодный свет ---------- */
+/* ---------- ╨Ъ╨╜╨╛╨┐╨║╨╕: ╤Е╨╛╨╗╨╛╨┤╨╜╤Л╨╣ ╤Б╨▓╨╡╤В ---------- */
 QPushButton {
     background: transparent;
     border: none;
     border-radius: 12px;
     padding: 3px 6px;
-    color: #F0F4F8;
+    color: #E6EDF3;
     font-weight: 500;
     font-family: "Segoe UI", sans-serif;
     text-align: left;
 }
 
 QPushButton:hover {
-    background: rgba(30, 144, 255, 0.15);
+    background: rgba(232, 146, 90, 0.15);
 }
 
 QPushButton:pressed {
-    background: rgba(30, 144, 255, 0.25);
+    background: rgba(232, 146, 90, 0.25);
 }
 
 QPushButton:checked {
-    background: rgba(30, 144, 255, 0.3);
+    background: rgba(232, 146, 90, 0.3);
 }
 
-/* Акцентная кнопка (сигнальная) */
+/* ╨Р╨║╤Ж╨╡╨╜╤В╨╜╨░╤П ╨║╨╜╨╛╨┐╨║╨░ (╤Б╨╕╨│╨╜╨░╨╗╤М╨╜╨░╤П) */
 QPushButton[class="primary"] {
-    background: #1E90FF;
+    background: #E8925A;
     color: #FFFFFF;
 }
 
 QPushButton[class="primary"]:hover {
-    background: #4A8AF4;
+    background: #F0A06E;
 }
 
 QPushButton[class="primary"]:pressed {
-    background: #0A5AC0;
+    background: #D47A3F;
 }
 
 QPushButton[class="primary"]:checked {
-    background: #0A5AC0;
+    background: #D47A3F;
 }
 
-/* ---------- Поля ввода: как звёздная пыль ---------- */
+/* ---------- ╨Я╨╛╨╗╤П ╨▓╨▓╨╛╨┤╨░: ╨║╨░╨║ ╨╖╨▓╤С╨╖╨┤╨╜╨░╤П ╨┐╤Л╨╗╤М ---------- */
 QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
-    background: #12121E;
-    border: 1px solid #2A3A5A;
+    background: #16232B;
+    border: 1px solid #2E4756;
     border-radius: 4px;
     padding: 5px 10px;
-    color: #F0F4F8;
+    color: #E6EDF3;
     font-family: "Segoe UI", sans-serif;
-    selection-background-color: #1E90FF;
+    selection-background-color: #E8925A;
     selection-color: #FFFFFF;
 }
 
 QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus,
 QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
-    border-color: #4A8AF4;
-    background: #1A1A2E;
+    border-color: #F0A06E;
+    background: #16232B;
 }
 
 QComboBox::drop-down {
@@ -102,38 +102,38 @@ QComboBox::down-arrow {
     image: none;
     border-left: 4px solid transparent;
     border-right: 4px solid transparent;
-    border-top: 5px solid #4A8AF4;
+    border-top: 5px solid #F0A06E;
     width: 0;
     height: 0;
 }
 
 QComboBox QAbstractItemView {
-    background: #12121E;
-    border: 1px solid #2A3A5A;
-    selection-background-color: #1E90FF;
+    background: #16232B;
+    border: 1px solid #2E4756;
+    selection-background-color: #E8925A;
     selection-color: #FFFFFF;
 }
 
-/* ---------- Вкладки: тонкие линии ---------- */
+/* ---------- ╨Т╨║╨╗╨░╨┤╨║╨╕: ╤В╨╛╨╜╨║╨╕╨╡ ╨╗╨╕╨╜╨╕╨╕ ---------- */
 QTabWidget::pane {
-    background: #202124;
-    border: 1px solid #3C4043;
+    background: #1B2B35;
+    border: 1px solid #2A3A46;
     border-radius: 8px;
     border-top: none;
     top: -1px;
 }
 
-/* ---------- Полоса вкладок ---------- */
+/* ---------- ╨Я╨╛╨╗╨╛╤Б╨░ ╨▓╨║╨╗╨░╨┤╨╛╨║ ---------- */
 QTabBar {
     qproperty-drawBase: 0;
-    background: #292A2D; /* Чуть светлее фона контента */
-    border-bottom: 1px solid #3C4043;
+    background: #1E2F39; /* ╨з╤Г╤В╤М ╤Б╨▓╨╡╤В╨╗╨╡╨╡ ╤Д╨╛╨╜╨░ ╨║╨╛╨╜╤В╨╡╨╜╤В╨░ */
+    border-bottom: 1px solid #2A3A46;
 }
 
-/* ---------- Вкладка ---------- */
+/* ---------- ╨Т╨║╨╗╨░╨┤╨║╨░ ---------- */
 QTabBar::tab {
     background: transparent;
-    color: #9AA0A6; /* Светло-серый текст */
+    color: #61747F; /* ╨б╨▓╨╡╤В╨╗╨╛-╤Б╨╡╤А╤Л╨╣ ╤В╨╡╨║╤Б╤В */
     font-family: "Segoe UI", sans-serif;
     font-size: 13px;
     
@@ -149,37 +149,36 @@ QTabBar::tab {
     margin-right: -1px;
 }
 
-/* ---------- Активная вкладка ---------- */
+/* ---------- ╨Р╨║╤В╨╕╨▓╨╜╨░╤П ╨▓╨║╨╗╨░╨┤╨║╨░ ---------- */
 QTabBar::tab:selected {
-    background: #202124; /* Цвет совпадает с фоном контента */
-    color: #E8EAED; /* Белый текст */
+    background: #1B2B35; /* ╨ж╨▓╨╡╤В ╤Б╨╛╨▓╨┐╨░╨┤╨░╨╡╤В ╤Б ╤Д╨╛╨╜╨╛╨╝ ╨║╨╛╨╜╤В╨╡╨╜╤В╨░ */
+    color: #E6EDF3; /* ╨С╨╡╨╗╤Л╨╣ ╤В╨╡╨║╤Б╤В */
     font-weight: 500;
     
-    border: 1px solid #3C4043;
-    border-bottom: 1px solid #202124; /* "Прорезаем" линию раздела */
+    border: 1px solid #2A3A46;
+    border-bottom: 1px solid #1B2B35; /* "╨Я╤А╨╛╤А╨╡╨╖╨░╨╡╨╝" ╨╗╨╕╨╜╨╕╤О ╤А╨░╨╖╨┤╨╡╨╗╨░ */
     
     margin-bottom: -1px;
-    z-index: 1;
 }
 
-/* ---------- Наведение ---------- */
+/* ---------- ╨Э╨░╨▓╨╡╨┤╨╡╨╜╨╕╨╡ ---------- */
 QTabBar::tab:hover:!selected {
-    background: #303134;
+    background: #243844;
     color: #FFFFFF;
 }
 
-/* ---------- Чекбоксы и радио: минималистичные индикаторы ---------- */
+/* ---------- ╨з╨╡╨║╨▒╨╛╨║╤Б╤Л ╨╕ ╤А╨░╨┤╨╕╨╛: ╨╝╨╕╨╜╨╕╨╝╨░╨╗╨╕╤Б╤В╨╕╤З╨╜╤Л╨╡ ╨╕╨╜╨┤╨╕╨║╨░╤В╨╛╤А╤Л ---------- */
 QCheckBox::indicator, QRadioButton::indicator {
     width: 18px;
     height: 18px;
     border-radius: 3px;
-    background: #12121E;
-    border: 1px solid #2A3A5A;
+    background: #16232B;
+    border: 1px solid #2E4756;
 }
 
 QCheckBox::indicator:checked {
-    background: #1E90FF;
-    border-color: #4A8AF4;
+    background: #E8925A;
+    border-color: #F0A06E;
 }
 
 QRadioButton::indicator {
@@ -187,26 +186,26 @@ QRadioButton::indicator {
 }
 
 QRadioButton::indicator:checked {
-    background: #1E90FF;
-    border-color: #4A8AF4;
+    background: #E8925A;
+    border-color: #F0A06E;
 }
 
-/* ---------- Скроллбары: лёгкие и прозрачные ---------- */
+/* ---------- ╨б╨║╤А╨╛╨╗╨╗╨▒╨░╤А╤Л: ╨╗╤С╨│╨║╨╕╨╡ ╨╕ ╨┐╤А╨╛╨╖╤А╨░╤З╨╜╤Л╨╡ ---------- */
 QScrollBar:vertical {
-    background: #0A0A0A;
+    background: #10191F;
     width: 10px;
     border-radius: 0;
     margin: 0;
 }
 
 QScrollBar::handle:vertical {
-    background: #2A3A5A;
+    background: #2E4756;
     border-radius: 4px;
     min-height: 30px;
 }
 
 QScrollBar::handle:vertical:hover {
-    background: #4A8AF4;
+    background: #F0A06E;
 }
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
@@ -214,26 +213,26 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
 }
 
 QScrollBar:horizontal {
-    background: #0A0A0A;
+    background: #10191F;
     height: 10px;
     border-radius: 0;
     margin: 0;
 }
 
 QScrollBar::handle:horizontal {
-    background: #2A3A5A;
+    background: #2E4756;
     border-radius: 4px;
     min-width: 30px;
 }
 
 QScrollBar::handle:horizontal:hover {
-    background: #4A8AF4;
+    background: #F0A06E;
 }
 
-/* ---------- Меню: строгий минимализм ---------- */
+/* ---------- ╨Ь╨╡╨╜╤О: ╤Б╤В╤А╨╛╨│╨╕╨╣ ╨╝╨╕╨╜╨╕╨╝╨░╨╗╨╕╨╖╨╝ ---------- */
 QMenuBar {
-    background: #12121E;
-    border-bottom: 1px solid #2A3A5A;
+    background: #16232B;
+    border-bottom: 1px solid #2E4756;
     padding: 2px;
 }
 
@@ -245,57 +244,57 @@ QMenuBar::item {
 }
 
 QMenuBar::item:selected {
-    background: #1E90FF;
+    background: #E8925A;
     border-radius: 2px;
     color: #FFFFFF;
 }
 
 QMenuBar::item:pressed {
-    background: #0A5AC0;
+    background: #D47A3F;
     border-radius: 2px;
 }
 
 QMenu {
-    background: #12121E;
-    border: 1px solid #2A3A5A;
+    background: #16232B;
+    border: 1px solid #2E4756;
     border-radius: 4px;
     padding: 4px;
 }
 
 QMenu::item:selected {
-    background: #1E90FF;
+    background: #E8925A;
     color: #FFFFFF;
     border-radius: 2px;
 }
 
-/* ---------- Таблицы и списки: читаемые данные ---------- */
+/* ---------- ╨в╨░╨▒╨╗╨╕╤Ж╤Л ╨╕ ╤Б╨┐╨╕╤Б╨║╨╕: ╤З╨╕╤В╨░╨╡╨╝╤Л╨╡ ╨┤╨░╨╜╨╜╤Л╨╡ ---------- */
 QTableView, QListWidget, QTreeView {
-    background: #0A0A0A;
-    border: 1px solid #2A3A5A;
+    background: #10191F;
+    border: 1px solid #2E4756;
     border-radius: 4px;
-    alternate-background-color: #12121E;
-    gridline-color: #2A3A5A;
+    alternate-background-color: #16232B;
+    gridline-color: #2E4756;
 }
 
 QHeaderView::section {
-    background: #12121E;
+    background: #16232B;
     padding: 6px 10px;
     border: none;
-    border-right: 1px solid #2A3A5A;
-    border-bottom: 1px solid #2A3A5A;
+    border-right: 1px solid #2E4756;
+    border-bottom: 1px solid #2E4756;
     font-weight: 600;
-    color: #D0E0F0;
+    color: #E6EDF3;
 }
 
 QTableView::item:selected, QListWidget::item:selected, QTreeView::item:selected {
-    background: #1E90FF;
+    background: #E8925A;
     color: #FFFFFF;
 }
 
-/* ---------- Прогресс-бар: синяя волна ---------- */
+/* ---------- ╨Я╤А╨╛╨│╤А╨╡╤Б╤Б-╨▒╨░╤А: ╤Б╨╕╨╜╤П╤П ╨▓╨╛╨╗╨╜╨░ ---------- */
 QProgressBar {
-    background: #12121E;
-    border: 1px solid #2A3A5A;
+    background: #16232B;
+    border: 1px solid #2E4756;
     border-radius: 4px;
     text-align: center;
     height: 16px;
@@ -304,19 +303,19 @@ QProgressBar {
 }
 
 QProgressBar::chunk {
-    background: #1E90FF;
+    background: #E8925A;
     border-radius: 3px;
 }
 
-/* ---------- Слайдер: минималистичный ползунок ---------- */
+/* ---------- ╨б╨╗╨░╨╣╨┤╨╡╤А: ╨╝╨╕╨╜╨╕╨╝╨░╨╗╨╕╤Б╤В╨╕╤З╨╜╤Л╨╣ ╨┐╨╛╨╗╨╖╤Г╨╜╨╛╨║ ---------- */
 QSlider::groove:horizontal {
     height: 4px;
-    background: #2A3A5A;
+    background: #2E4756;
     border-radius: 2px;
 }
 
 QSlider::handle:horizontal {
-    background: #1E90FF;
+    background: #E8925A;
     width: 14px;
     height: 14px;
     margin: -5px 0;
@@ -325,13 +324,13 @@ QSlider::handle:horizontal {
 }
 
 QSlider::handle:horizontal:hover {
-    background: #4A8AF4;
+    background: #F0A06E;
 }
 
-/* ---------- Группировка ---------- */
+/* ---------- ╨У╤А╤Г╨┐╨┐╨╕╤А╨╛╨▓╨║╨░ ---------- */
 QGroupBox {
     background: rgba(20, 20, 30, 0.5);
-    border: 1px solid #2A3A5A;
+    border: 1px solid #2E4756;
     border-radius: 4px;
     margin-top: 14px;
     padding-top: 12px;
@@ -341,18 +340,18 @@ QGroupBox::title {
     subcontrol-origin: margin;
     left: 12px;
     padding: 0 8px;
-    color: #A0B0C0;
+    color: #8FA3B0;
     font-family: "Segoe UI", sans-serif;
     font-weight: 500;
-    background: #0A0A0A;
+    background: #10191F;
     border-radius: 2px;
 }
 
-/* ---------- Строка состояния: последний сигнал ---------- */
+/* ---------- ╨б╤В╤А╨╛╨║╨░ ╤Б╨╛╤Б╤В╨╛╤П╨╜╨╕╤П: ╨┐╨╛╤Б╨╗╨╡╨┤╨╜╨╕╨╣ ╤Б╨╕╨│╨╜╨░╨╗ ---------- */
 QStatusBar {
-    background: #12121E;
-    border-top: 1px solid #2A3A5A;
-    color: #A0B0C0;
+    background: #16232B;
+    border-top: 1px solid #2E4756;
+    color: #8FA3B0;
 }
 QSplitter::handle {
     background: rgba(220, 190, 90, 35);
@@ -366,4 +365,46 @@ QSplitter::handle:hover {
 
 QSplitter::handle:pressed {
     background: rgba(240, 210, 110, 100);
+}
+
+/* ========================  SCHEME EDITOR SIDE PANELS  ======================== */
+/* Kept in the theme (not inline in the .ui) so they follow light/dark live. */
+
+#left_panel {
+    background-color: #1B2B35;
+}
+#left_panel QPushButton {
+    padding: 6px;
+    border: 1px solid #5AA9E6;
+    border-radius: 6px;
+    background-color: #22323F;
+    color: #E6EDF3;
+    text-align: left;
+}
+#left_panel QPushButton:hover {
+    background-color: #2E4756;
+}
+#left_panel QPushButton:pressed {
+    background-color: #38566A;
+}
+#left_panel QLabel {
+    color: #E6EDF3;
+    background: transparent;
+}
+#palette {
+    border: none;
+    padding: 4px;
+    background-color: #1B2B35;
+}
+#palette::item {
+    padding: 2px;
+    border: 1px solid #5AA9E6;
+    border-radius: 4px;
+    margin-bottom: 2px;
+    background-color: #22323F;
+    color: #E6EDF3;
+}
+#palette::item:selected {
+    border-color: #E8925A;
+    background-color: #2E4756;
 }

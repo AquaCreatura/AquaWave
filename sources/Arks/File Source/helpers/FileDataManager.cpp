@@ -1,4 +1,4 @@
-﻿#include "FileDataManager.h"
+#include "FileDataManager.h"
 
 using namespace file_source;
 

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "Arks/Interfaces/base_impl/ark_base.h"
 #include "DSP Tools/Localiser/HarmonicEstimator.h"
 #include "DSP Tools/Resampler/ResamplersImpl/MR Resampler/MultiRateResampler.h"

@@ -1,4 +1,6 @@
-﻿#include "QMainMenuHelper.h"
+#include "QMainMenuHelper.h"
+
+#include "Utilities/ThemeManager.h"
 
 #include <QMessageBox>
 
@@ -24,10 +26,29 @@ void QMainMenuHelper::createActions()
 
     m_schemeAction = m_menuBar->addAction(QString::fromUtf8("\xD0\xA1\xD1\x85\xD0\xB5\xD0\xBC\xD0\xB0"));
 
+    // Settings -> Theme (Light / Dark), mutually exclusive, reflects current theme.
+    m_settingsMenu = m_menuBar->addMenu(tr("&Settings"));
+    m_themeMenu = m_settingsMenu->addMenu(tr("&Theme"));
+    m_themeGroup = new QActionGroup(this);
+    m_lightThemeAction = m_themeMenu->addAction(tr("&Light"));
+    m_darkThemeAction = m_themeMenu->addAction(tr("&Dark"));
+    m_lightThemeAction->setCheckable(true);
+    m_darkThemeAction->setCheckable(true);
+    m_themeGroup->addAction(m_lightThemeAction);
+    m_themeGroup->addAction(m_darkThemeAction);
+    syncThemeChecks();
+
     m_helpMenu = m_menuBar->addMenu(tr("&Help"));
     m_hotKeysAction = m_helpMenu->addAction(tr("&Hot keys"));
     m_hotKeysAction->setShortcut(QKeySequence(Qt::Key_F1));
     m_contactUsAction = m_helpMenu->addAction(tr("&Contact us"));
+}
+
+void QMainMenuHelper::syncThemeChecks()
+{
+    const bool dark = aqua::ThemeManager::instance().isDark();
+    m_darkThemeAction->setChecked(dark);
+    m_lightThemeAction->setChecked(!dark);
 }
 
 void QMainMenuHelper::connectActions()
@@ -36,6 +57,13 @@ void QMainMenuHelper::connectActions()
     connect(m_schemeAction, &QAction::triggered, this, &QMainMenuHelper::schemeRequested);
     connect(m_hotKeysAction, &QAction::triggered, this, &QMainMenuHelper::showHotKeys);
     connect(m_contactUsAction, &QAction::triggered, this, &QMainMenuHelper::showContactUs);
+
+    connect(m_lightThemeAction, &QAction::triggered, this, []() {
+        aqua::ThemeManager::instance().apply(aqua::Theme::Light);
+    });
+    connect(m_darkThemeAction, &QAction::triggered, this, []() {
+        aqua::ThemeManager::instance().apply(aqua::Theme::Dark);
+    });
 }
 
 void QMainMenuHelper::showHotKeys()

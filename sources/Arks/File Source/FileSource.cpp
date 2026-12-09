@@ -1,4 +1,5 @@
-﻿#include "FileSource.h"
+#include "Utilities/aqua_log.h"
+#include "FileSource.h"
 
 #include "Arks/Interfaces/special_defs/spectral_viewer_defs.h"
 #include "Database/AquaDatabase.h"
@@ -30,7 +31,7 @@ file_source::FileSourceArk::FileSourceArk(QWidget * main_window) :
 file_source::FileSourceArk::~FileSourceArk()
 {
 	listener_man_.StopAllReaders();
-    qDebug() << "File source destroyed! \n";
+    AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
 // Обработчик сообщений (Dove - "голубь" как сообщение)

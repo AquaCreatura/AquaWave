@@ -1,4 +1,4 @@
-﻿#include "SpgRequester.h"
+#include "SpgRequester.h"
 
 #include "special_defs/file_souce_defs.h"
 

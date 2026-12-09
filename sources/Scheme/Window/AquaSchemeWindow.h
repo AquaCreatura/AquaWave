@@ -49,6 +49,9 @@ namespace scheme
 		void showEvent(QShowEvent* event) override;
 
 	private:
+		// Re-apply the light/dark glyphs for the left-panel action buttons.
+		void ApplyButtonIcons();
+
 		Ui::AquaSchemeWindow	ui_;
 		SchemeScene*			scene_ = nullptr;
 		SchemeView*				view_ = nullptr;

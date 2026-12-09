@@ -1,5 +1,7 @@
-﻿#pragma once
+#pragma once
 #include "GUI/gui_defs.h"
+
+#include <memory>
 
 using namespace aqua_gui;
 

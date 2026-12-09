@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "ChartColorScheme.h"
 #include "GUI/gui_defs.h"
 

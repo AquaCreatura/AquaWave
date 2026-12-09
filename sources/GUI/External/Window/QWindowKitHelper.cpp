@@ -1,4 +1,4 @@
-﻿#include "QWindowKitHelper.h"
+#include "QWindowKitHelper.h"
 
 #include <QtWidgets/QHBoxLayout>
 #include <QtWidgets/QLabel>

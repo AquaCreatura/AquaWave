@@ -1,7 +1,11 @@
-﻿#pragma once
+#pragma once
 #include "../ark_interface.h"
 
+#ifdef emit
+#undef emit
+#endif
 #include <tbb/spin_mutex.h>
+#define emit
 
 namespace aqua
 {

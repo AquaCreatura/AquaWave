@@ -1,4 +1,4 @@
-﻿#include "ResamplerMan.h"
+#include "ResamplerMan.h"
 
 #include "ResamplersImpl/MR Resampler/MultiRateResampler.h"
 #include "ResamplersImpl/Precise Resampler/PreciseResampler.h"

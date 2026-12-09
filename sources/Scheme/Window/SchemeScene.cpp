@@ -303,7 +303,16 @@ namespace scheme
 			else if (link_from_port_ == SchemeNodeItem::Port::kInput)
 				anchor_port = SchemeNodeItem::Port::kInput;
 
-			painter->drawLine(link_from_->mapToScene(link_from_->PortPos(anchor_port)), link_cursor_);
+			// Guess the target port so the preview bends like the final link.
+			SchemeNodeItem::Port target_port = SchemeNodeItem::Port::kInput;
+			if (command)
+				target_port = SchemeNodeItem::Port::kCommand;
+			else if (link_from_port_ == SchemeNodeItem::Port::kInput)
+				target_port = SchemeNodeItem::Port::kOutput;
+
+			const QPointF from = link_from_->mapToScene(link_from_->PortPos(anchor_port));
+			painter->setBrush(Qt::NoBrush);
+			painter->drawPath(SchemeLinkItem::BuildPath(from, anchor_port, link_cursor_, target_port));
 		}
 
 		if (!rubber_band_rect_.isNull())

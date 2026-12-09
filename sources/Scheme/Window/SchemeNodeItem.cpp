@@ -16,8 +16,27 @@
 #include <QtWidgets/qgraphicssceneevent.h>
 #include <QtWidgets/qstyleoption.h>
 
+#include <algorithm>
+#include <cmath>
+
 namespace scheme
 {
+	namespace
+	{
+		// Outward normal of a port. Used as the curve tangent at that anchor:
+		// horizontal for data ports (input/output), vertical for command ports.
+		QPointF PortNormal(SchemeNodeItem::Port port)
+		{
+			switch (port)
+			{
+			case SchemeNodeItem::Port::kInput:	return QPointF(-1.0, 0.0);
+			case SchemeNodeItem::Port::kOutput:	return QPointF(1.0, 0.0);
+			case SchemeNodeItem::Port::kCommand:return QPointF(0.0, 1.0);
+			default:							return QPointF(1.0, 0.0);
+			}
+		}
+	}
+
 	SchemePalette::SchemePalette(QWidget* parent)
 		: QListWidget(parent)
 	{
@@ -26,7 +45,6 @@ namespace scheme
 		setSelectionMode(QAbstractItemView::SingleSelection);
 		setIconSize(QSize(18, 18));
 		setSpacing(1);
-
 		for (const auto& descriptor : ArkCatalog())
 		{
 			QListWidgetItem* item = new QListWidgetItem(this);
@@ -220,15 +238,26 @@ namespace scheme
 		rect_ = ComputeRect();
 	}
 
+	SchemeNodeItem::Port SchemeLinkItem::FromPort() const
+	{
+		return (kind_ == LinkKind::kCommand)
+			? SchemeNodeItem::Port::kCommand
+			: SchemeNodeItem::Port::kOutput;
+	}
+
+	SchemeNodeItem::Port SchemeLinkItem::ToPort() const
+	{
+		return (kind_ == LinkKind::kCommand)
+			? SchemeNodeItem::Port::kCommand
+			: SchemeNodeItem::Port::kInput;
+	}
+
 	QPointF SchemeLinkItem::FromAnchor() const
 	{
 		if (!from_)
 			return QPointF();
 
-		const SchemeNodeItem::Port port = (kind_ == LinkKind::kCommand)
-			? SchemeNodeItem::Port::kCommand
-			: SchemeNodeItem::Port::kOutput;
-		return from_->mapToScene(from_->PortPos(port));
+		return from_->mapToScene(from_->PortPos(FromPort()));
 	}
 
 	QPointF SchemeLinkItem::ToAnchor() const
@@ -236,18 +265,45 @@ namespace scheme
 		if (!to_)
 			return QPointF();
 
-		const SchemeNodeItem::Port port = (kind_ == LinkKind::kCommand)
-			? SchemeNodeItem::Port::kCommand
-			: SchemeNodeItem::Port::kInput;
-		return to_->mapToScene(to_->PortPos(port));
+		return to_->mapToScene(to_->PortPos(ToPort()));
+	}
+
+	QPainterPath SchemeLinkItem::BuildPath(const QPointF& from, SchemeNodeItem::Port from_port,
+		const QPointF& to, SchemeNodeItem::Port to_port)
+	{
+		QPainterPath path;
+		path.moveTo(from);
+
+		const QPointF from_normal = PortNormal(from_port);
+		const QPointF to_normal = PortNormal(to_port);
+
+		const double dx = std::abs(to.x() - from.x());
+		const double dy = std::abs(to.y() - from.y());
+
+		// Control-point length: half the separation along the tangent axis,
+		// clamped so nearly-aligned nodes still get a soft S/loop and far nodes
+		// do not balloon.
+		const auto tangent_length = [dx, dy](const QPointF& normal)
+		{
+			const bool horizontal = (normal.x() != 0.0);
+			const double span = horizontal ? dx : dy;
+			const double min_len = horizontal ? 30.0 : 40.0;
+			const double max_len = 160.0;
+			return std::clamp(span * 0.5, min_len, max_len);
+		};
+
+		const QPointF c1 = from + from_normal * tangent_length(from_normal);
+		const QPointF c2 = to + to_normal * tangent_length(to_normal);
+
+		path.cubicTo(c1, c2, to);
+		return path;
 	}
 
 	QRectF SchemeLinkItem::ComputeRect() const
 	{
-		QRectF rect(FromAnchor(), ToAnchor());
-		rect = rect.normalized();
+		const QPainterPath path = BuildPath(FromAnchor(), FromPort(), ToAnchor(), ToPort());
 		const double margin = 8.0;
-		return rect.adjusted(-margin, -margin, margin, margin);
+		return path.boundingRect().adjusted(-margin, -margin, margin, margin);
 	}
 
 	QRectF SchemeLinkItem::boundingRect() const
@@ -257,13 +313,9 @@ namespace scheme
 
 	QPainterPath SchemeLinkItem::shape() const
 	{
-		QPainterPath path;
-		path.moveTo(FromAnchor());
-		path.lineTo(ToAnchor());
-
 		QPainterPathStroker stroker;
 		stroker.setWidth(12.0);
-		return stroker.createStroke(path);
+		return stroker.createStroke(BuildPath(FromAnchor(), FromPort(), ToAnchor(), ToPort()));
 	}
 
 	void SchemeLinkItem::paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget)
@@ -283,7 +335,8 @@ namespace scheme
 
 		painter->setRenderHint(QPainter::Antialiasing, true);
 		painter->setPen(pen);
-		painter->drawLine(FromAnchor(), ToAnchor());
+		painter->setBrush(Qt::NoBrush);
+		painter->drawPath(BuildPath(FromAnchor(), FromPort(), ToAnchor(), ToPort()));
 	}
 
 	void SchemeLinkItem::Sync()

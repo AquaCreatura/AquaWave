@@ -92,12 +92,21 @@ namespace scheme
 		QString FromId() const;
 		QString ToId() const;
 
+		// Builds the smooth cubic path between two ports. The tangent at each
+		// anchor follows the port normal, so a data link leaves/enters the node
+		// horizontally and a command link leaves/enters it vertically. Shared
+		// with the scene's in-progress link preview.
+		static QPainterPath BuildPath(const QPointF& from, SchemeNodeItem::Port from_port,
+			const QPointF& to, SchemeNodeItem::Port to_port);
+
 		// Recomputes geometry after an endpoint node moved.
 		void Sync();
 
 	private:
 		QPointF FromAnchor() const;
 		QPointF ToAnchor() const;
+		SchemeNodeItem::Port FromPort() const;
+		SchemeNodeItem::Port ToPort() const;
 		QRectF  ComputeRect() const;
 
 		SchemeNodeItem*	from_ = nullptr;

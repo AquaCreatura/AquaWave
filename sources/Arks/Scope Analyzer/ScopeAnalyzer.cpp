@@ -6,6 +6,7 @@
 #include "Scheme/ShipBuilder.h"
 #include "special_defs/demodulator_defs.h"
 #include "special_defs/file_souce_defs.h"
+#include "special_defs/sdr_source_defs.h"
 
 #include <ippvm.h>
 #include <qdebug.h>
@@ -177,10 +178,6 @@ bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
 				if (is_active_) ActivateNode(true);
 			}
 		};
-		if (auto file_src_dove = std::dynamic_pointer_cast<file_source::FileSrcDove>(sent_dove)) {
-
-		}
-
 	}
     // Передаём сообщение базовому классу для дальнейшей обработки.
     return ArkBase::PostDove(sent_dove);
@@ -200,7 +197,7 @@ void scope_analyzer::ScopeAnalyzer::ActivateNode(const bool do_activate)
 	else {
 		info_timer_.stop();
 		if (auto file_src = source_info_.ark.lock()) {
-			auto req_dove = std::make_shared<DoveParrent>(file_source::FileSrcDove::kStop);
+			auto req_dove = std::make_shared<DoveParrent>(DoveParrent::kStop);
 			req_dove->target_ark = shared_from_this();
 			file_src->PostDove(req_dove);
 		}
@@ -236,11 +233,12 @@ bool ScopeAnalyzer::Reload()
 
 	if (!file_src) return true;	
 	{
-		auto req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kGetDescription);
-		if (!file_src->PostDove(req_dove) || !req_dove->description) {
+		auto req_dove = std::make_shared<file_source::FileSrcDove>(file_source::FileSrcDove::kGetFileDescription);
+		if (!file_src->PostDove(req_dove) || !req_dove->file_descr) {
 			return false;
 		}
-		source_info_.descr = *req_dove->description;
+		source_info_.descr = *req_dove->file_descr; //Slices down to the interface part
+		source_count_of_samples_ = req_dove->file_descr->count_of_samples;
 	}
 	return true;
 }
@@ -257,11 +255,11 @@ bool ScopeAnalyzer::Restart()
 
 
 	{
-		auto req_dove = std::make_shared<file_source::FileSrcDove>();
-		req_dove->special_thought = file_source::FileSrcDove::kInitiate | file_source::FileSrcDove::kAskLoopInRange;
+		// Generic source request: no time range here, the file source resolves
+		// it from the Spectral Viewer's current selection.
+		auto req_dove = std::make_shared<sdr_source::SdrDove>();
+		req_dove->special_thought = sdr_source::SdrDove::kInitiate;
 		req_dove->target_ark = shared_from_this();
-
-		req_dove->time_bounds = selection_time_bounds_;
 
 		req_dove->setup.emplace();
 		auto &setup = req_dove->setup;
@@ -280,8 +278,9 @@ bool ScopeAnalyzer::Restart()
 		resampler_.Init(setup->samplerate_hz, resampled_samplerate_, setup->samplerate_hz);
 		resampled_unit_.freq_info_.samplerate_hz = resampled_samplerate_;
 	}
-	selection_descr_.count_of_samples = selection_time_bounds_.delta() * source_info_.descr.count_of_samples *
-											selection_descr_.samplerate_hz / source_info_.descr.samplerate_hz;
+	const int64_t selection_samples = static_cast<int64_t>(
+		selection_time_bounds_.delta() * source_count_of_samples_ *
+		selection_descr_.samplerate_hz / source_info_.descr.samplerate_hz);
 
 
 	estimator_.Reset();
@@ -309,7 +308,7 @@ bool ScopeAnalyzer::Restart()
 	SendDemodInitialise();
 	
 
-	const int max_order = std::min(log2(selection_descr_.count_of_samples), 21.);
+	const int max_order = std::min(log2(std::max<int64_t>(1, selection_samples)), 21.);
 
 	auto req_dove = std::make_shared<spectral_viewer::SpectralDove>();
 	req_dove->base_thought = DoveParrent::kReset;
@@ -340,8 +339,8 @@ void scope_analyzer::ScopeAnalyzer::SetNewFftOrder(int need_order)
 	}
 	if (selection_time_bounds_.delta() == 0) return;
 	auto file_src_ = arks.front();
-	auto req_dove = std::make_shared<file_source::FileSrcDove>();
-	req_dove->special_thought = file_source::FileSrcDove::kSetChunkSize;
+	auto req_dove = std::make_shared<sdr_source::SdrDove>();
+	req_dove->special_thought = sdr_source::SdrDove::kSetChunkSize;
 	req_dove->target_ark = shared_from_this();	
 	req_dove->setup.emplace()->chunk_size = n_fft_;
 	if (!file_src_->PostDove(req_dove))
@@ -362,7 +361,6 @@ void scope_analyzer::ScopeAnalyzer::SendDemodInitialise()
 	const auto send_initialise = [this](const aqua::ArkSptr& demod) {
 		if (!demod) return;
 		auto demod_dove = std::make_shared<demodulator::DemodulatorDove>(demodulator::DemodulatorDove::kInitialise);
-		demod_dove->time_bounds = selection_time_bounds_;
 		demod_dove->carrier_hz = estimator_.GetCarrierHz();
 		demod_dove->symbol_rate_hz = estimator_.GetSymbolRateHz();
 		demod->PostDove(demod_dove);

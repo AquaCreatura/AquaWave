@@ -1,7 +1,7 @@
 ﻿#include "AquaDemod.h"
 
 #include "Interfaces/special_defs/demodulator_defs.h"
-#include "Interfaces/special_defs/file_souce_defs.h"
+#include "Interfaces/special_defs/sdr_source_defs.h"
 
 #include <qmessagebox.h>
 
@@ -131,8 +131,6 @@ bool demodulator::AquaDemod::PostDove(aqua::DoveSptr const & sent_dove)
 			// Параметры из гармонического анализатора применяются только до
 			// запуска: во время демодуляции управляет кнопка Start/Stop.
 			if ((special_thought & demodulator::DemodulatorDove::kInitialise) && !is_active_) {
-				if (demod_dove->time_bounds)
-					start_time_bounds_ = *demod_dove->time_bounds;
 				if (demod_dove->carrier_hz && demod_dove->symbol_rate_hz && window_) {
 					window_->SetFreqParams(demod_dove->carrier_hz, demod_dove->symbol_rate_hz);
 					ApplyDemodSettings();
@@ -229,10 +227,11 @@ bool demodulator::AquaDemod::StartDemodulation()
 	// выделенного диапазона. Полоса берётся по символьной скорости, а ЧД —
 	// так, чтобы демодулятор получал upsample отсчётов на символ.
 	self_wptr_ = shared_from_this();
-	auto req_dove = std::make_shared<file_source::FileSrcDove>(
-		file_source::FileSrcDove::kInitiate | file_source::FileSrcDove::kAskLoopInRange);
+	// Generic source request: kInitiate means "stream the active range", which
+	// the file source resolves from the Spectral Viewer. The demodulator never
+	// deals with file ranges.
+	auto req_dove = std::make_shared<sdr_source::SdrDove>(sdr_source::SdrDove::kInitiate);
 	req_dove->target_ark = self_wptr_.lock();
-	req_dove->time_bounds = start_time_bounds_;
 	req_dove->setup.emplace();
 	auto& setup = req_dove->setup;
 	setup->carrier_hz    = static_cast<int64_t>(std::llround(carrier_hz_));

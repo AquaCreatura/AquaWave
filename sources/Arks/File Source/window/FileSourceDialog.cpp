@@ -76,7 +76,7 @@ file_source::FileSourceDialog::~FileSourceDialog()
 }
 
 // Получение текущих параметров файла
-const SourceDescription& file_source::FileSourceDialog::GetFileInfo() const
+const FileSourceDescription& file_source::FileSourceDialog::GetFileInfo() const
 {
     return edit_file_info_;
 }
@@ -84,7 +84,7 @@ const SourceDescription& file_source::FileSourceDialog::GetFileInfo() const
 const bool file_source::FileSourceDialog::InitFromFileName(const QString & file_name)
 {
 
-	edit_file_info_ = SourceDescription();
+	edit_file_info_ = FileSourceDescription();
 
     // Обновление пути в GUI
     {

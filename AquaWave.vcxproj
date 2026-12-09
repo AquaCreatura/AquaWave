@@ -253,6 +253,7 @@
     <QtMoc Include="sources\Arks\Scope Analyzer\window\scope_analyzer_window.h" />
     <ClInclude Include="sources\Arks\Interfaces\special_defs\analyzer_defs.h" />
     <ClInclude Include="sources\Arks\Interfaces\special_defs\file_souce_defs.h" />
+    <ClInclude Include="sources\Arks\Interfaces\special_defs\sdr_source_defs.h" />
     <ClInclude Include="sources\Arks\Interfaces\special_defs\spectral_viewer_defs.h" />
     <QtMoc Include="sources\Arks\Spectral Viewer\SpectralViewer.h" />
     <QtMoc Include="sources\Arks\Spectral Viewer\Window\spectral_viewer_window.h" />

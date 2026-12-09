@@ -28,10 +28,14 @@ namespace spectral_viewer
             kUnknown = 0, 
             kSetFFtOrder = 1,
 			kSetSelectionHolder = 2,
+			kAskSelection = 4, //File source asks for the current time selection [0,1]
 
         };
         aqua_opt<int> fft_order_;
 		aqua_opt<std::shared_ptr<aqua_gui::SelectionHolder>> sel_holder;
+		// Current time selection as a file-relative [0,1] range. Filled by the
+		// Spectral Viewer when it receives kAskSelection.
+		aqua_opt<aqua::Limits<double>> selection_ratio;
     };
 
 }

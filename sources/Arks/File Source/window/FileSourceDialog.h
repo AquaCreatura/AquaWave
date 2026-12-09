@@ -15,7 +15,7 @@ namespace file_source
         FileSourceDialog(); // Constructor
         ~FileSourceDialog();
         // Returns selected file parameters
-        const SourceDescription& GetFileInfo() const;
+        const FileSourceDescription& GetFileInfo() const;
         const bool         InitFromFileName(const QString& file_name);
 
         void StartProcessingParams();        // Slot for OK button logic
@@ -35,8 +35,8 @@ namespace file_source
 
     protected:
         Ui::FileSettingsDialog  ui_;			// UI components from .ui file
-        SourceDescription               edit_file_info_;		// Current file parameters
-		SourceDescription				actual_file_info_;	//
+        FileSourceDescription               edit_file_info_;		// Current file parameters
+		FileSourceDescription				actual_file_info_;	//
         utility_aqua::DelayedCaller     path_edit_debouncer_{ 500, true, this }; // задержка обновления пути
     };
 };

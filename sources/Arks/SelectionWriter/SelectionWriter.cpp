@@ -112,7 +112,6 @@ void file_writer::SelectionWriter::UpdateSource()
 		return;
 	}
 	src_info_.descr = *parrent_dove->description;
-	const int max_order = std::min(log2(parrent_dove->description->count_of_samples), 21.);
 	return;
 }
 
@@ -140,6 +139,7 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 
 	{
 		auto file_src = src_info_.ark.lock();
+		// File sink is allowed the file-specific dove: one pass over the range.
 		auto req_dove = std::make_shared<file_source::FileSrcDove>();
 		req_dove->sender = shared_from_this();
 		req_dove->special_thought = file_source::FileSrcDove::kInitiate | file_source::FileSrcDove::kAskChunksInRange;

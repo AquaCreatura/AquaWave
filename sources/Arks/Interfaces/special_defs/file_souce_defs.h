@@ -1,36 +1,53 @@
 ﻿#pragma once
 #ifndef FILE_SRC_DEFINES
 #define FILE_SRC_DEFINES
-#include "Arks/Interfaces/ark_interface.h"
+#include "Arks/Interfaces/special_defs/sdr_source_defs.h"
 
 #include <ipps.h>
+#include <qstring.h>
 
 #include <stdint.h>
 
 using namespace utility_aqua;
 namespace file_source
 {
+    // File-source description: the interface-level description plus everything
+    // that is specific to a file. Assigning it to aqua::SourceDescription slices
+    // it down to the interface part, so nodes never see file specifics.
+    struct FileSourceDescription : public aqua::SourceDescription
+    {
+        int64_t     count_of_samples{ 0 };
+        IppDataType data_type_{ ipp16sc };
+        QString     file_name_;
+        bool        is_signal{ true };
+        size_t      first_sample_offset{ 0 };
+    };
 
-    struct FileSrcDove : public aqua::DoveParrent
+    // File-source flavour of the generic request. Everything file-specific lives
+    // here: positions, ranges and the file description. Only the spectrogram
+    // (SpgRequester) and the file sink (SelectionWriter) use it for fine-grained
+    // reads; every other node talks to the file source through
+    // sdr_source::SdrDove and lets it resolve the range itself.
+    struct FileSrcDove : public sdr_source::SdrDove
     {
         enum SpecThought : int64_t
         {
-            kUnknown = 0, 
-            kInitiate			= 1 << 0, //To init new reader with passed samplerate_hz and carrier_hz
-			kSetChunkSize		= 1 << 1,  //To set new chunk size
-            kAskChunkAround		= 1 << 12, //To get chunk around passed point
-            kAskChunksInRange   = 1 << 13, //To get chunks in range
-			kAskLoopInRange		= 1 << 14, //To start cyclic sending in specified range
-
-            kSetFileName        = 1 << 20, //To set file from command line
+            kAskChunkAround     = 1 << 12, // one chunk around `position`
+            kAskChunksInRange   = 1 << 13, // one pass over `time_bounds`
+            kSetFileName        = 1 << 20, // set file from command line
+            kGetFileDescription = 1 << 21, // fill `file_descr`
         };
-		FileSrcDove() = default;
-		FileSrcDove(thoughts_list passed_thought) {  special_thought = passed_thought;};
+        FileSrcDove() = default;
+        FileSrcDove(thoughts_list passed_thought) { special_thought = passed_thought; };
 
-		aqua::Limits<double> time_bounds{ 0., 1. }; //For file source
-		aqua_opt<aqua::InitParams>	setup;
-		
+        // Explicit file-relative range [0, 1] used by kAskChunksInRange.
+        aqua::Limits<double> time_bounds{ 0., 1. };
+        // Normalised [0, 1] position used by kAskChunkAround.
+        double position{ 0. };
+        // Full file description, filled by the file source on kGetFileDescription.
+        aqua_opt<FileSourceDescription> file_descr;
     };
+
     inline size_t GetSampleSize(IppDataType type)
     {
         switch (type) 

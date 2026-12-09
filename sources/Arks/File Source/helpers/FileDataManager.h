@@ -10,6 +10,14 @@ using namespace aqua;
 
 namespace file_source
 {
+    // Internal read mode for the file reader (not part of the request API).
+    enum class ReadKind
+    {
+        kAround,        // one chunk around a point
+        kSingleInRange, // one pass over a range
+        kLoopInRange,   // cyclic streaming over a range
+    };
+
     class FileDataListener
     {
     public:
@@ -27,7 +35,7 @@ namespace file_source
 
     public:
         // Конструктор: принимает weak_ptr на ARK и параметры файла
-        FileDataListener(const aqua::ArkWptr& weak_ptr, const aqua::SourceDescription& params);
+        FileDataListener(const aqua::ArkWptr& weak_ptr, const FileSourceDescription& params);
         
         // Установка базовых параметров (частота, размер блока и т. д.)
         void SetBaseParams(InitParams &setup);
@@ -81,7 +89,7 @@ namespace file_source
         int64_t send_block_size_;                 // Размер блока данных
 		int64_t read_block_size_;					// Размер блока данных при чтении
 		double resample_ratio_;
-        const SourceDescription& file_params_;          // Параметры файла (константная ссылка)
+        const FileSourceDescription& file_params_;          // Параметры файла (константная ссылка)
 		tbb::spin_mutex init_mutex_;
 		FileReader		file_reader_;
     };
@@ -91,14 +99,14 @@ namespace file_source
     {
     public:
         // Конструктор: принимает параметры файла
-        FileDataManager(const aqua::SourceDescription& params);
+        FileDataManager(const FileSourceDescription& params);
         
         // Инициализация слушателя для ARK (если его ещё нет)
         void InitReader(const aqua::ArkWptr& reader, InitParams &setup);
 		void UpdateChunkSize(const aqua::ArkWptr& reader, const int chunk_size);
         
         // Запуск чтения вокруг позиции для указанного ARK
-        void StartReading(const aqua::ArkWptr& reader, Limits<double> time_bounds, const FileSrcDove::SpecThought read_type);
+        void StartReading(const aqua::ArkWptr& reader, Limits<double> time_bounds, const ReadKind read_kind);
 
         // Удаление слушателя для указанного ARK
         void DeleteReader(const aqua::ArkWptr& reader);
@@ -106,6 +114,6 @@ namespace file_source
     private:
         std::unordered_map<std::weak_ptr<aqua::ArkInterface>, FileDataListener, 
             aqua::WeakPtrHash<aqua::ArkInterface>, aqua::WeakPtrEqual<aqua::ArkInterface>> listeners_; //Это инструкция для обращения с хэшом weak pointer
-        const SourceDescription& params_; // Параметры файла
+        const FileSourceDescription& params_; // Параметры файла
     };
 };

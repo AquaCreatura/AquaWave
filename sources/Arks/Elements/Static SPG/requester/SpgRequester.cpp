@@ -91,7 +91,7 @@ bool spg_core::SpgRequester::SendRequestDove(const request_params & req_info)
 
     auto req_dove = std::make_shared<FileSrcDove>(FileSrcDove::kInitiate | FileSrcDove::kAskChunkAround);
     req_dove->target_ark        = base_ark;
-	req_dove->time_bounds = { req_info.time_point, req_info.time_point };
+	req_dove->position = req_info.time_point;
 	
 	auto freq_bounds = scale_info_.val_info_.min_max_bounds.vert * 1.e6;
 	auto &setup = *req_dove->setup.emplace();

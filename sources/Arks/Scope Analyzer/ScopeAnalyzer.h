@@ -44,6 +44,9 @@ protected:
 	Limits<double>					selection_time_bounds_;
 	Limits<double>					selection_freq_bounds_;
 	SourceDescription				selection_descr_;
+	// Sample count of the underlying source, fetched from the file source on
+	// demand (the interface description no longer carries it).
+	int64_t							source_count_of_samples_{ 0 };
 	int64_t							resampled_samplerate_;
 	QTimer							info_timer_;
 	bool							is_active_{ false };

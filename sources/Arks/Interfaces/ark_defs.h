@@ -72,18 +72,15 @@ namespace aqua
         Limits<double>  scaled {0.,1.};
     };
 
+	// Interface-level description of a signal source. It is deliberately free
+	// of any file-source specifics (file name, sample count/offset, ...): those
+	// live in file_source::FileSourceDescription and are fetched on demand with
+	// file_source::FileSrcDove::kGetFileDescription.
 	struct SourceDescription
 	{
 		int64_t     carrier_hz{ 0 };
 		int64_t     samplerate_hz{ 100'000 };
-		IppDataType data_type_{ ipp16sc };
-		double		bw_ratio_;
-
-		//Актуально для файлового источника
-		QString     file_name_;				
-		bool        is_signal{ true };		
-		int64_t     count_of_samples   {0i64};
-		size_t		first_sample_offset{0};
+		double		bw_ratio_{ 0.9 };
 	};
     struct SourceArk
     {

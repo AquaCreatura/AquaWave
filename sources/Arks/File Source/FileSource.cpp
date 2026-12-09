@@ -1,5 +1,7 @@
 ﻿#include "FileSource.h"
 
+#include "Arks/Interfaces/special_defs/spectral_viewer_defs.h"
+
 #include <qdebug.h>
 
 using namespace file_source;
@@ -58,50 +60,91 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
         sent_dove->show_widget = dialog_;  // Возвращаем указатель на диалог
     }
     
-	if (parrent_type & FileSrcDove::kGetDescription)
+	if (parrent_type & DoveParrent::kGetDescription)
 	{
 		if (descr_.file_name_.isEmpty() || descr_.count_of_samples == 0) return false;
-		sent_dove->description = this->descr_;
-		//Do smth
+		sent_dove->description = descr_; //Slices down to the interface-level description
 	}
-    // Обработка специализированных команд для файлового источника
+    // Обработка специализированных команд источника. Обычные ноды шлют
+    // обобщённый sdr_source::SdrDove: для них kInitiate == "читать активный
+    // диапазон" (loop), а сам диапазон файловый источник уточняет у Spectral
+    // Viewer. Файловые тонкости — только через file_source::FileSrcDove.
     if (parrent_type & aqua::DoveParrent::kSpecialThought)
     {
-        auto file_src_dove = std::dynamic_pointer_cast<FileSrcDove>(sent_dove);
-        if (!file_src_dove)
+        auto sdr_dove = std::dynamic_pointer_cast<sdr_source::SdrDove>(sent_dove);
+        if (!sdr_dove)
             throw std::invalid_argument("wrong thought type!");
-            
-        const auto file_src_thought = file_src_dove->special_thought;
-        
-        // Инициализация читателя
-		if (file_src_thought & FileSrcDove::SpecThought::kInitiate)
-		{
-			listener_man_.InitReader(target_ark, *file_src_dove->setup);
-		}
-        if (file_src_thought & FileSrcDove::SpecThought::kSetChunkSize)
-        {
-            listener_man_.UpdateChunkSize(target_ark, file_src_dove->setup->chunk_size);
-        }
-        
-        // 
-		for (auto read_type : { FileSrcDove::kAskChunkAround, FileSrcDove::kAskChunksInRange, FileSrcDove::kAskLoopInRange }) {
-			if (file_src_thought & read_type){
-				listener_man_.StartReading(target_ark, file_src_dove->time_bounds, read_type);
-			}
-		}
 
-        if (file_src_thought & FileSrcDove::SpecThought::kSetFileName)
+        const auto source_thought = sdr_dove->special_thought;
+        auto file_dove = std::dynamic_pointer_cast<FileSrcDove>(sent_dove);
+
+        // Полное описание файла (для тех, кому нужен count_of_samples и т.п.).
+        if (file_dove && (source_thought & FileSrcDove::SpecThought::kGetFileDescription))
         {
-            const QString file_name = file_src_dove->description->file_name_;
-            if (!dialog_->InitFromFileName(file_name)) {
-                dialog_->exec();
+            file_dove->file_descr = descr_;
+        }
+
+        // Инициализация читателя под запрошенную полосу.
+        if (source_thought & sdr_source::SdrDove::kInitiate)
+        {
+            listener_man_.InitReader(target_ark, *sdr_dove->setup);
+        }
+        if (source_thought & sdr_source::SdrDove::kSetChunkSize)
+        {
+            listener_man_.UpdateChunkSize(target_ark, sdr_dove->setup->chunk_size);
+        }
+
+        // Тонкие чтения — только файловым доверенным нодам (спектрограмма,
+        // файловый приёмник). Остальным это не нужно.
+        bool read_started = false;
+        if (file_dove)
+        {
+            if (source_thought & FileSrcDove::SpecThought::kAskChunkAround)
+            {
+                listener_man_.StartReading(target_ark, { file_dove->position, file_dove->position }, ReadKind::kAround);
+                read_started = true;
             }
-            else {
-                dialog_->StartProcessingParams();
+            else if (source_thought & FileSrcDove::SpecThought::kAskChunksInRange)
+            {
+                listener_man_.StartReading(target_ark, file_dove->time_bounds, ReadKind::kSingleInRange);
+                read_started = true;
             }
-        }//kSetFile
+        }
+        // По умолчанию kInitiate = циклическое чтение активного диапазона,
+        // который файловый источник уточняет у Spectral Viewer.
+        if (!read_started && (source_thought & sdr_source::SdrDove::kInitiate))
+        {
+            listener_man_.StartReading(target_ark, ResolveTimeBounds(), ReadKind::kLoopInRange);
+        }
     }
     return ArkBase::PostDove(sent_dove);
+}
+
+aqua::Limits<double> file_source::FileSourceArk::ResolveTimeBounds()
+{
+    // Ask every connected Spectral Viewer for its current time selection. If
+    // none answers (no viewer / empty selection), fall back to the whole file.
+    for (const auto& sink : GetSinkArks())
+    {
+        if (!sink || sink->GetArkType() != aqua::kSpectralViewer)
+            continue;
+
+        auto dove = std::make_shared<spectral_viewer::SpectralDove>(
+            spectral_viewer::SpectralDove::kAskSelection);
+        try
+        {
+            if (sink->PostDove(dove) && dove->selection_ratio)
+            {
+                aqua::Limits<double> bounds = *dove->selection_ratio;
+                if (bounds.delta() > 0.)
+                    return bounds;
+            }
+        }
+        catch (...)
+        {
+        }
+    }
+    return { 0., 1. };
 }
 
 aqua::ArkType file_source::FileSourceArk::GetArkType() const

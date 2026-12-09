@@ -5,7 +5,7 @@ using namespace file_source;
 //=================================== FileDataManager Implementation =============================
 
 // Конструктор: инициализирует параметры файла
-file_source::FileDataManager::FileDataManager(const aqua::SourceDescription& params) : 
+file_source::FileDataManager::FileDataManager(const FileSourceDescription& params) : 
     params_(params)  // Инициализация константной ссылки на параметры
 {
 }
@@ -24,19 +24,19 @@ void file_source::FileDataManager::UpdateChunkSize(const aqua::ArkWptr & reader,
 	listener.SetChunkSize(chunk_size);
 }
 
-void file_source::FileDataManager::StartReading(const aqua::ArkWptr & reader, Limits<double> time_bounds, const FileSrcDove::SpecThought read_type)
+void file_source::FileDataManager::StartReading(const aqua::ArkWptr & reader, Limits<double> time_bounds, const ReadKind read_kind)
 {
 	auto& listener = listeners_.try_emplace(reader, reader, params_).first->second;  // Получает listener (должен быть инициализирован)
 	// Асинхронный запуск чтения
-	switch (read_type)
+	switch (read_kind)
 	{
-	case FileSrcDove::SpecThought::kAskChunkAround: // Запуск чтения вокруг позиции 
+	case ReadKind::kAround: // Запуск чтения вокруг позиции 
 		listener.StartSingleAround(time_bounds.low);
 		break;
-	case FileSrcDove::SpecThought::kAskChunksInRange:
+	case ReadKind::kSingleInRange:
 		listener.StartSingleInRange(time_bounds);
 		break;
-	case FileSrcDove::SpecThought::kAskLoopInRange:
+	case ReadKind::kLoopInRange:
 		listener.StartLoopInRange(time_bounds);
 		break;
 	default:
@@ -66,7 +66,7 @@ void file_source::FileDataManager::StopAllReaders()
 //=================================== FileDataListener Implementation ============================
 
 // Конструктор: инициализирует weak_ptr на ARK и параметры файла
-file_source::FileDataListener::FileDataListener(const aqua::ArkWptr& weak_ptr, const SourceDescription& params):
+file_source::FileDataListener::FileDataListener(const aqua::ArkWptr& weak_ptr, const FileSourceDescription& params):
     target_ark_(weak_ptr),  // Инициализация ссылки на weak_ptr
     file_params_(params)         // Инициализация константной ссылки на параметры
 {

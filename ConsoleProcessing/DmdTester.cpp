@@ -124,7 +124,7 @@ int console::DmdTester::RunDemodulation(const DmdParams& params, QTextStream& ou
 	}
 
 	// File description: the sample type is detected automatically (int16 or float32).
-	aqua::SourceDescription file_descr;
+	file_source::FileSourceDescription file_descr;
 	file_descr.file_name_ = params.input_path;
 	file_descr.carrier_hz = file_carrier_hz;
 	file_descr.samplerate_hz = file_samplerate_hz;

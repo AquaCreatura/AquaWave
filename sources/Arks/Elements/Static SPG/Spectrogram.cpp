@@ -1,5 +1,6 @@
 ﻿#include "Spectrogram.h"
 
+#include "special_defs/file_souce_defs.h"
 #include "special_defs/spectral_viewer_defs.h"
 
 #include <ippvm.h>
@@ -134,12 +135,12 @@ bool spg_core::StaticSpg::Reload()
     }
     requester_.Initialise(file_src, this->shared_from_this());
 
-	auto req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kGetDescription);
-    if (!file_src->PostDove(req_dove) || !req_dove->description) {
+	auto req_dove = std::make_shared<file_source::FileSrcDove>(file_source::FileSrcDove::kGetFileDescription);
+    if (!file_src->PostDove(req_dove) || !req_dove->file_descr) {
         return false;
     }
-    src_info_.descr = (*req_dove->description);
-	Limits<double> new_hor_bounds = { 0., std::max(1.,double(req_dove->description->count_of_samples)) };
+    src_info_.descr = (*req_dove->file_descr); //Slices down to the interface part
+	Limits<double> new_hor_bounds = { 0., std::max(1.,double(req_dove->file_descr->count_of_samples)) };
 	if (1) {
 		spg_drawer_->ClearData();
 		spg_drawer_->SetHorizontalMinMaxBounds(new_hor_bounds);

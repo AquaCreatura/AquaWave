@@ -9,6 +9,8 @@
 #include <qdebug.h>
 #include <qmessagebox.h>
 
+#include <utility>
+
 using namespace spectral_viewer;
 using namespace aqua_gui;
 
@@ -125,6 +127,22 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 		window_->ActivateCur(false);
 	}
 
+	// The file source asks here for the current time selection, so that other
+	// nodes never have to carry file ranges themselves.
+	if (base_thought & aqua::DoveParrent::DoveThought::kSpecialThought)
+	{
+		const auto special_thought = sent_dove->special_thought;
+		if (auto spectral_dove = std::dynamic_pointer_cast<SpectralDove>(sent_dove)) {
+			if (special_thought & SpectralDove::SpecThought::kAskSelection) {
+				auto selection = selection_holder_->GetSelection();
+				aqua::Limits<double> time_bounds = selection.time_bounds;
+				if (time_bounds.delta() < 0.)
+					std::swap(time_bounds.low, time_bounds.high);
+				spectral_dove->selection_ratio = time_bounds;
+			}
+		}
+	}
+
     //
     if(base_thought == aqua::DoveParrent::DoveThought::kReset)
     {
@@ -148,28 +166,31 @@ bool SpectralViewer::Reload()
 	
     if(!file_src) return true;
 
-	
-	auto parrent_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kGetDescription);
-	if (!file_src->PostDove(parrent_dove) || !parrent_dove->description) {
+	// Fetch the full file description (interface part + file sample count).
+	auto file_dove = std::make_shared<file_source::FileSrcDove>(file_source::FileSrcDove::kGetFileDescription);
+	if (!file_src->PostDove(file_dove) || !file_dove->file_descr) {
 		return false;
 	}
-	if (parrent_dove->description->count_of_samples < 32) {
+	if (file_dove->file_descr->count_of_samples < 32) {
 		qDebug() << "Spectral Viewer: Can not write samples! \n";
 		return false;
 	}
-	src_info_.descr = *parrent_dove->description;
-	const int max_order = std::min(log2(parrent_dove->description->count_of_samples), 21.);
+	src_info_.descr = *file_dove->file_descr; //Slices down to the interface part
+	const int max_order = std::min(log2(file_dove->file_descr->count_of_samples), 21.);
 	window_->SetMaxFFtOrder(max_order);
 	
-	parrent_dove->base_thought = aqua::DoveParrent::DoveThought::kReset;
-	spg_->PostDove(parrent_dove);
-	spectrum_->PostDove(parrent_dove);
+	{
+		auto reset_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::DoveThought::kReset);
+		spg_->PostDove(reset_dove);
+		spectrum_->PostDove(reset_dove);
+	}
 
 	{
-		using namespace file_source;
-		auto req_dove = std::make_shared<FileSrcDove>(FileSrcDove::kInitiate | FileSrcDove::kAskLoopInRange);
+		// Generic request: kInitiate means "stream the active range", which the
+		// file source resolves itself (via this viewer's current selection).
+		using namespace sdr_source;
+		auto req_dove = std::make_shared<SdrDove>(SdrDove::kInitiate);
 		req_dove->target_ark = shared_from_this();
-		req_dove->time_bounds = { 0., 1. };
 		req_dove->setup.emplace();
 		req_dove->setup->chunk_size = std::max(16i64, n_fft_.load());
 		req_dove->setup->carrier_hz = src_info_.descr.carrier_hz;
@@ -197,9 +218,8 @@ void SpectralViewer::SetNewFftOrder(int n_fft_order)
 
 	
 
-	auto file_src_dove = std::make_shared<file_source::FileSrcDove>(file_source::FileSrcDove::kSetChunkSize);
+	auto file_src_dove = std::make_shared<sdr_source::SdrDove>(sdr_source::SdrDove::kSetChunkSize);
 	file_src_dove->target_ark = shared_from_this();
-	file_src_dove->time_bounds = { 0., 1. };
 	file_src_dove->setup.emplace()->chunk_size = n_fft_;
 	if (!file_src->PostDove(file_src_dove)) {
 		QMessageBox::warning(nullptr, "Cannot Send Data", "Do something with DPX or file source, or..."  );

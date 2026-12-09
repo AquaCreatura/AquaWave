@@ -25,10 +25,15 @@ namespace file_source
         void SetSettings(const QJsonObject& settings) override;
     protected:
         void UpdateSource(); 
+        // Asks the connected Spectral Viewer for its current time selection and
+        // returns it as a file-relative [0,1] range. Falls back to the whole file
+        // when no viewer (or no selection) is available. This is what keeps the
+        // other nodes from having to know about file ranges.
+        aqua::Limits<double> ResolveTimeBounds();
     protected:
         FileDataManager                     listener_man_; // Manages file listeners
         QPointer<FileSourceDialog>			dialog_;        // Settings dialog interface
-        SourceDescription                         descr_;     // File parameters
+        FileSourceDescription               descr_;     // File parameters
 		QWidget *							qmain_window_ = nullptr; //Pointer to main to change tittles
     };
 };

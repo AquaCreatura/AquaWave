@@ -52,8 +52,6 @@ namespace demodulator{
 		std::string							modulation_{ "QPSK" };
 		double								carrier_hz_{ 0.0 };
 		double								symbol_rate_hz_{ 0.0 };
-		// Диапазон времени для чтения при старте (доли файла).
-		aqua::Limits<double>				start_time_bounds_{ 0.9, 1.0 };
 		int									upsample_koeff_{ 4 };
 		bool								is_active_{ false };
 		bool								is_ready_{ false };

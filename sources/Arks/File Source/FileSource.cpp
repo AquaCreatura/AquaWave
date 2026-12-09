@@ -1,6 +1,7 @@
 ﻿#include "FileSource.h"
 
 #include "Arks/Interfaces/special_defs/spectral_viewer_defs.h"
+#include "Database/AquaDatabase.h"
 
 #include <qdebug.h>
 
@@ -15,6 +16,13 @@ file_source::FileSourceArk::FileSourceArk(QWidget * main_window) :
 {
 	dialog_ = new FileSourceDialog;  // Создание диалогового окна
     dialog_->setStyleSheet(qmain_window_->styleSheet());
+
+	// A brand new source starts from the last file the user opened successfully,
+	// so it does not have to be picked again every time.
+	const QString last_file = aqua::AquaDatabase::Instance().GetLastSuccessFilePath();
+	if (!last_file.isEmpty())
+		dialog_->InitFromFileName(last_file);
+
 	connect(dialog_, &FileSourceDialog::UpdateSourceNeed, this, &FileSourceArk::UpdateSource);
 	UpdateSource();
 }
@@ -175,6 +183,12 @@ void file_source::FileSourceArk::UpdateSource()
 	listener_man_.StopAllReaders();
     this->descr_ = dialog_->GetFileInfo(); //Update descr, according ui
 	descr_.bw_ratio_ = bw_filter_koeff_c_expr;
+
+	// Remember the file only once it resolved to a readable one, so a failed
+	// attempt never overwrites the last good path.
+	if (!descr_.file_name_.isEmpty() && descr_.count_of_samples > 0)
+		aqua::AquaDatabase::Instance().SetLastSuccessFilePath(descr_.file_name_);
+
 	//if (qmain_window_) qmain_window_->setWindowTitle(tr("[AquaWave v.2.3]   %1").arg(descr_.file_name_));
     //Reset out arks
     {

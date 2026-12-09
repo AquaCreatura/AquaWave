@@ -16,7 +16,6 @@
 #include <cmath>
 #include <cstring>
 #include <vector>
-
 namespace
 {
 	// The demodulator works at 4 samples per symbol.
@@ -137,6 +136,7 @@ int console::DmdTester::RunDemodulation(const DmdParams& params, QTextStream& ou
 
 	const int64_t file_bytes = FsHelper::GetFileSize(file_path_bytes.constData());
 	const size_t sample_size = file_source::GetSampleSize(file_descr.data_type_);
+
 	if (file_bytes <= 0 || sample_size == 0)
 	{
 		out << "Error: cannot determine the size of \"" << params.input_path << "\".\n";

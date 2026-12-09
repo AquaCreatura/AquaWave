@@ -38,9 +38,9 @@ namespace scheme
 		if (!current.isEmpty() && QFile::exists(current) && OpenScheme(current))
 			return;
 
-		// Fall back to a scheme file next to the executable if one exists,
-		// otherwise start from a brand new (unsaved) default scheme.
-		const QString fallback = QCoreApplication::applicationDirPath() + QStringLiteral("/scheme.json");
+		// Fall back to a default scheme file in the writable scheme directory if
+		// one exists, otherwise start from a brand new (unsaved) default scheme.
+		const QString fallback = aqua::SchemeDirectory() + QStringLiteral("/scheme.json");
 		if (QFile::exists(fallback) && OpenScheme(fallback))
 			return;
 
@@ -322,7 +322,7 @@ namespace scheme
 	{
 		if (path_.isEmpty())
 		{
-			const QString suggested = QCoreApplication::applicationDirPath() + QStringLiteral("/scheme.json");
+			const QString suggested = aqua::SchemeDirectory() + QStringLiteral("/scheme.json");
 			const QString chosen = window_ ? window_->AskSavePath(suggested) : QString();
 			if (chosen.isEmpty())
 				return false;
@@ -491,7 +491,7 @@ namespace scheme
 	void AquaScheme::OnChooseRequested()
 	{
 		const QString start_dir = path_.isEmpty()
-			? QCoreApplication::applicationDirPath()
+			? aqua::SchemeDirectory()
 			: QFileInfo(path_).absolutePath();
 		const QString chosen = window_ ? window_->AskOpenPath(start_dir) : QString();
 		if (chosen.isEmpty())

@@ -1,8 +1,10 @@
 #include "AquaDatabase.h"
 
 #include <QtCore/qcoreapplication.h>
+#include <QtCore/qdir.h>
 #include <QtCore/qfile.h>
 #include <QtCore/qjsondocument.h>
+#include <QtCore/qstandardpaths.h>
 
 namespace aqua
 {
@@ -17,7 +19,7 @@ namespace aqua
 		if (initialized_)
 			return;
 
-		file_path_ = QCoreApplication::applicationDirPath() + QStringLiteral("/AquaWave.db");
+		file_path_ = AppDataDirectory() + QStringLiteral("/AquaWave.db");
 		Load();
 		initialized_ = true;
 	}
@@ -44,6 +46,16 @@ namespace aqua
 		Set(QString::fromLatin1(kKeyCurrentScheme), path);
 	}
 
+	QString AquaDatabase::GetLastSuccessFilePath() const
+	{
+		return Get(QString::fromLatin1(kKeyLastSuccessFile));
+	}
+
+	void AquaDatabase::SetLastSuccessFilePath(const QString& path)
+	{
+		Set(QString::fromLatin1(kKeyLastSuccessFile), path);
+	}
+
 	void AquaDatabase::Load()
 	{
 		QFile file(file_path_);
@@ -62,5 +74,22 @@ namespace aqua
 			return;
 
 		file.write(QJsonDocument(data_).toJson(QJsonDocument::Indented));
+	}
+
+	QString AppDataDirectory()
+	{
+		QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+		if (directory.isEmpty())
+			directory = QCoreApplication::applicationDirPath();
+
+		QDir().mkpath(directory);
+		return directory;
+	}
+
+	QString SchemeDirectory()
+	{
+		const QString directory = AppDataDirectory() + QStringLiteral("/Scheme");
+		QDir().mkpath(directory);
+		return directory;
 	}
 }

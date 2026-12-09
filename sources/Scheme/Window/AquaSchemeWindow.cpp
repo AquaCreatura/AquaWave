@@ -4,6 +4,8 @@
 #include "SchemeView.h"
 #include "SchemeNodeItem.h"
 
+#include "Database/AquaDatabase.h"
+
 #include <QtCore/qcoreapplication.h>
 #include <QtCore/qfileinfo.h>
 #include <QtCore/qobject.h>
@@ -104,7 +106,7 @@ namespace scheme
 	QString AquaSchemeWindow::AskOpenPath(const QString& start_dir)
 	{
 		const QString dir = start_dir.isEmpty()
-			? QCoreApplication::applicationDirPath()
+			? aqua::SchemeDirectory()
 			: start_dir;
 		return QFileDialog::getOpenFileName(this, tr("Choose scheme"),
 			dir, tr("Scheme files (*.json)"));

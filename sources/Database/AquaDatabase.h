@@ -28,6 +28,11 @@ namespace aqua
 		QString GetCurrentScheme() const;
 		void SetCurrentScheme(const QString& path);
 
+		// Path of the last signal file the user opened successfully. Used as
+		// the default for newly created file sources.
+		QString GetLastSuccessFilePath() const;
+		void SetLastSuccessFilePath(const QString& path);
+
 		QString FilePath() const { return file_path_; }
 
 	private:
@@ -42,4 +47,13 @@ namespace aqua
 	};
 
 	inline constexpr const char* kKeyCurrentScheme = "current_scheme";
+	inline constexpr const char* kKeyLastSuccessFile = "last_success_file_path";
+
+	// Base directory for AquaWave's writable data (created on demand). Uses the
+	// platform's standard application-data location instead of the executable
+	// folder, so the app can be installed read-only.
+	QString AppDataDirectory();
+
+	// Directory where schemes are stored by default (AppDataDirectory/Scheme).
+	QString SchemeDirectory();
 }

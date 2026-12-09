@@ -22,6 +22,8 @@ int main(int argc, char *argv[])
 	}
 
     QApplication a(argc, argv);
+	// Names the standard writable data location (schemes, AquaWave.db).
+	QCoreApplication::setApplicationName(QStringLiteral("AquaWave"));
 	QCoreApplication::setAttribute(Qt::AA_DontCreateNativeWidgetSiblings);
     const auto cur_icon = QIcon(":/AquaWave/wave.png");
     if(!cur_icon.isNull())

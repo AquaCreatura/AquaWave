@@ -85,11 +85,21 @@ namespace scheme
 		RefreshWindow();
 	}
 
-	void AquaScheme::ResetToDefault()
+	void AquaScheme::NewFileScheme()
 	{
+		// Make sure the database exists even when Initialize() is skipped (a
+		// file was opened straight from the command line): it is needed later
+		// if the user decides to save this scheme.
+		aqua::AquaDatabase::Instance().Initialize();
+
 		// Remove the existing nodes through the normal path so listeners (tabs,
 		// storage) are notified before the objects are destroyed.
 		ClearRuntime();
+
+		// A scheme built for an opened file is deliberately not tied to any
+		// file: clearing the path keeps autosave a no-op and leaves the scheme
+		// the user was working with on disk intact.
+		path_.clear();
 
 		BuildDefaultScheme();
 
@@ -97,8 +107,10 @@ namespace scheme
 			BuildNode(node);
 
 		WireArks();
+		UpdateWindowPath();
 		RefreshWindow();
-		MaybeSave();
+		if (window_)
+			window_->ResetViewOrigin();
 	}
 
 	void AquaScheme::ClearRuntime()

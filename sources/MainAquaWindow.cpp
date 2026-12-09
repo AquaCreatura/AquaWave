@@ -45,7 +45,13 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     connect(m_menuHelper, &QMainMenuHelper::schemeRequested,
             this, &MainAquaWindow::OnSchemeRequested);
 
-    m_scheme.Initialize();
+    // Opening a file from the command line must not touch the scheme the user
+    // was working with: build a fresh, unsaved one instead of restoring the
+    // remembered scheme.
+    if (file_path.isEmpty())
+        m_scheme.Initialize();
+    else
+        m_scheme.NewFileScheme();
 
     qApp->setStyleSheet(styleSheet());
 
@@ -116,9 +122,10 @@ void MainAquaWindow::OnNodeActivationRequested(const QString& node_id)
 
 void MainAquaWindow::OnOpenFileRequested()
 {
-    // Opening a file starts from a clean default scheme, then configures its
-    // file source (the settings dialog lets the user pick the file).
-    m_scheme.ResetToDefault();
+    // Opening a file builds a clean default scheme in memory (no file on disk,
+    // no autosave), then configures its file source (the settings dialog lets
+    // the user pick the file). The scheme the user was working with is kept.
+    m_scheme.NewFileScheme();
 
     for (const auto& node_id : m_storage.GetAllIds())
     {
@@ -196,5 +203,6 @@ void MainAquaWindow::SetSourceFileName(const QString& file_path)
         }
     }
 
-    m_scheme.Save();
+    // Intentionally not saved: the scheme built for this file stays unsaved
+    // until the user explicitly saves it from the scheme window.
 }

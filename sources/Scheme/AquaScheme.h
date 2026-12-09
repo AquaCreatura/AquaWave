@@ -40,7 +40,12 @@ namespace scheme
 		QString AddNode(aqua::ArkType type, const QPointF& position);
 		bool RemoveNode(const QString& node_id);
 		void ConfigureNode(const QString& node_id);
-		void ResetToDefault();
+
+		// Builds a fresh default scheme for a newly opened file. The scheme
+		// lives in memory only: it has no path on disk and is never autosaved,
+		// so a scheme the user already saved is left untouched. The user can
+		// still save this one explicitly from the scheme window.
+		void NewFileScheme();
 
 	signals:
 		void NodeAdded(const QString& node_id);

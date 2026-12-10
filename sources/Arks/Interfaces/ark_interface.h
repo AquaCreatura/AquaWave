@@ -27,6 +27,25 @@ public:
     // their state that belongs in the scheme file; the default is empty.
     virtual QJsonObject GetSettings     () const { return QJsonObject(); }
     virtual void        SetSettings     (const QJsonObject& settings) { Q_UNUSED(settings); }
+
+    // Typed self-description. GetType() returns the (category, identifier)
+    // pair; GetArkInfo() returns the full presentation-level description the
+    // scheme uses: title, icon and the number of input/output/command
+    // connection points. Both may change at runtime (see ArkInfoChanged).
+    virtual ArkTypeDescr GetType        () const { return { ArkCategory::kUnknown, GetArkType() }; }
+    virtual ArkInfo      GetArkInfo     () const
+    {
+        ArkInfo info;
+        info.type = GetType();
+        return info;
+    }
+
+signals:
+    // Emitted whenever GetArkInfo()/GetType() results change (e.g. FileSource
+    // switches into the SDR-imitation mode). The scheme listens and refreshes
+    // the node presentation (title, icon, ports) in real time. May be emitted
+    // from worker threads: connections are queued automatically.
+    void ArkInfoChanged();
 };
 
 

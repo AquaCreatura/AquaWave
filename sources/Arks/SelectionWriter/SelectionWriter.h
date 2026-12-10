@@ -22,6 +22,9 @@ namespace file_writer
 		// Sends a Dove object (e.g., command or signal)
 		virtual bool		PostDove(aqua::DoveSptr const & sent_dove) override;
 		aqua::ArkType	GetArkType() const override;
+		aqua::ArkTypeDescr GetType() const override;
+		aqua::ArkInfo GetArkInfo() const override;
+		static aqua::ArkInfo StaticArkInfo();
 
 		QJsonObject GetSettings() const override;
 		void SetSettings(const QJsonObject& settings) override;

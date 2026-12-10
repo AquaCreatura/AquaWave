@@ -23,7 +23,8 @@ namespace scheme
 		void Rebuild();
 		QPointF SuggestPosition() const;
 
-		void BeginLink(SchemeNodeItem* node, SchemeNodeItem::Port port, const QPointF& scene_pos);
+		void BeginLink(SchemeNodeItem* node, SchemeNodeItem::Port port, int port_index,
+			const QPointF& scene_pos);
 		void RequestNodeDrop(int ark_type, const QPointF& scene_pos);
 		void DeleteSelection();
 
@@ -31,7 +32,7 @@ namespace scheme
 		void NodeDropRequested(int ark_type, const QPointF& position);
 		void NodeDeleteRequested(const QString& node_id);
 		void NodeDoubleClicked(const QString& node_id);
-		void LinkCreateRequested(const QString& from, const QString& to, int kind);
+		void LinkCreateRequested(const QString& from, const QString& to, int kind, int from_port, int to_port);
 		void LinkDeleteRequested(const QString& from, const QString& to);
 		void GraphChanged();
 	public:
@@ -64,6 +65,7 @@ namespace scheme
 		bool							linking_ = false;
 		SchemeNodeItem*					link_from_ = nullptr;
 		SchemeNodeItem::Port			link_from_port_ = SchemeNodeItem::Port::kNone;
+		int								link_from_index_ = 0;
 		QPointF							link_cursor_;
 	};
 }

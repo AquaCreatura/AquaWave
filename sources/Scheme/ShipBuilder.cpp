@@ -1,11 +1,9 @@
 #include "ShipBuilder.h"
 
+#include "ArkRegistry.h"
 #include "SchemeCatalog.h"
 
-#include "Arks/Demodulation/AquaDemod.h"
-#include "Arks/File Source/FileSource.h"
-#include "Arks/SelectionWriter/SelectionWriter.h"
-#include "Arks/Spectral Viewer/SpectralViewer.h"
+#include "Arks/Interfaces/ark_interface.h"
 
 ShipEntry ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 {
@@ -13,24 +11,14 @@ ShipEntry ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 	entry.type = ship_type;
 	entry.presentation = scheme::ArkPresentation(ship_type);
 
-	aqua::ArkSptr ark;
-	switch (ship_type)
+	// The registry is the single source of truth for what can be built (see
+	// Scheme/ArkRegistry.h); DLL plugins extend it in place.
+	if (const scheme::ArkRegistry::Entry* registration =
+			scheme::ArkRegistry::instance().Find(ship_type))
 	{
-	case aqua::kFileSource:		ark = std::make_shared<file_source::FileSourceArk>(main);
-		break;
-	case aqua::kSpectralViewer:	ark = std::make_shared<spectral_viewer::SpectralViewer>();
-		break;
-	case aqua::kScopeAnalyser:	ark = std::make_shared<scope_analyzer::ScopeAnalyzer>();
-		break;
-	case aqua::kSelectionWriter:	ark = std::make_shared<file_writer::SelectionWriter>();
-		break;
-	case aqua::kCcmDemodulator:	ark = std::make_shared<demodulator::AquaDemod>();
-		break;
-	default:
-		break;
-	};
+		entry.ark = registration->build(main);
+	}
 
-	entry.ark = ark;
 	return entry;
 }
 

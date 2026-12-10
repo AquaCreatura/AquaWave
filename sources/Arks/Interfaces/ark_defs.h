@@ -47,12 +47,64 @@ namespace aqua
         kSpectrumDpx	= 1,
         kFileSource		= 2,
         kStaticSpg		= 3,
-		kSpectralViewer	= 4,
-		kScopeAnalyser	= 5,
-		kConstellation  = 6,
-		kSelectionWriter = 7,
-		kCcmDemodulator = 8,
+        kSpectralViewer	= 4,
+        kScopeAnalyser	= 5,
+        kConstellation  = 6,
+        kSelectionWriter = 7,
+        kCcmDemodulator = 8,
+        kSdrImmitator	= 9,   // FileSource with the SDR-imitation mode enabled
     };
+
+    // Coarse functional family of an ark. Schemes (and, in the future, DLL
+    // plugins) use it to reason about nodes generically ("any source may feed
+    // any analyzer") instead of hard-coding ArkType comparisons.
+    enum class ArkCategory
+    {
+        kUnknown = 0,
+        kSource,        // produces a signal stream (file source, SDR, imitator)
+        kAnalyzer,      // visualizes / analyzes a stream
+        kDemodulator,   // extracts modulation from a stream
+        kSink,          // stores / writes a stream out
+        kElement,       // internal element, not placeable on a scheme
+    };
+
+    // Number of connection points an ark exposes. Counts may be zero: a file
+    // sink has no outputs, a pure source has no inputs.
+    struct ArkPortCounts
+    {
+        int inputs{ 0 };
+        int outputs{ 0 };
+        int commands{ 0 };
+    };
+
+    // Result of ArkInterface::GetType(): the category plus the concrete type
+    // identifier. The identifier is known inside this project; everything
+    // beyond it is the plugin author's problem.
+    struct ArkTypeDescr
+    {
+        ArkCategory category{ ArkCategory::kUnknown };
+        ArkType     type{ kUnknown };
+    };
+
+    // Static, instance-independent description of an ark. Every node must be
+    // able to produce it without being wired into a scheme: this is what a
+    // future DLL entry point will export (see Scheme/ArkRegistry.h).
+    struct ArkInfo
+    {
+        ArkTypeDescr    type;
+        const char*     key{ "" };          // stable persistence id ("file_source")
+        const char*     title{ "Node" };    // user-visible name
+        const char*     icon_path{ "" };    // qrc resource path, may be empty
+        ArkPortCounts   ports;
+    };
+
+    // A stream source, in the category sense: file sources, SDR receivers and
+    // their imitators all qualify. Nodes use this instead of comparing against
+    // concrete ArkTypes, so new source kinds plug in without touching sinks.
+    inline bool IsSignalSource(const ArkTypeDescr& descr)
+    {
+        return descr.category == ArkCategory::kSource;
+    }
 
 
 

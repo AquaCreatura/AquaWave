@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|x64">
@@ -187,6 +187,7 @@
     <ClCompile Include="sources\GUI\Tools\PowerManager.cpp" />
     <ClCompile Include="sources\Database\AquaDatabase.cpp" />
     <ClCompile Include="sources\Scheme\AquaScheme.cpp" />
+    <ClCompile Include="sources\Scheme\ArkRegistry.cpp" />
     <ClCompile Include="sources\Scheme\SchemeCatalog.cpp" />
     <ClCompile Include="sources\Scheme\SchemeSerializer.cpp" />
     <ClCompile Include="sources\Scheme\ShipBuilder.cpp" />
@@ -226,6 +227,7 @@
     <QtMoc Include="sources\GUI\External\Window\image_shower.h" />
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileLine.h" />
     <ClInclude Include="sources\Database\AquaDatabase.h" />
+    <ClInclude Include="sources\Scheme\ArkRegistry.h" />
     <ClInclude Include="sources\Scheme\SchemeCatalog.h" />
     <ClInclude Include="sources\Scheme\SchemeDefs.h" />
     <ClInclude Include="sources\Scheme\SchemeSerializer.h" />

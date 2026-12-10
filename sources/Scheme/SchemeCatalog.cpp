@@ -1,16 +1,34 @@
 #include "SchemeCatalog.h"
 
+#include "ArkRegistry.h"
+
 namespace scheme
 {
 	const std::vector<ArkDescriptor>& ArkCatalog()
 	{
-		static const std::vector<ArkDescriptor> catalog = {
-			{ aqua::kFileSource,      "file_source",      "File Source",      ":/buttons/button_images/graph.png",        ShipPresentation::kDialog },
-			{ aqua::kSpectralViewer,  "spectral_viewer",  "Spectral Viewer",  ":/buttons/button_images/spectrum.png",     ShipPresentation::kWindow },
-			{ aqua::kScopeAnalyser,   "scope_analyzer",   "Scope Analyzer",   ":/buttons/button_images/analyze_icon.png", ShipPresentation::kWindow },
-			{ aqua::kSelectionWriter, "selection_writer", "Selection Writer", "",                                         ShipPresentation::kNone },
-			{ aqua::kCcmDemodulator,  "demodulator",      "Demodulator",      ":/buttons/button_images/ccm_demod.png",    ShipPresentation::kWindow },
-		};
+		// Built on the first use from the registry, so DLL plugins registered
+		// before the palette is shown appear here automatically.
+		static const std::vector<ArkDescriptor> catalog = []()
+		{
+			std::vector<ArkDescriptor> list;
+			for (const aqua::ArkType type : ArkRegistry::instance().Types())
+			{
+				const ArkRegistry::Entry* entry = ArkRegistry::instance().Find(type);
+				if (!entry || !entry->info)
+					continue;
+				const aqua::ArkInfo info = entry->info();
+				ArkDescriptor descriptor;
+				descriptor.type = type;
+				descriptor.key = info.key;
+				descriptor.title = info.title;
+				descriptor.icon_path = info.icon_path;
+				descriptor.category = info.type.category;
+				descriptor.ports = info.ports;
+				descriptor.presentation = entry->presentation;
+				list.push_back(descriptor);
+			}
+			return list;
+		}();
 		return catalog;
 	}
 
@@ -50,6 +68,18 @@ namespace scheme
 	{
 		const ArkDescriptor* descriptor = FindArk(type);
 		return descriptor ? descriptor->icon_path : "";
+	}
+
+	aqua::ArkPortCounts ArkPorts(aqua::ArkType type)
+	{
+		const ArkDescriptor* descriptor = FindArk(type);
+		return descriptor ? descriptor->ports : aqua::ArkPortCounts{};
+	}
+
+	aqua::ArkCategory ArkCategoryOf(aqua::ArkType type)
+	{
+		const ArkDescriptor* descriptor = FindArk(type);
+		return descriptor ? descriptor->category : aqua::ArkCategory::kUnknown;
 	}
 
 	ShipPresentation ArkPresentation(aqua::ArkType type)

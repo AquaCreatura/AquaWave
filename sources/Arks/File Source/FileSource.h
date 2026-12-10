@@ -23,8 +23,22 @@ namespace file_source
 
         QJsonObject GetSettings() const override;
         void SetSettings(const QJsonObject& settings) override;
+
+        // Category stays kSource in both modes; the concrete identifier
+        // switches to kSdrImmitator, which also changes title/icon/behavior.
+        aqua::ArkTypeDescr GetType() const override;
+        aqua::ArkInfo GetArkInfo() const override;
+
+        // Instance-independent description of the plain file mode. The SDR
+        // registry / DLL entry point exports this; the live node overrides
+        // it dynamically when the imitation mode is on.
+        static aqua::ArkInfo StaticArkInfo();
     protected:
-        void UpdateSource(); 
+        void UpdateSource();
+        // Enables/disables the SDR-imitation mode: swaps the node identity
+        // (type/key/title/icon), resets the connected sinks and re-negotiates
+        // the streams so consumers re-initialize against the new identity.
+        void SetSdrImitatorMode(bool enabled);
         // Asks the connected Spectral Viewer for its current time selection and
         // returns it as a file-relative [0,1] range. Falls back to the whole file
         // when no viewer (or no selection) is available. This is what keeps the
@@ -35,5 +49,8 @@ namespace file_source
         QPointer<FileSourceDialog>			dialog_;        // Settings dialog interface
         FileSourceDescription               descr_;     // File parameters
 		QWidget *							qmain_window_ = nullptr; //Pointer to main to change tittles
+        // SDR-imitation state (persisted in settings; see Stage C for the
+        // reader behaviour).
+        bool                                sdr_imitation_{ false };
     };
 };

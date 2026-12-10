@@ -54,8 +54,21 @@ namespace scheme
 		const std::string& NodeId() const { return id_; }
 		QString NodeIdQ() const;
 
-		QPointF PortPos(Port port) const;
-		Port PortAt(const QPointF& local_pos) const;
+		// Position of the index-th port of a role. Ports are spread evenly
+		// along the node edge: inputs on the left, outputs on the right,
+		// commands on the bottom.
+		QPointF PortPos(Port port, int index = 0) const;
+		// Nearest port to a local position; role goes to *port, its index to
+		// *index (both optional).
+		Port PortAt(const QPointF& local_pos, int* index = nullptr) const;
+
+		// Number of ports of each role the node currently exposes.
+		int PortCount(Port port) const;
+
+		// Live re-presentation (node identity changed at runtime, e.g. a file
+		// source switched into the SDR-imitation mode).
+		void SetPresentation(const std::string& title, const std::string& icon_path,
+			int inputs, int outputs, int commands);
 
 		// Re-resolve the node's icon for the active theme (light/dark variant).
 		void ReloadIcon();
@@ -76,6 +89,9 @@ namespace scheme
 		QPixmap		icon_;
 		QFont		font_;
 		bool		moved_ = false;
+		int			inputs_ = 1;
+		int			outputs_ = 1;
+		int			commands_ = 1;
 	};
 
 	// A connection between two nodes. It is a QGraphicsObject so it can take
@@ -86,7 +102,7 @@ namespace scheme
 		enum { Type = UserType + 2 };
 
 		SchemeLinkItem(SchemeNodeItem* from, SchemeNodeItem* to, LinkKind kind,
-			QGraphicsItem* parent = nullptr);
+			int from_port = 0, int to_port = 0, QGraphicsItem* parent = nullptr);
 
 		int type() const override { return Type; }
 
@@ -106,7 +122,7 @@ namespace scheme
 		static QPainterPath BuildPath(const QPointF& from, SchemeNodeItem::Port from_port,
 			const QPointF& to, SchemeNodeItem::Port to_port);
 
-		// Recomputes geometry after an endpoint node moved.
+		// Recomputes geometry after an endpoint node moved or changed ports.
 		void Sync();
 
 	private:
@@ -119,6 +135,8 @@ namespace scheme
 		SchemeNodeItem*	from_ = nullptr;
 		SchemeNodeItem*	to_ = nullptr;
 		LinkKind		kind_ = LinkKind::kSourceSink;
+		int				from_port_index_ = 0;
+		int				to_port_index_ = 0;
 		QRectF			rect_;
 	};
 }

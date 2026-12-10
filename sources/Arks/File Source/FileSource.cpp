@@ -158,7 +158,59 @@ aqua::Limits<double> file_source::FileSourceArk::ResolveTimeBounds()
 
 aqua::ArkType file_source::FileSourceArk::GetArkType() const
 {
-    return aqua::ArkType::kFileSource;
+    return sdr_imitation_ ? aqua::ArkType::kSdrImmitator : aqua::ArkType::kFileSource;
+}
+
+aqua::ArkInfo file_source::FileSourceArk::StaticArkInfo()
+{
+    aqua::ArkInfo info;
+    info.type = { aqua::ArkCategory::kSource, aqua::kFileSource };
+    info.key = "file_source";
+    info.title = "File Source";
+    info.icon_path = ":/buttons/button_images/graph.png";
+    info.ports = { 0, 1, 0 }; // no inputs, one output, no commands
+    return info;
+}
+
+aqua::ArkTypeDescr file_source::FileSourceArk::GetType() const
+{
+    return { aqua::ArkCategory::kSource, GetArkType() };
+}
+
+aqua::ArkInfo file_source::FileSourceArk::GetArkInfo() const
+{
+    if (!sdr_imitation_)
+        return StaticArkInfo();
+
+    aqua::ArkInfo info;
+    info.type = { aqua::ArkCategory::kSource, aqua::kSdrImmitator };
+    info.key = "sdr_imitator";
+    info.title = "SDR Immitator";
+    info.icon_path = ":/buttons/button_images/waterfall.png";
+    info.ports = { 0, 1, 0 };
+    return info;
+}
+
+void file_source::FileSourceArk::SetSdrImitatorMode(bool enabled)
+{
+    if (sdr_imitation_ == enabled)
+        return;
+    sdr_imitation_ = enabled;
+
+    // The identity changed: stop everything that was streaming the old
+    // identity, reset the consumers and let them re-initialize against the
+    // new one (they re-request via kReset -> Reload()).
+    listener_man_.StopAllReaders();
+
+    aqua::DoveSptr message = std::make_shared<aqua::DoveParrent>();
+    message->base_thought = aqua::DoveParrent::kReset;
+    for (auto& out_ark : GetSinkArks())
+    {
+        try { out_ark->PostDove(message); }
+        catch (...) {}
+    }
+
+    emit ArkInfoChanged();
 }
 
 QJsonObject file_source::FileSourceArk::GetSettings() const
@@ -166,17 +218,21 @@ QJsonObject file_source::FileSourceArk::GetSettings() const
     QJsonObject settings;
     if (!descr_.file_name_.isEmpty())
         settings.insert(QStringLiteral("file_name"), descr_.file_name_);
+    settings.insert(QStringLiteral("sdr_imitation"), sdr_imitation_);
     return settings;
 }
 
 void file_source::FileSourceArk::SetSettings(const QJsonObject& settings)
 {
     const QString file_name = settings.value(QStringLiteral("file_name")).toString();
-    if (file_name.isEmpty())
-        return;
+    if (!file_name.isEmpty())
+    {
+        dialog_->InitFromFileName(file_name);
+        UpdateSource();
+    }
 
-    dialog_->InitFromFileName(file_name);
-    UpdateSource();
+    if (settings.contains(QStringLiteral("sdr_imitation")))
+        SetSdrImitatorMode(settings.value(QStringLiteral("sdr_imitation")).toBool());
 }
 
 void file_source::FileSourceArk::UpdateSource()

@@ -56,9 +56,14 @@ namespace scheme
 
 	struct SchemeLink
 	{
-		std::string	from;
-		std::string	to;
+		std::string		from;
+		std::string		to;
 		LinkKind	kind = LinkKind::kSourceSink;
+		// Port indices on each endpoint (which of the possibly several
+		// input/output/command connection points the link is attached to).
+		// Older scheme files without these fields default to port 0.
+		int			from_port = 0;
+		int			to_port = 0;
 	};
 
 	struct SchemeGraph

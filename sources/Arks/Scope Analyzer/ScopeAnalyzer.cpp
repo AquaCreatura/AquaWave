@@ -140,7 +140,7 @@ bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
     }
     if(base_thought == aqua::DoveParrent::DoveThought::kAddSource)
     {
-        if( target_val->GetArkType() == ArkType::kFileSource) 
+        if (aqua::IsSignalSource(target_val->GetType()))
 			source_info_.ark = target_val;
         Reload();
     }
@@ -187,6 +187,27 @@ bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
 ArkType ScopeAnalyzer::GetArkType() const
 {
     return ArkType::kScopeAnalyser;
+}
+
+aqua::ArkInfo scope_analyzer::ScopeAnalyzer::StaticArkInfo()
+{
+    aqua::ArkInfo info;
+    info.type = { aqua::ArkCategory::kAnalyzer, aqua::kScopeAnalyser };
+    info.key = "scope_analyzer";
+    info.title = "Scope Analyzer";
+    info.icon_path = ":/buttons/button_images/analyze_icon.png";
+    info.ports = { 1, 1, 1 };
+    return info;
+}
+
+aqua::ArkTypeDescr scope_analyzer::ScopeAnalyzer::GetType() const
+{
+    return { aqua::ArkCategory::kAnalyzer, GetArkType() };
+}
+
+aqua::ArkInfo scope_analyzer::ScopeAnalyzer::GetArkInfo() const
+{
+    return StaticArkInfo();
 }
 void scope_analyzer::ScopeAnalyzer::ActivateNode(const bool do_activate)
 {	

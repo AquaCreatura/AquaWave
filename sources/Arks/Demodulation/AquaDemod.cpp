@@ -147,6 +147,27 @@ ArkType demodulator::AquaDemod::GetArkType() const
 	return ArkType::kCcmDemodulator;
 }
 
+aqua::ArkInfo demodulator::AquaDemod::StaticArkInfo()
+{
+	aqua::ArkInfo info;
+	info.type = { aqua::ArkCategory::kDemodulator, aqua::kCcmDemodulator };
+	info.key = "demodulator";
+	info.title = "Demodulator";
+	info.icon_path = ":/buttons/button_images/ccm_demod.png";
+	info.ports = { 1, 0, 1 };
+	return info;
+}
+
+aqua::ArkTypeDescr demodulator::AquaDemod::GetType() const
+{
+	return { aqua::ArkCategory::kDemodulator, GetArkType() };
+}
+
+aqua::ArkInfo demodulator::AquaDemod::GetArkInfo() const
+{
+	return StaticArkInfo();
+}
+
 bool demodulator::AquaDemod::Reload()
 {
 	auto source_ark = src_info_.ark.lock();

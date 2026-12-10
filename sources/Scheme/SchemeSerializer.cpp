@@ -95,6 +95,9 @@ namespace scheme
 			link.kind = (object.value(Key("kind")).toString() == QLatin1String(kKindCommand))
 					? LinkKind::kCommand
 					: LinkKind::kSourceSink;
+			// Port indices are optional: older files default to 0.
+			link.from_port = object.value(Key("from_port")).toInt(0);
+			link.to_port = object.value(Key("to_port")).toInt(0);
 			graph.links.push_back(link);
 		}
 
@@ -127,6 +130,10 @@ namespace scheme
 			object.insert(Key("to"), QJsonValue(ToQString(link.to)));
 			object.insert(Key("kind"),
 				QJsonValue(QString::fromLatin1(link.kind == LinkKind::kCommand ? kKindCommand : kKindSourceSink)));
+			if (link.from_port != 0)
+				object.insert(Key("from_port"), QJsonValue(link.from_port));
+			if (link.to_port != 0)
+				object.insert(Key("to_port"), QJsonValue(link.to_port));
 			links.append(object);
 		}
 

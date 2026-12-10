@@ -40,6 +40,8 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     connect(&m_scheme, &scheme::AquaScheme::NodeRemoved, this, &MainAquaWindow::OnNodeRemoved);
     connect(&m_scheme, &scheme::AquaScheme::NodeActivationRequested,
             this, &MainAquaWindow::OnNodeActivationRequested);
+    connect(&m_scheme, &scheme::AquaScheme::NodeInfoChanged,
+            this, &MainAquaWindow::OnNodeInfoChanged);
 
     connect(m_menuHelper, &QMainMenuHelper::openFileRequested,
             this, &MainAquaWindow::OnOpenFileRequested);
@@ -105,6 +107,29 @@ void MainAquaWindow::OnNodeRemoved(const QString& node_id)
     {
         m_dialog_widget = nullptr;
         m_dialog_node_id.clear();
+    }
+}
+
+void MainAquaWindow::OnNodeInfoChanged(const QString& node_id)
+{
+    // Node identity changed at runtime (e.g. File Source -> SDR Immitator):
+    // retitle/re-icon the hosting tab from the live graph state.
+    auto it = m_pages.find(node_id);
+    if (it == m_pages.end() || !it->second.widget)
+        return;
+
+    const scheme::SchemeNode* node = m_scheme.GetGraph().FindNode(scheme::ToStdString(node_id));
+    if (!node)
+        return;
+
+    it->second.title = scheme::ToQString(node->title);
+    it->second.icon_path = scheme::ToQString(node->icon_path);
+
+    const int index = ui.main_tab_widget->indexOf(it->second.widget);
+    if (index >= 0)
+    {
+        ui.main_tab_widget->setTabText(index, it->second.title);
+        RefreshTabIcons();
     }
 }
 

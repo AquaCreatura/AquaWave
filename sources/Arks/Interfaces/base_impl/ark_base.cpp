@@ -59,6 +59,18 @@ ArkType aqua::ArkBase::GetArkType() const
     return ArkType::kUnknown;
 }
 
+ArkTypeDescr aqua::ArkBase::GetType() const
+{
+    return { ArkCategory::kUnknown, GetArkType() };
+}
+
+ArkInfo aqua::ArkBase::GetArkInfo() const
+{
+    ArkInfo info;
+    info.type = GetType();
+    return info;
+}
+
 StrongFleet aqua::ArkBase::WeakToStrongFleet(WeakFleet& weak_fleet)
 {
     tbb::spin_mutex::scoped_lock guard_con(con_mutex_);

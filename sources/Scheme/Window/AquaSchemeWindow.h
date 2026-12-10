@@ -36,7 +36,7 @@ namespace scheme
 		void NodeDropRequested(int ark_type, const QPointF& position);
 		void NodeDeleteRequested(const QString& node_id);
 		void NodeDoubleClicked(const QString& node_id);
-		void LinkCreateRequested(const QString& from, const QString& to, int kind);
+		void LinkCreateRequested(const QString& from, const QString& to, int kind, int from_port, int to_port);
 		void LinkDeleteRequested(const QString& from, const QString& to);
 		void GraphChanged();
 

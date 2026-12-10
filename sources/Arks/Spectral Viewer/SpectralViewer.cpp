@@ -98,7 +98,8 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
     }
     if(base_thought == aqua::DoveParrent::DoveThought::kAddSource)
     {
-        if(target_val->GetArkType() != ArkType::kFileSource) throw std::logic_error("Only signal sources are able to connect!");
+        if (!aqua::IsSignalSource(target_val->GetType()))
+            throw std::logic_error("Only signal sources are able to connect!");
 		ShipBuilder::Bind_SrcSink(target_val, scoper_);
 		ShipBuilder::Bind_SrcSink(shared_from_this(), scoper_);
         src_info_.ark = target_val;
@@ -159,6 +160,27 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 ArkType SpectralViewer::GetArkType() const
 {
     return ArkType::kSpectralViewer;
+}
+
+aqua::ArkInfo spectral_viewer::SpectralViewer::StaticArkInfo()
+{
+    aqua::ArkInfo info;
+    info.type = { aqua::ArkCategory::kAnalyzer, aqua::kSpectralViewer };
+    info.key = "spectral_viewer";
+    info.title = "Spectral Viewer";
+    info.icon_path = ":/buttons/button_images/spectrum.png";
+    info.ports = { 1, 1, 1 }; // data in, data out (to sinks), command bus
+    return info;
+}
+
+aqua::ArkTypeDescr spectral_viewer::SpectralViewer::GetType() const
+{
+    return { aqua::ArkCategory::kAnalyzer, GetArkType() };
+}
+
+aqua::ArkInfo spectral_viewer::SpectralViewer::GetArkInfo() const
+{
+    return StaticArkInfo();
 }
 
 bool SpectralViewer::Reload()

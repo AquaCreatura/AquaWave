@@ -190,7 +190,42 @@ namespace scheme
 		}
 		storage_->Add(node.id, entry);
 
+		// Live identity tracking: when the ark changes its presentation at
+		// runtime (FileSource -> SDR Immitator), refresh the node in place.
+		// Cross-thread emissions are delivered queued, since this object lives
+		// in the GUI thread.
+		if (entry.ark)
+		{
+			const std::string node_id = node.id;
+			connect(entry.ark.get(), &aqua::ArkInterface::ArkInfoChanged, this,
+				[this, node_id]() { RefreshNodeInfo(node_id); });
+		}
+
 		emit NodeAdded(ToQString(node.id));
+	}
+
+	void AquaScheme::RefreshNodeInfo(const std::string& node_id)
+	{
+		if (!storage_)
+			return;
+
+		ShipEntry* entry = storage_->Get(node_id);
+		SchemeNode* node = graph_.FindNode(node_id);
+		if (!entry || !entry->ark || !node)
+			return;
+
+		const aqua::ArkInfo info = entry->ark->GetArkInfo();
+		node->title = info.title ? info.title : node->title;
+		node->icon_path = info.icon_path ? info.icon_path : node->icon_path;
+		// Keep the persisted type as-is (it identifies what to rebuild on the
+		// next load); track the live identity in the storage entry so lookups
+		// (e.g. "find the file source") keep working after a mode switch.
+		entry->type = info.type.type;
+
+		RefreshWindow();
+		MaybeSave();
+
+		emit NodeInfoChanged(ToQString(node_id));
 	}
 
 	void AquaScheme::WireArks()
@@ -471,7 +506,7 @@ namespace scheme
 		ConfigureNode(node_id);
 	}
 
-	void AquaScheme::OnLinkCreateRequested(const QString& from, const QString& to, int kind)
+	void AquaScheme::OnLinkCreateRequested(const QString& from, const QString& to, int kind, int from_port, int to_port)
 	{
 		const std::string from_id = ToStdString(from);
 		const std::string to_id = ToStdString(to);
@@ -487,6 +522,8 @@ namespace scheme
 		link.kind = (static_cast<LinkKind>(kind) == LinkKind::kCommand)
 				? LinkKind::kCommand
 				: LinkKind::kSourceSink;
+		link.from_port = from_port;
+		link.to_port = to_port;
 
 		graph_.links.push_back(link);
 		WireLink(link);

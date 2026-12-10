@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <!-- Filter Definitions -->
   <ItemGroup>
@@ -365,6 +365,9 @@
     <ClCompile Include="sources\Scheme\AquaScheme.cpp">
       <Filter>Scheme</Filter>
     </ClCompile>
+    <ClCompile Include="sources\Scheme\ArkRegistry.cpp">
+      <Filter>Scheme</Filter>
+    </ClCompile>
     <ClCompile Include="sources\Scheme\SchemeCatalog.cpp">
       <Filter>Scheme</Filter>
     </ClCompile>
@@ -577,6 +580,9 @@
       <Filter>DSP Tools\Modem\Modulator</Filter>
     </ClInclude>
     <ClInclude Include="sources\Scheme\SchemeDefs.h">
+      <Filter>Scheme</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Scheme\ArkRegistry.h">
       <Filter>Scheme</Filter>
     </ClInclude>
     <ClInclude Include="sources\Scheme\SchemeCatalog.h">

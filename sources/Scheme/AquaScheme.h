@@ -51,12 +51,17 @@ namespace scheme
 		void NodeAdded(const QString& node_id);
 		void NodeRemoved(const QString& node_id);
 		void NodeActivationRequested(const QString& node_id);
+		// Node identity changed at runtime (ark emitted ArkInfoChanged):
+		// the title/icon/ports on the scheme, and the hosting tab, must be
+		// refreshed. The graph keeps the original persisted type; the live
+		// identity is always available from the ark itself.
+		void NodeInfoChanged(const QString& node_id);
 
 	private slots:
 		void OnNodeDropRequested(int ark_type, const QPointF& position);
 		void OnNodeDeleteRequested(const QString& node_id);
 		void OnNodeDoubleClicked(const QString& node_id);
-		void OnLinkCreateRequested(const QString& from, const QString& to, int kind);
+		void OnLinkCreateRequested(const QString& from, const QString& to, int kind, int from_port, int to_port);
 		void OnLinkDeleteRequested(const QString& from, const QString& to);
 		void OnGraphChanged();
 		void OnSaveRequested();
@@ -68,6 +73,9 @@ namespace scheme
 		void ClearRuntime();
 		void BuildDefaultScheme();
 		void BuildNode(const SchemeNode& node);
+		// Pulls the live ArkInfo from the ark and refreshes the persisted node
+		// fields (title/icon) plus the scheme presentation (ports).
+		void RefreshNodeInfo(const std::string& node_id);
 		void WireArks();
 		void WireLink(const SchemeLink& link);
 		void UnwireLink(const SchemeLink& link);

@@ -87,6 +87,27 @@ aqua::ArkType file_writer::SelectionWriter::GetArkType() const
 	return aqua::ArkType::kSelectionWriter;
 }
 
+aqua::ArkInfo file_writer::SelectionWriter::StaticArkInfo()
+{
+	aqua::ArkInfo info;
+	info.type = { aqua::ArkCategory::kSink, aqua::kSelectionWriter };
+	info.key = "selection_writer";
+	info.title = "Selection Writer";
+	info.icon_path = "";
+	info.ports = { 1, 0, 0 }; // consumes a stream, produces nothing
+	return info;
+}
+
+aqua::ArkTypeDescr file_writer::SelectionWriter::GetType() const
+{
+	return { aqua::ArkCategory::kSink, GetArkType() };
+}
+
+aqua::ArkInfo file_writer::SelectionWriter::GetArkInfo() const
+{
+	return StaticArkInfo();
+}
+
 QJsonObject file_writer::SelectionWriter::GetSettings() const
 {
 	QJsonObject settings;

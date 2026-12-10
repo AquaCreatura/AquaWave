@@ -17,9 +17,12 @@ class ScopeAnalyzer : public aqua::ArkBase
 public:
 	ScopeAnalyzer();
 	~ScopeAnalyzer();
-	virtual bool		SendData(aqua::DataInfo const& data_info) override;
-	virtual bool		PostDove(aqua::DoveSptr const & sent_dove) override;
-	aqua::ArkType	GetArkType() const override;
+		virtual bool		SendData(aqua::DataInfo const& data_info) override;
+		virtual bool		PostDove(aqua::DoveSptr const & sent_dove) override;
+		aqua::ArkType	GetArkType() const override;
+		aqua::ArkTypeDescr GetType() const override;
+		aqua::ArkInfo GetArkInfo() const override;
+		static aqua::ArkInfo StaticArkInfo();
 protected:
 	void ActivateNode(const bool do_activate);
 	void UpdateHarmonicInfo();

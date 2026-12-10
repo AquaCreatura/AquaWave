@@ -117,6 +117,29 @@ namespace scheme
 		font_.setPointSizeF(style::kFontPointSize);
 		base_icon_path_ = node.icon_path;
 		ReloadIcon();
+
+		// Initial port layout comes from the static catalog; runtime identity
+		// changes are applied with SetPresentation().
+		const aqua::ArkPortCounts ports = ArkPorts(node.type);
+		inputs_ = ports.inputs;
+		outputs_ = ports.outputs;
+		commands_ = ports.commands;
+	}
+
+	void SchemeNodeItem::SetPresentation(const std::string& title, const std::string& icon_path,
+		int inputs, int outputs, int commands)
+	{
+		prepareGeometryChange();
+		title_ = title;
+		if (icon_path != base_icon_path_)
+		{
+			base_icon_path_ = icon_path;
+			ReloadIcon();
+		}
+		inputs_ = std::max(0, inputs);
+		outputs_ = std::max(0, outputs);
+		commands_ = std::max(0, commands);
+		update();
 	}
 
 	void SchemeNodeItem::ReloadIcon()
@@ -146,27 +169,53 @@ namespace scheme
 			style::kNodeWidth + 2.0 * margin, style::kNodeHeight + 2.0 * margin);
 	}
 
-	QPointF SchemeNodeItem::PortPos(Port port) const
+	int SchemeNodeItem::PortCount(Port port) const
 	{
-		const QRectF body(0.0, 0.0, style::kNodeWidth, style::kNodeHeight);
 		switch (port)
 		{
-		case Port::kInput:	return QPointF(body.left(), body.center().y());
-		case Port::kOutput:	return QPointF(body.right(), body.center().y());
-		case Port::kCommand:return QPointF(body.center().x(), body.bottom());
+		case Port::kInput:	return inputs_;
+		case Port::kOutput:	return outputs_;
+		case Port::kCommand:return commands_;
+		default:			return 0;
+		}
+	}
+
+	QPointF SchemeNodeItem::PortPos(Port port, int index) const
+	{
+		const QRectF body(0.0, 0.0, style::kNodeWidth, style::kNodeHeight);
+		const int count = std::max(1, PortCount(port));
+		const int clamped = qBound(0, index, count - 1);
+		// Ports are spread evenly along their edge, so the first/last one is
+		// never flush with the node corner.
+		const double fraction = (count == 1) ? 0.5 : double(clamped + 1) / (count + 1);
+		switch (port)
+		{
+		case Port::kInput:	return QPointF(body.left(), body.top() + body.height() * fraction);
+		case Port::kOutput:	return QPointF(body.right(), body.top() + body.height() * fraction);
+		case Port::kCommand:return QPointF(body.left() + body.width() * fraction, body.bottom());
 		default:			return body.center();
 		}
 	}
 
-	SchemeNodeItem::Port SchemeNodeItem::PortAt(const QPointF& local_pos) const
+	SchemeNodeItem::Port SchemeNodeItem::PortAt(const QPointF& local_pos, int* index) const
 	{
 		const double radius = style::kPortRadius + 4.0;
-		if (QLineF(PortPos(Port::kInput), local_pos).length() <= radius)
-			return Port::kInput;
-		if (QLineF(PortPos(Port::kOutput), local_pos).length() <= radius)
-			return Port::kOutput;
-		if (QLineF(PortPos(Port::kCommand), local_pos).length() <= radius)
-			return Port::kCommand;
+		auto try_role = [&](Port role) -> bool
+		{
+			for (int i = 0; i < PortCount(role); ++i)
+			{
+				if (QLineF(PortPos(role, i), local_pos).length() <= radius)
+				{
+					if (index)
+						*index = i;
+					return true;
+				}
+			}
+			return false;
+		};
+		if (try_role(Port::kInput))   return Port::kInput;
+		if (try_role(Port::kOutput))  return Port::kOutput;
+		if (try_role(Port::kCommand)) return Port::kCommand;
 		return Port::kNone;
 	}
 
@@ -204,12 +253,15 @@ namespace scheme
 		painter->drawText(text_rect, Qt::AlignVCenter | Qt::AlignLeft, elided);
 
 		painter->setPen(QPen(style::kNodeBorder, 1.0));
-		painter->setBrush(style::kPortInput);
-		painter->drawEllipse(PortPos(Port::kInput), style::kPortRadius, style::kPortRadius);
-		painter->setBrush(style::kPortOutput);
-		painter->drawEllipse(PortPos(Port::kOutput), style::kPortRadius, style::kPortRadius);
-		painter->setBrush(style::kPortCommand);
-		painter->drawEllipse(PortPos(Port::kCommand), style::kPortRadius, style::kPortRadius);
+		auto draw_ports = [&](Port role, const QColor& color)
+		{
+			painter->setBrush(color);
+			for (int i = 0; i < PortCount(role); ++i)
+				painter->drawEllipse(PortPos(role, i), style::kPortRadius, style::kPortRadius);
+		};
+		draw_ports(Port::kInput, style::kPortInput);
+		draw_ports(Port::kOutput, style::kPortOutput);
+		draw_ports(Port::kCommand, style::kPortCommand);
 		painter->setBrush(Qt::NoBrush);
 	}
 
@@ -238,12 +290,13 @@ namespace scheme
 	{
 		if (event->button() == Qt::LeftButton)
 		{
-			const Port port = PortAt(event->pos());
+			int port_index = 0;
+			const Port port = PortAt(event->pos(), &port_index);
 			if (port != Port::kNone)
 			{
 				if (auto* scheme_scene = qobject_cast<SchemeScene*>(scene()))
 				{
-					scheme_scene->BeginLink(this, port, event->scenePos());
+					scheme_scene->BeginLink(this, port, port_index, event->scenePos());
 					event->accept();
 					return;
 				}
@@ -266,11 +319,13 @@ namespace scheme
 	}
 
 	SchemeLinkItem::SchemeLinkItem(SchemeNodeItem* from, SchemeNodeItem* to, LinkKind kind,
-		QGraphicsItem* parent)
+		int from_port, int to_port, QGraphicsItem* parent)
 		: QGraphicsObject(parent)
 		, from_(from)
 		, to_(to)
 		, kind_(kind)
+		, from_port_index_(from_port)
+		, to_port_index_(to_port)
 	{
 		setFlags(ItemIsSelectable);
 		setAcceptedMouseButtons(Qt::LeftButton);
@@ -297,7 +352,7 @@ namespace scheme
 		if (!from_)
 			return QPointF();
 
-		return from_->mapToScene(from_->PortPos(FromPort()));
+		return from_->mapToScene(from_->PortPos(FromPort(), from_port_index_));
 	}
 
 	QPointF SchemeLinkItem::ToAnchor() const
@@ -305,7 +360,7 @@ namespace scheme
 		if (!to_)
 			return QPointF();
 
-		return to_->mapToScene(to_->PortPos(ToPort()));
+		return to_->mapToScene(to_->PortPos(ToPort(), to_port_index_));
 	}
 
 	QPainterPath SchemeLinkItem::BuildPath(const QPointF& from, SchemeNodeItem::Port from_port,

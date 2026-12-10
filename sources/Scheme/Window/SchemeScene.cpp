@@ -112,7 +112,8 @@ namespace scheme
 			if (from == node_items.end() || to == node_items.end())
 				continue;
 
-			auto* item = new SchemeLinkItem(from->second, to->second, link.kind);
+			auto* item = new SchemeLinkItem(from->second, to->second, link.kind,
+				link.from_port, link.to_port);
 			addItem(item);
 			link_items_.push_back(item);
 		}
@@ -190,7 +191,8 @@ namespace scheme
 		emit GraphChanged();
 	}
 
-	void SchemeScene::BeginLink(SchemeNodeItem* node, SchemeNodeItem::Port port, const QPointF& scene_pos)
+	void SchemeScene::BeginLink(SchemeNodeItem* node, SchemeNodeItem::Port port, int port_index,
+		const QPointF& scene_pos)
 	{
 		if (!node || port == SchemeNodeItem::Port::kNone)
 			return;
@@ -198,6 +200,7 @@ namespace scheme
 		linking_ = true;
 		link_from_ = node;
 		link_from_port_ = port;
+		link_from_index_ = port_index;
 		link_cursor_ = scene_pos;
 		update();
 	}
@@ -207,31 +210,38 @@ namespace scheme
 		SchemeNodeItem* target = NodeItemAt(scene_pos);
 		if (target && target != link_from_)
 		{
-			const SchemeNodeItem::Port target_port = target->PortAt(target->mapFromScene(scene_pos));
+			int target_index = 0;
+			const SchemeNodeItem::Port target_port = target->PortAt(target->mapFromScene(scene_pos), &target_index);
 			if (IsPortCompatible(link_from_port_, target_port))
 			{
 				SchemeNodeItem* source = link_from_;
 				SchemeNodeItem* sink = target;
+				int from_port = link_from_index_;
+				int to_port = target_index;
 				if (link_from_port_ == SchemeNodeItem::Port::kInput)
+				{
 					std::swap(source, sink);
+					std::swap(from_port, to_port);
+				}
 
 				const int kind = (link_from_port_ == SchemeNodeItem::Port::kCommand)
 					? static_cast<int>(LinkKind::kCommand)
 					: static_cast<int>(LinkKind::kSourceSink);
 
-				const QString source_id = source->NodeIdQ();
-				const QString sink_id = sink->NodeIdQ();
+				QString source_id = source->NodeIdQ();
+				QString sink_id = sink->NodeIdQ();
 
 				if (QGraphicsItem* grabber = mouseGrabberItem())
 					grabber->ungrabMouse();
 
-				emit LinkCreateRequested(source_id, sink_id, kind);
+				emit LinkCreateRequested(source_id, sink_id, kind, from_port, to_port);
 			}
 		}
 
 		linking_ = false;
 		link_from_ = nullptr;
 		link_from_port_ = SchemeNodeItem::Port::kNone;
+		link_from_index_ = 0;
 		update();
 	}
 
@@ -329,7 +339,8 @@ namespace scheme
 			else if (link_from_port_ == SchemeNodeItem::Port::kInput)
 				target_port = SchemeNodeItem::Port::kOutput;
 
-			const QPointF from = link_from_->mapToScene(link_from_->PortPos(anchor_port));
+			const QPointF from = link_from_->mapToScene(
+				link_from_->PortPos(anchor_port, link_from_index_));
 			painter->setBrush(Qt::NoBrush);
 			painter->drawPath(SchemeLinkItem::BuildPath(from, anchor_port, link_cursor_, target_port));
 		}

@@ -22,6 +22,10 @@ namespace aqua
         virtual StrongFleet    GetSinkArks  ()  override;
         virtual StrongFleet    GetCmdArks   ()  override;
         virtual ArkType        GetArkType   () const  override;
+        // Default implementation: unknown presentation info. Concrete scheme
+        // nodes override with their StaticArkInfo()/dynamic info.
+        virtual ArkTypeDescr   GetType      () const  override;
+        virtual ArkInfo        GetArkInfo   () const  override;
         virtual bool SendData(aqua::DataInfo const& data_info) override { return false; };
     protected:
         StrongFleet WeakToStrongFleet(WeakFleet& weak_fleet);

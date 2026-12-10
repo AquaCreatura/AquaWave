@@ -24,6 +24,7 @@ public slots:
     void OnNodeAdded(const QString& node_id);
     void OnNodeRemoved(const QString& node_id);
     void OnNodeActivationRequested(const QString& node_id);
+    void OnNodeInfoChanged(const QString& node_id);
     void OnOpenFileRequested();
     void OnSchemeRequested();
 

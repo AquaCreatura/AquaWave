@@ -3,12 +3,15 @@
 
 #include "Elements/DPX Spectrum/SpectrumDPX.h"
 #include "Elements/Static SPG/Spectrogram.h"
+#include "Elements/Waterfall/WaterfallSpg.h"
 #include "Scheme/ShipBuilder.h"
+#include "Scheme/ArkRegistry.h"
 #include "special_defs/file_souce_defs.h"
 #include "special_defs/file_writer_defs.h"
 
 #include <qdebug.h>
 #include <qmessagebox.h>
+#include <QVector>
 
 #include <utility>
 
@@ -24,6 +27,7 @@ SpectralViewer::SpectralViewer()
 	{
 		spectrum_ = std::make_shared<dpx_core::SpectrumDpx>(dpx_core::kDpxChartType::kFFT); // Создание компонента для спектрального графика.
 		spg_ = std::make_shared<spg_core::StaticSpg>(); // Создание компонента для спектрограммы.
+		waterfall_ = std::make_shared<waterfall_core::WaterfallSpg>(); // Live waterfall for SDR sources.
 		ShipBuilder		ship_builder;
 		scoper_ = ship_builder.BuildNewShip(aqua::kScopeAnalyser).ark;
 
@@ -31,6 +35,7 @@ SpectralViewer::SpectralViewer()
 		req_dove->sel_holder = selection_holder_;
 		spectrum_->PostDove(req_dove);
 		spg_->PostDove(req_dove);
+		if (waterfall_) waterfall_->PostDove(req_dove);
 
 		auto dpx_window		= ShipBuilder::GetWindow(spectrum_);
 		auto spg_window		= ShipBuilder::GetWindow(spg_);
@@ -39,6 +44,28 @@ SpectralViewer::SpectralViewer()
 		window_->AddWindow(SpectralViewerWindow::ChartType::kDpxSpectrum, dpx_window, spectrum_.get());
 		window_->AddWindow(SpectralViewerWindow::ChartType::kStaticSpg, spg_window, spg_.get());
 		window_->AddWindow(SpectralViewerWindow::ChartType::kAnalyzer, scoper_window, scoper_.get());
+
+		// The waterfall element exposes its ChartWaterfall widget directly.
+		ChartInterface* waterfall_chart = nullptr;
+		if (auto wf = std::dynamic_pointer_cast<waterfall_core::WaterfallSpg>(waterfall_))
+		{
+			window_->AddWindow(SpectralViewerWindow::ChartType::kWaterfall, wf->GetWidget(), waterfall_.get());
+			waterfall_chart = qobject_cast<ChartInterface*>(wf->GetWidget());
+		}
+
+		// Keep the frequency zoom identical across the spectrum and the
+		// spectrogram/waterfall (main-prompt point 6). Fully connected graph; the
+		// per-chart loop guard (syncing_freq_) prevents recursion.
+		{
+			QPointer<ChartInterface> dpx_chart = qobject_cast<ChartInterface*>(dpx_window.data());
+			QPointer<ChartInterface> spg_chart = qobject_cast<ChartInterface*>(spg_window.data());
+			QVector<QPointer<ChartInterface>> freq_charts{ dpx_chart, spg_chart, waterfall_chart };
+			for (auto& a : freq_charts)
+				for (auto& b : freq_charts)
+					if (a && b && a != b)
+						connect(a, &ChartInterface::FreqViewChanged, b,
+							[b](const Limits<double>& f) { b->SetFreqViewBoundsMhz(f); });
+		}
 
 		for (const auto& window : { dpx_window, spg_window }) {
 			if (QPointer<ChartInterface> derivedPtr = qobject_cast<ChartInterface*>(window.data())) {
@@ -49,10 +76,21 @@ SpectralViewer::SpectralViewer()
 	
 	connect(window_, &SpectralViewerWindow::FftChangeNeed, this, &SpectralViewer::SetNewFftOrder);
 	connect(window_, &SpectralViewerWindow::RecordSelectionNeed, this, &SpectralViewer::StartSelectionRecord);
+
+	// Feed the DPX from a worker thread so the file source never waits on us.
+	data_queue_.Start([this](const aqua::DataInfo& info)
+	{
+		if (spectrum_)
+			spectrum_->SendData(info);
+		if (waterfall_ && waterfall_active_.load(std::memory_order_relaxed))
+			waterfall_->SendData(info);
+	});
 }
 
 SpectralViewer::~SpectralViewer()
 {
+	// Stop the data worker before tearing down the charts it feeds.
+	data_queue_.Stop();
 	// Останавливаем рабочий поток спектрограммы до того, как будет уничтожен
 	// график (и его tiler). Иначе поток может обратиться к уже мёртвому графику.
 	if (spg_) {
@@ -71,11 +109,11 @@ SpectralViewer::~SpectralViewer()
 // data_info: Структура с входными данными и информацией о частоте.
 bool SpectralViewer::SendData(aqua::DataInfo const & data_info)
 {
-    // Если входные данные пусты, выходим.
+    // If input data is empty, exit.
     if(data_info.data_vec.empty()) return true;
-	//tiler_->SendData	(data_info);
-	spectrum_->SendData	(data_info);
-    return true; // Успех.
+	// Hand off to the worker; the source reader thread is never blocked.
+	data_queue_.Submit(data_info);
+    return true; // Success.
 }
 
 // Обрабатывает сообщения "Dove".
@@ -109,12 +147,12 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 			req_dove->target_ark = target_val;
 			spg_->PostDove(req_dove);
 			spectrum_->PostDove(req_dove);
-			
+			if (waterfall_) waterfall_->PostDove(req_dove);
 		}
     }
 	if (base_thought == aqua::DoveParrent::DoveThought::kAddCmd)
 	{
-		if(target_val->GetArkType() == ArkType::kCcmDemodulator)
+		if(target_val->GetType().type == ArkType::kCcmDemodulator)
 			ShipBuilder::Bind_Cmd(scoper_, target_val);		
 	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kActivate)
@@ -157,11 +195,6 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 
 
 
-ArkType SpectralViewer::GetArkType() const
-{
-    return ArkType::kSpectralViewer;
-}
-
 aqua::ArkInfo spectral_viewer::SpectralViewer::StaticArkInfo()
 {
     aqua::ArkInfo info;
@@ -175,7 +208,15 @@ aqua::ArkInfo spectral_viewer::SpectralViewer::StaticArkInfo()
 
 aqua::ArkTypeDescr spectral_viewer::SpectralViewer::GetType() const
 {
-    return { aqua::ArkCategory::kAnalyzer, GetArkType() };
+    return { aqua::ArkCategory::kAnalyzer, aqua::kSpectralViewer };
+}
+
+void spectral_viewer::SpectralViewer::RegisterArk()
+{
+    scheme::ArkRegistry::instance().Register(aqua::kSpectralViewer, {
+        &SpectralViewer::StaticArkInfo,
+        [](QWidget*) { return scheme::MakeArk<SpectralViewer>(); },
+        scheme::ShipPresentation::kWindow });
 }
 
 aqua::ArkInfo spectral_viewer::SpectralViewer::GetArkInfo() const
@@ -206,6 +247,7 @@ bool SpectralViewer::Reload()
 		auto reset_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::DoveThought::kReset);
 		spg_->PostDove(reset_dove);
 		spectrum_->PostDove(reset_dove);
+		if (waterfall_) waterfall_->PostDove(reset_dove);
 	}
 
 	{
@@ -214,6 +256,9 @@ bool SpectralViewer::Reload()
 		using namespace sdr_source;
 		auto req_dove = std::make_shared<SdrDove>(SdrDove::kInitiate);
 		req_dove->target_ark = shared_from_this();
+		// The viewer wants to SEE the receiver sweep the band; recording and
+		// demodulation request a fixed tuning instead (sweep_mode stays false).
+		req_dove->sweep_mode = true;
 		req_dove->setup.emplace();
 		req_dove->setup->chunk_size = std::max(16i64, n_fft_.load());
 		req_dove->setup->carrier_hz = src_info_.descr.carrier_hz;
@@ -223,6 +268,17 @@ bool SpectralViewer::Reload()
 			QMessageBox::warning(nullptr, "Cannot Send Data", "Do something with DPX or file source, or...");
 		}
 	}
+
+	// SDR sources stream continuously and have no file time axis to paint a
+	// static spectrogram over: show the live waterfall instead.
+	const bool is_sdr = (file_src->GetType().type == aqua::kSdrImmitator);
+	waterfall_active_.store(is_sdr, std::memory_order_relaxed);
+	window_->ShowChart(is_sdr ? SpectralViewerWindow::kWaterfall
+	                          : SpectralViewerWindow::kStaticSpg);
+	qInfo().noquote() << QStringLiteral("SpectralViewer reload: source type=%1 -> %2 chart")
+		.arg(static_cast<int>(file_src->GetType().type))
+		.arg(is_sdr ? QStringLiteral("waterfall") : QStringLiteral("static-spectrogram"));
+
     return true;
 }
 
@@ -234,10 +290,11 @@ void SpectralViewer::SetNewFftOrder(int n_fft_order)
 	auto file_src = src_info_.ark.lock();
 	if (!file_src) return;
 
-	auto spectral_dove = std::make_shared<SpectralDove>(SpectralDove::SpecThought::kSetFFtOrder);
-	spectral_dove->fft_order_ = n_fft_order;
-	spg_->PostDove(spectral_dove);
-	spectrum_->PostDove(spectral_dove);
+		auto spectral_dove = std::make_shared<SpectralDove>(SpectralDove::SpecThought::kSetFFtOrder);
+		spectral_dove->fft_order_ = n_fft_order;
+		spg_->PostDove(spectral_dove);
+		spectrum_->PostDove(spectral_dove);
+		if (waterfall_) waterfall_->PostDove(spectral_dove);
 
 	
 
@@ -253,7 +310,7 @@ void spectral_viewer::SpectralViewer::StartSelectionRecord()
 {
 	auto front_arks = GetSinkArks();
 	for (auto front_iter : front_arks) {
-		if (front_iter->GetArkType() == aqua::kSelectionWriter) {
+		if (front_iter->GetType().type == aqua::kSelectionWriter) {
 			auto analyze_dove = std::make_shared<file_writer::FileWriterDove>(file_writer::FileWriterDove::kRecordSelection);
 			auto cur_sel = selection_holder_->GetSelection();
 			if (cur_sel.freq_bounds.delta() < 0) std::swap(cur_sel.freq_bounds.low, cur_sel.freq_bounds.high);

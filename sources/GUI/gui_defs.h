@@ -53,6 +53,7 @@ enum class ChartDomainType
 	kTimeFrequency, // Частотно временная область
 	kTimeDomain,    // Амплитудно временная область
 	kAnalyzeDomain, // График для анализа
+	kWaterfall,     // Live time-scrolling spectrogram: frequency on X, time on Y
 };
 
 

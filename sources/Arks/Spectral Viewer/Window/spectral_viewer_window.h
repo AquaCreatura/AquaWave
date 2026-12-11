@@ -17,12 +17,16 @@ namespace spectral_viewer {
             kDpxSpectrum,
             kStaticSpg,
             kAnalyzer,
+            kWaterfall,
         };
 
         SpectralViewerWindow();
         void AddWindow(ChartType window_type, QWidget* widget_ptr, ArkInterface* ark_ptr);
         void SetMaxFFtOrder(int n_fft_order);
         void ActivateCur(bool do_activate);
+        // Switch the bottom stack to the given chart (used to show the waterfall
+        // automatically when an SDR source is connected).
+        void ShowChart(ChartType type);
 
     signals:
         void FftChangeNeed(int new_fft);

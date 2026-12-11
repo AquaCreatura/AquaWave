@@ -1,6 +1,7 @@
 #pragma once
 #include "Arks/Interfaces/base_impl/ark_base.h"
 #include "DSP Tools/Modem/Demodulation/ContinuousDemodulator.h"
+#include "Utilities/QueuedProcessor.h"
 #include "window/AquaDemodWindow.h"
 
 #include <qpointer.h>
@@ -26,10 +27,10 @@ namespace demodulator{
 		~AquaDemod();
 		virtual bool SendData(aqua::DataInfo const& data_info) override;
 		virtual bool PostDove(aqua::DoveSptr const& sent_dove) override;
-		ArkType      GetArkType() const override;
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
 		static aqua::ArkInfo StaticArkInfo();
+		static void RegisterArk();
 	protected:
 		bool Reload();
 		// Пересборка тракта под текущие настройки окна.
@@ -52,6 +53,8 @@ namespace demodulator{
 		QTimer								info_timer_;
 
 		std::vector<Ipp32fc>				synced_buffer_;
+		// Decouples demodulation from the source reader thread.
+		aqua::QueuedProcessor				data_queue_;
 		// Слабая ссылка на себя: нужна, чтобы останавливать читатель источника
 		// в том числе из деструктора (shared_from_this() там уже недопустим).
 		std::weak_ptr<aqua::ArkInterface>	self_wptr_;

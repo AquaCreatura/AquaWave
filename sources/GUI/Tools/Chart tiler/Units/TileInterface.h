@@ -5,6 +5,11 @@
 
 using namespace aqua_gui;
 
+// Which flavour of tile this is. Replaces the old is_spg_/is_waterfall_ flags and
+// drives both tile construction (RecreateWithBounds) and the tiler's per-axis
+// behaviour (e.g. whether the vertical axis is zoomable).
+enum class TileKind { kDpx, kSpg, kWaterfall };
+
 
 class TileInterface {
 public:
@@ -31,6 +36,6 @@ public:
 protected:
 	HV_Info<size_t>		data_size_;
 	bool				is_rotated_{ false };
-	bool				is_spg_{false};
+	TileKind			tile_kind_{ TileKind::kDpx };
 	bool				need_decay_ = true;
 };

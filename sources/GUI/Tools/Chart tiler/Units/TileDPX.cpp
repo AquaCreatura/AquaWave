@@ -6,7 +6,7 @@ constexpr int c_expr_trans_new_data_weight_ = 10; //Вес новых данны
 // Конструктор
 TileDPX::TileDPX(const bool need_decay)
 {
-	is_spg_ = false;
+	tile_kind_ = TileKind::kDpx;
 	trans_decrease_counter_ = 0;
 	need_decay_ = false; need_decay;
 	UpdateDecayInfo();

@@ -132,8 +132,10 @@
     <ClCompile Include="sources\Arks\Elements\DPX Spectrum\SpectrumDPX.cpp" />
     <ClCompile Include="sources\Arks\Elements\Static SPG\requester\SpgRequester.cpp" />
     <ClCompile Include="sources\Arks\Elements\Static SPG\Spectrogram.cpp" />
+    <ClCompile Include="sources\Arks\Elements\Waterfall\WaterfallSpg.cpp" />
     <ClCompile Include="sources\Arks\File Source\FileSource.cpp" />
     <ClCompile Include="sources\Arks\File Source\helpers\FileDataManager.cpp" />
+    <ClCompile Include="sources\Arks\File Source\helpers\SweepManager.cpp" />
     <ClCompile Include="sources\Arks\File Source\helpers\FileReadCore.cpp" />
     <ClCompile Include="sources\Arks\File Source\window\FileSourceDialog.cpp" />
     <ClCompile Include="sources\Arks\Interfaces\base_impl\ark_base.cpp" />
@@ -168,6 +170,8 @@
     <ClCompile Include="sources\GUI\Charts\DPX\DpxChart.cpp" />
     <ClCompile Include="sources\GUI\Charts\ChartInterface.cpp" />
     <ClCompile Include="sources\GUI\Charts\SPG\SpgChart.cpp" />
+    <ClCompile Include="sources\GUI\Charts\Waterfall\ChartWaterfall.cpp" />
+    <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\WaterfallTile.cpp" />
     <ClCompile Include="sources\GUI\External\Window\FramelessHelper.cpp" />
     <ClCompile Include="sources\GUI\External\Window\QWindowKitHelper.cpp" />
     <ClCompile Include="sources\GUI\External\Window\QMainMenuHelper.cpp" />
@@ -199,6 +203,9 @@
     <ClCompile Include="sources\Utilities\file_helpers.cpp" />
     <ClCompile Include="sources\Utilities\calc_tools.cpp" />
     <ClCompile Include="sources\Utilities\qt_utility.cpp" />
+    <ClCompile Include="sources\Utilities\Logger.cpp" />
+    <ClCompile Include="sources\Utilities\StatusCenter.cpp" />
+    <ClCompile Include="sources\Utilities\QueuedProcessor.cpp" />
     <ClCompile Include="sources\Utilities\wav_tools.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -241,13 +248,18 @@
     <ClInclude Include="sources\Utilities\parse_tools.h" />
     <ClInclude Include="sources\Utilities\wav_tools.h" />
     <QtMoc Include="sources\Utilities\qt_utility.h" />
+    <QtMoc Include="sources\Utilities\StatusCenter.h" />
+    <ClInclude Include="sources\Utilities\Logger.h" />
+    <ClInclude Include="sources\Utilities\QueuedProcessor.h" />
     <ClInclude Include="sources\Utilities\calc_tools.h" />
     <ClInclude Include="sources\Utilities\utility_aqua.h" />
     <QtMoc Include="sources\Arks\Elements\DPX Spectrum\SpectrumDPX.h" />
     <QtMoc Include="sources\Arks\Elements\Static SPG\requester\SpgRequester.h" />
     <ClInclude Include="sources\Arks\Elements\Static SPG\Spectrogram.h" />
+    <ClInclude Include="sources\Arks\Elements\Waterfall\WaterfallSpg.h" />
     <ClInclude Include="sources\Arks\File Source\FileSource.h" />
     <ClInclude Include="sources\Arks\File Source\helpers\FileDataManager.h" />
+    <ClInclude Include="sources\Arks\File Source\helpers\SweepManager.h" />
     <ClInclude Include="sources\Arks\File Source\helpers\FileReadCore.h" />
     <QtMoc Include="sources\Arks\File Source\window\FileSourceDialog.h" />
     <ClInclude Include="sources\Arks\Interfaces\ark_defs.h" />
@@ -278,6 +290,8 @@
     <ClInclude Include="sources\GUI\Charts\Constel\Core\ConstelRenderer.h" />
     <ClInclude Include="sources\GUI\Charts\Constel\Core\constel_defs.h" />
     <QtMoc Include="sources\GUI\Charts\SPG\SpgChart.h" />
+    <QtMoc Include="sources\GUI\Charts\Waterfall\ChartWaterfall.h" />
+    <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\WaterfallTile.h" />
     <ClInclude Include="sources\GUI\Tools\Chart drawers\AxisPainter.h" />
     <ClInclude Include="sources\GUI\Tools\Chart drawers\ImageBackGround.h" />
     <ClInclude Include="sources\GUI\Tools\Chart drawers\QimageZoomer.h" />

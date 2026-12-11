@@ -3,9 +3,11 @@
 #include "DSP Tools/Localiser/HarmonicEstimator.h"
 #include "DSP Tools/Resampler/ResamplersImpl/MR Resampler/MultiRateResampler.h"
 #include "Utilities/file_helpers.h"
+#include "Utilities/QueuedProcessor.h"
 #include "window/scope_analyzer_window.h"
 
 #include <qpointer.h>
+#include <atomic>
 
 using namespace aqua;
 using namespace analyzer;
@@ -19,10 +21,10 @@ public:
 	~ScopeAnalyzer();
 		virtual bool		SendData(aqua::DataInfo const& data_info) override;
 		virtual bool		PostDove(aqua::DoveSptr const & sent_dove) override;
-		aqua::ArkType	GetArkType() const override;
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
 		static aqua::ArkInfo StaticArkInfo();
+		static void RegisterArk();
 protected:
 	void ActivateNode(const bool do_activate);
 	void UpdateHarmonicInfo();
@@ -56,13 +58,16 @@ protected:
 
 	QPointer<ScopeAnalyzerWindow>	window_;
 	HarmonicEstimator				estimator_;
-	int64_t							n_fft_{ 1024 * 2 };
+	// Read by the data worker thread, written from the GUI (FFT order change).
+	std::atomic<int64_t>			n_fft_{ 1024 * 2 };
 	std::map<analz_chart_type, chart_info> charts_;
 	FileWriter						cur_writer_;
 
 	aqua_resampler::MultiRateResampler	resampler_;
 	aqua::DataInfo					resampled_unit_;
 	std::vector<Ipp32fc>				resampled_buff_;
+	// Decouples analysis from the source reader thread.
+	aqua::QueuedProcessor			data_queue_;
 	bool							inner_attached_{ false };
 	bool							demod_attached_{ false };
 };

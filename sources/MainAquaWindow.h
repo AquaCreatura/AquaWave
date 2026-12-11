@@ -11,6 +11,8 @@
 
 class QWindowKitHelper;
 class QMainMenuHelper;
+class QLabel;
+class QPlainTextEdit;
 
 class MainAquaWindow : public QMainWindow
 {
@@ -45,6 +47,11 @@ private:
     void RefreshTabIcons();
     void SetSourceFileName(const QString& file_path);
 
+    // Bottom-right live status line + the window it opens.
+    void SetupStatusBar();
+    void OnStatusSummary(const QString& summary);
+    void OnStatusClicked();
+
     ShipStorage m_storage;
     scheme::AquaScheme m_scheme;
     Ui::AquaWaveWindow  ui;
@@ -52,4 +59,6 @@ private:
     QWidget*  m_dialog_widget = nullptr;
     QString   m_dialog_node_id;
     std::unordered_map<QString, Page> m_pages;
+
+    QLabel*        m_status_label = nullptr;
 };

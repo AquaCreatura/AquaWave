@@ -21,10 +21,10 @@ namespace file_writer
 
 		// Sends a Dove object (e.g., command or signal)
 		virtual bool		PostDove(aqua::DoveSptr const & sent_dove) override;
-		aqua::ArkType	GetArkType() const override;
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
 		static aqua::ArkInfo StaticArkInfo();
+		static void RegisterArk();
 
 		QJsonObject GetSettings() const override;
 		void SetSettings(const QJsonObject& settings) override;
@@ -47,5 +47,9 @@ namespace file_writer
 		QTimer					stop_timer_;
 		QElapsedTimer			status_update_timer_;
 		int64_t					interval_stop_msec_{100};
+		// When fed by an SDR (imitator) source the stream is open-ended: the
+		// file-relative progress scale is meaningless and recording must run
+		// until the user presses STOP, not until the range is exhausted.
+		bool					sdr_source_{ false };
 	};
 };

@@ -199,12 +199,18 @@ namespace scheme
 			const std::string node_id = node.id;
 			connect(entry.ark.get(), &aqua::ArkInterface::ArkInfoChanged, this,
 				[this, node_id]() { RefreshNodeInfo(node_id); });
+			// SetSettings above may have switched the ark's identity (e.g. the
+			// SDR-imitation flag) before this connection existed, so sync the
+			// node to the live ark state once, now that it is built. Use the
+			// lightweight path: no save / no re-entrant window refresh during
+			// construction (the caller refreshes once after all nodes exist).
+			RefreshNodeInfo(node.id, false);
 		}
 
 		emit NodeAdded(ToQString(node.id));
 	}
 
-	void AquaScheme::RefreshNodeInfo(const std::string& node_id)
+	void AquaScheme::RefreshNodeInfo(const std::string& node_id, bool notify_and_save)
 	{
 		if (!storage_)
 			return;
@@ -217,10 +223,14 @@ namespace scheme
 		const aqua::ArkInfo info = entry->ark->GetArkInfo();
 		node->title = info.title ? info.title : node->title;
 		node->icon_path = info.icon_path ? info.icon_path : node->icon_path;
+		node->ports = info.ports; // live port counts -> scene redraws them
 		// Keep the persisted type as-is (it identifies what to rebuild on the
 		// next load); track the live identity in the storage entry so lookups
 		// (e.g. "find the file source") keep working after a mode switch.
 		entry->type = info.type.type;
+
+		if (!notify_and_save)
+			return; // load-time sync: fields only, caller handles the rest
 
 		RefreshWindow();
 		MaybeSave();
@@ -274,6 +284,7 @@ namespace scheme
 		node.icon_path = ArkIcon(type);
 		node.type = type;
 		node.position = position;
+		node.ports = ArkPorts(type);
 
 		graph_.nodes.push_back(node);
 		BuildNode(graph_.nodes.back());

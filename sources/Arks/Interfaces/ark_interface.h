@@ -16,7 +16,6 @@ public:
         
                         ArkInterface    () = default;
     virtual             ~ArkInterface   () = default;
-    virtual ArkType     GetArkType      () const = 0;
     virtual bool        PostDove        (std::shared_ptr<DoveParrent> const & sent_dove) = 0; //Main function, which allow arks to communicate
     virtual StrongFleet GetSourceArks   () = 0;
     virtual StrongFleet GetSinkArks     () = 0;
@@ -29,10 +28,12 @@ public:
     virtual void        SetSettings     (const QJsonObject& settings) { Q_UNUSED(settings); }
 
     // Typed self-description. GetType() returns the (category, identifier)
-    // pair; GetArkInfo() returns the full presentation-level description the
-    // scheme uses: title, icon and the number of input/output/command
-    // connection points. Both may change at runtime (see ArkInfoChanged).
-    virtual ArkTypeDescr GetType        () const { return { ArkCategory::kUnknown, GetArkType() }; }
+    // pair and is the single source of an ark's identity (the old GetArkType()
+    // is gone - use GetType().type). GetArkInfo() returns the full
+    // presentation-level description the scheme uses: key, title, icon and the
+    // number of input/output/command connection points. Both may change at
+    // runtime (see ArkInfoChanged).
+    virtual ArkTypeDescr GetType        () const = 0;
     virtual ArkInfo      GetArkInfo     () const
     {
         ArkInfo info;

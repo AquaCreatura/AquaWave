@@ -7,6 +7,8 @@
 #include <qshortcut.h>
 #include <qtimer.h>
 #include <QPointer>
+#include <QPushButton>
+#include <QVBoxLayout>
 
 using namespace spectral_viewer;
 
@@ -220,9 +222,35 @@ void SpectralViewerWindow::AddWindow(ChartType window_type, QWidget* widget_ptr,
         ui_.main_down_part->addWidget(widget_ptr);
         break;
 
+    case kWaterfall:
+    {
+        ui_.main_down_part->addWidget(widget_ptr);
+        // The waterfall has no pre-baked side button in the .ui: create one and
+        // drop it next to the existing side buttons.
+        if (!buttons_.count(kWaterfall))
+        {
+            auto* button = new QPushButton(tr("Waterfall"), ui_.verticalFrame);
+            button->setCheckable(true);
+            button->setIconSize(QSize(20, 20));
+            auto& tm = aqua::ThemeManager::instance();
+            button->setIcon(QIcon(tm.themedIcon(":/buttons/button_images/waterfall.png")));
+            if (auto* lay = ui_.verticalFrame->findChild<QVBoxLayout*>())
+                lay->addWidget(button);
+            side_buttons_->addButton(button);
+            side_buttons_->setId(button, static_cast<int>(kWaterfall));
+            buttons_[kWaterfall] = button;
+        }
+        break;
+    }
+
     default:
         break;
     }
+}
+
+void SpectralViewerWindow::ShowChart(ChartType type)
+{
+    SwitchTo(type);
 }
 
 // ---------------------------------------------------------------------------

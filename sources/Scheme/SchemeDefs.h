@@ -52,6 +52,11 @@ namespace scheme
 		aqua::ArkType	type = aqua::kUnknown;
 		QPointF			position{ 0.0, 0.0 };
 		QJsonObject		settings;
+		// Live connection-point counts, kept in sync with the ark's GetArkInfo()
+		// so a runtime identity change (e.g. FileSource -> SDR imitator) redraws
+		// the node's ports. The {-1,-1,-1} sentinel means "resolve from the
+		// static catalog" (used for schemes saved before this field existed).
+		aqua::ArkPortCounts ports{ -1, -1, -1 };
 	};
 
 	struct SchemeLink

@@ -30,6 +30,12 @@ namespace sdr_source
 
         // Band request: carrier, sample rate, bandwidth and block size.
         aqua_opt<aqua::InitParams> setup;
+
+        // When true (and the source is an SDR imitator) the source sweeps the
+        // whole span - hopping channel to channel - instead of streaming a single
+        // fixed tuning. The Spectral Viewer sets this; recording and demodulation
+        // leave it false and get steady blocks at their requested carrier.
+        bool sweep_mode{ false };
     };
 }
 

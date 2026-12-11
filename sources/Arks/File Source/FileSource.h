@@ -19,7 +19,6 @@ namespace file_source
 
         // Sends a Dove object (e.g., command or signal)
         virtual bool PostDove(aqua::DoveSptr const & sent_dove) override;
-        aqua::ArkType GetArkType() const override;
 
         QJsonObject GetSettings() const override;
         void SetSettings(const QJsonObject& settings) override;
@@ -33,7 +32,11 @@ namespace file_source
         // registry / DLL entry point exports this; the live node overrides
         // it dynamically when the imitation mode is on.
         static aqua::ArkInfo StaticArkInfo();
+        // Register this node in the scheme's ark registry (built-in manifest).
+        static void RegisterArk();
     protected:
+        // The live identity: kFileSource or kSdrImmitator (see sdr_imitation_).
+        aqua::ArkType CurrentType() const;
         void UpdateSource();
         // Enables/disables the SDR-imitation mode: swaps the node identity
         // (type/key/title/icon), resets the connected sinks and re-negotiates

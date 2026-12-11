@@ -2,7 +2,9 @@
 #include "SelectionWriter.h"
 
 #include "Arks/Interfaces/special_defs/file_souce_defs.h"
+#include "Arks/Interfaces/special_defs/sdr_source_defs.h"
 #include "Arks/Interfaces/special_defs/file_writer_defs.h"
+#include "Scheme/ArkRegistry.h"
 #include "Utilities/parse_tools.h"
 
 #include <qdebug.h>
@@ -43,9 +45,12 @@ bool file_writer::SelectionWriter::SendData(aqua::DataInfo const & data_info) //
 	}
 	//Обновляем статус
 	if (status_update_timer_.elapsed() > 0) {
-		double passed_ratio = data_info.time_point; time_bounds_.pos(data_info.time_point);
+		// In SDR mode the stream is open-ended: there is no file-relative
+		// progress to show, only the bytes written so far.
+		const double passed_ratio = sdr_source_ ? -1.0 : data_info.time_point;
 		QMetaObject::invokeMethod(&window_, [=]() {
-			window_.UpdateProgressRatio(passed_ratio);
+			if (passed_ratio >= 0.)
+				window_.UpdateProgressRatio(passed_ratio);
 			window_.UpdateBytesWritten(writer_.GetCurSizeBytes());
 		}, Qt::QueuedConnection);
 		status_update_timer_.start();
@@ -61,9 +66,13 @@ bool file_writer::SelectionWriter::PostDove(aqua::DoveSptr const & sent_dove)
 	auto base_thought = sent_dove->base_thought;
 
 	if (base_thought == aqua::DoveParrent::DoveThought::kAddSource)
-	{		
-		if (target_val->GetArkType() == ArkType::kFileSource)
+	{
+		// Any signal source qualifies: a plain file source or an SDR imitator.
+		if (aqua::IsSignalSource(target_val->GetType()))
+		{
 			src_info_.ark = target_val;
+			sdr_source_ = (target_val->GetType().type == ArkType::kSdrImmitator);
+		}
 	}
 	if (base_thought == aqua::DoveParrent::DoveThought::kReset)
 	{
@@ -82,11 +91,6 @@ bool file_writer::SelectionWriter::PostDove(aqua::DoveSptr const & sent_dove)
 	return ArkBase::PostDove(sent_dove);
 }
 
-aqua::ArkType file_writer::SelectionWriter::GetArkType() const
-{
-	return aqua::ArkType::kSelectionWriter;
-}
-
 aqua::ArkInfo file_writer::SelectionWriter::StaticArkInfo()
 {
 	aqua::ArkInfo info;
@@ -100,7 +104,15 @@ aqua::ArkInfo file_writer::SelectionWriter::StaticArkInfo()
 
 aqua::ArkTypeDescr file_writer::SelectionWriter::GetType() const
 {
-	return { aqua::ArkCategory::kSink, GetArkType() };
+	return { aqua::ArkCategory::kSink, aqua::kSelectionWriter };
+}
+
+void file_writer::SelectionWriter::RegisterArk()
+{
+	scheme::ArkRegistry::instance().Register(aqua::kSelectionWriter, {
+		&SelectionWriter::StaticArkInfo,
+		[](QWidget*) { return scheme::MakeArk<SelectionWriter>(); },
+		scheme::ShipPresentation::kNone });
 }
 
 aqua::ArkInfo file_writer::SelectionWriter::GetArkInfo() const
@@ -128,6 +140,10 @@ void file_writer::SelectionWriter::UpdateSource()
 
 	if (!file_src) return;
 
+	// The source may have switched identity (FileSource <-> SDR imitator) since
+	// it was first bound; re-evaluate on every reset so recording uses the right
+	// stream request and progress semantics.
+	sdr_source_ = (file_src->GetType().type == ArkType::kSdrImmitator);
 
 	auto parrent_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kGetDescription);
 	if (!file_src->PostDove(parrent_dove) || !parrent_dove->description) {
@@ -161,26 +177,49 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 
 	{
 		auto file_src = src_info_.ark.lock();
-		// File sink is allowed the file-specific dove: one pass over the range.
-		auto req_dove = std::make_shared<file_source::FileSrcDove>();
-		req_dove->sender = shared_from_this();
-		req_dove->special_thought = file_source::FileSrcDove::kInitiate | file_source::FileSrcDove::kAskChunksInRange;
-		req_dove->target_ark = shared_from_this();
-
-		req_dove->time_bounds = time_bounds_;
-
-		req_dove->setup.emplace();
-		auto &setup = req_dove->setup;
-		setup->chunk_size = c_expr_read_chunk_size_;
-		setup->carrier_hz = window_.GetCarrierHz();
-		setup->samplerate_hz = window_.GetSamplerateHz();
-		setup->banwidth_hz = window_.GetBandwidthHz();
-		if (!file_src->PostDove(req_dove))
+		if (sdr_source_)
 		{
-			QMessageBox::warning(nullptr, "Error", "Can not start recording");
-			return false;
+			// SDR: ask the imitator to stream its span continuously (sweep or a
+			// single tuning). No file range, no auto-end.
+			auto req_dove = std::make_shared<sdr_source::SdrDove>();
+			req_dove->sender = shared_from_this();
+			req_dove->special_thought = sdr_source::SdrDove::kInitiate;
+			req_dove->target_ark = shared_from_this();
+			req_dove->setup.emplace();
+			req_dove->setup->chunk_size = c_expr_read_chunk_size_;
+			req_dove->setup->carrier_hz = window_.GetCarrierHz();
+			req_dove->setup->samplerate_hz = window_.GetSamplerateHz();
+			req_dove->setup->banwidth_hz = window_.GetBandwidthHz();
+			if (!file_src->PostDove(req_dove))
+			{
+				QMessageBox::warning(nullptr, "Error", "Can not start recording");
+				return false;
+			}
+			work_samplerate_hz_ = req_dove->setup->samplerate_hz;
 		}
-		work_samplerate_hz_ = req_dove->setup->samplerate_hz;
+		else
+		{
+			// File sink is allowed the file-specific dove: one pass over the range.
+			auto req_dove = std::make_shared<file_source::FileSrcDove>();
+			req_dove->sender = shared_from_this();
+			req_dove->special_thought = file_source::FileSrcDove::kInitiate | file_source::FileSrcDove::kAskChunksInRange;
+			req_dove->target_ark = shared_from_this();
+
+			req_dove->time_bounds = time_bounds_;
+
+			req_dove->setup.emplace();
+			auto& setup = req_dove->setup;
+			setup->chunk_size = c_expr_read_chunk_size_;
+			setup->carrier_hz = window_.GetCarrierHz();
+			setup->samplerate_hz = window_.GetSamplerateHz();
+			setup->banwidth_hz = window_.GetBandwidthHz();
+			if (!file_src->PostDove(req_dove))
+			{
+				QMessageBox::warning(nullptr, "Error", "Can not start recording");
+				return false;
+			}
+			work_samplerate_hz_ = req_dove->setup->samplerate_hz;
+		}
 	}
 
 	if (!CaptureFile(folder_path)) {
@@ -191,7 +230,8 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 
 	is_started_ = true;
 	status_update_timer_.start();
-	stop_timer_.start();
+	if (!sdr_source_)
+		stop_timer_.start(); // file mode auto-stops at end of range; SDR runs until STOP
 	return true;
 }
 

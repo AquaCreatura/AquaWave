@@ -3,9 +3,27 @@
 #include <QCoreApplication>
 
 #include "ConsoleProcessing/ConsoleHelper.h"
+#include "Scheme/ArkRegistry.h"
+#include "Utilities/Logger.h"
 
+#include <QDebug>
 #include <qdir.h>
 #include <Windows.h>
+
+// Route every Qt log stream (qDebug/qInfo/qWarning/qCritical) into the file
+// Logger, so a single launch produces one readable, timestamped trace regardless
+// of whether the app is a GUI or console run. This is what makes the "verify via
+// logs" workflow possible.
+static void AquaMessageHandler(QtMsgType type, const QMessageLogContext& ctx, const QString& msg)
+{
+	const char* level = (type == QtCriticalMsg || type == QtFatalMsg) ? "ERROR"
+		: (type == QtWarningMsg) ? "WARN"
+		: (type == QtInfoMsg)    ? "INFO"
+		:                          "DEBUG";
+	const QString category = ctx.category ? QString::fromLatin1(ctx.category) : QStringLiteral("qt");
+	aqua::Logger::Instance().Write(QString::fromLatin1(level), category, msg);
+}
+
 int main(int argc, char *argv[])
 {
 	// Full argument list (the first element is the application name, as expected
@@ -18,10 +36,22 @@ int main(int argc, char *argv[])
 	// no windows.
 	if (console::ConsoleHelper::IsConsoleInvocation(arguments)) {
 		QCoreApplication core_app(argc, argv);
+		qInstallMessageHandler(&AquaMessageHandler);
+		scheme::RegisterBuiltinArks();
 		return console::ConsoleHelper::RunConsole(arguments);
 	}
 
     QApplication a(argc, argv);
+	// Install the log router now that a QCoreApplication exists, so the file
+	// Logger resolves its path next to the executable (not the drive root).
+	qInstallMessageHandler(&AquaMessageHandler);
+
+	// Populate the node registry once, before anything (palette, scheme load)
+	// asks for it. A DLL plugin would register its own nodes the same way.
+	scheme::RegisterBuiltinArks();
+	qInfo().noquote() << "AquaWave starting; registered arks:"
+		<< static_cast<int>(scheme::ArkRegistry::instance().Types().size());
+
 	// Names the standard writable data location (schemes, AquaWave.db).
 	QCoreApplication::setOrganizationName(QStringLiteral("AquaCreatura"));
 	QCoreApplication::setApplicationName(QStringLiteral("AquaWave"));

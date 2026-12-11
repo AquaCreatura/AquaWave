@@ -16,29 +16,9 @@ namespace scheme
 
 	ArkRegistry::ArkRegistry()
 	{
-		// Built-in arks. A future plugin DLL adds its entries from its
-		// initialization code; the palette, serializer and ship builder see
-		// them without any further changes.
-		Register(aqua::kFileSource,      { &file_source::FileSourceArk::StaticArkInfo,
-			[](QWidget* main) { return std::static_pointer_cast<aqua::ArkInterface>(
-				std::make_shared<file_source::FileSourceArk>(main)); },
-			ShipPresentation::kDialog });
-		Register(aqua::kSpectralViewer,  { &spectral_viewer::SpectralViewer::StaticArkInfo,
-			[](QWidget*) { return std::static_pointer_cast<aqua::ArkInterface>(
-				std::make_shared<spectral_viewer::SpectralViewer>()); },
-			ShipPresentation::kWindow });
-		Register(aqua::kScopeAnalyser,   { &scope_analyzer::ScopeAnalyzer::StaticArkInfo,
-			[](QWidget*) { return std::static_pointer_cast<aqua::ArkInterface>(
-				std::make_shared<scope_analyzer::ScopeAnalyzer>()); },
-			ShipPresentation::kWindow });
-		Register(aqua::kSelectionWriter, { &file_writer::SelectionWriter::StaticArkInfo,
-			[](QWidget*) { return std::static_pointer_cast<aqua::ArkInterface>(
-				std::make_shared<file_writer::SelectionWriter>()); },
-			ShipPresentation::kNone });
-		Register(aqua::kCcmDemodulator,  { &demodulator::AquaDemod::StaticArkInfo,
-			[](QWidget*) { return std::static_pointer_cast<aqua::ArkInterface>(
-				std::make_shared<demodulator::AquaDemod>()); },
-			ShipPresentation::kWindow });
+		// Intentionally empty: nodes register themselves through their own
+		// RegisterArk() (see RegisterBuiltinArks and each ark's translation unit).
+		// A DLL plugin calls Register() from its entry point the same way.
 	}
 
 	void ArkRegistry::Register(aqua::ArkType type, Entry entry)
@@ -59,5 +39,15 @@ namespace scheme
 		for (const auto& entry : entries_)
 			types.push_back(static_cast<aqua::ArkType>(entry.first));
 		return types;
+	}
+
+	void RegisterBuiltinArks()
+	{
+		// Each node owns its registration; this is just the built-in manifest.
+		file_source::FileSourceArk::RegisterArk();
+		spectral_viewer::SpectralViewer::RegisterArk();
+		scope_analyzer::ScopeAnalyzer::RegisterArk();
+		file_writer::SelectionWriter::RegisterArk();
+		demodulator::AquaDemod::RegisterArk();
 	}
 }

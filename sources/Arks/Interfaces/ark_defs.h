@@ -53,6 +53,7 @@ namespace aqua
         kSelectionWriter = 7,
         kCcmDemodulator = 8,
         kSdrImmitator	= 9,   // FileSource with the SDR-imitation mode enabled
+        kWaterfall		= 10,  // streaming (live) spectrogram element
     };
 
     // Coarse functional family of an ark. Schemes (and, in the future, DLL

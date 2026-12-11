@@ -15,7 +15,7 @@ public:
 	~SpectrumDpx();
     virtual bool SendData   (aqua::DataInfo const& data_info) override;
     virtual bool PostDove   (aqua::DoveSptr const & sent_dove) override;
-    ArkType      GetArkType () const override;
+    aqua::ArkTypeDescr GetType() const override;
 protected:
     bool Reload();
 	void SetNewFftOrder(int n_fft_order);

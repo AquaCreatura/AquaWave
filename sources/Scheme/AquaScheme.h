@@ -75,7 +75,7 @@ namespace scheme
 		void BuildNode(const SchemeNode& node);
 		// Pulls the live ArkInfo from the ark and refreshes the persisted node
 		// fields (title/icon) plus the scheme presentation (ports).
-		void RefreshNodeInfo(const std::string& node_id);
+		void RefreshNodeInfo(const std::string& node_id, bool notify_and_save = true);
 		void WireArks();
 		void WireLink(const SchemeLink& link);
 		void UnwireLink(const SchemeLink& link);

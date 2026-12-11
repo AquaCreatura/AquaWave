@@ -20,6 +20,9 @@
     <Filter Include="GUI\Charts\SPG">
       <UniqueIdentifier>{4b929b38-cf07-4ab7-ac5f-5b77484236e2}</UniqueIdentifier>
     </Filter>
+    <Filter Include="GUI\Charts\Waterfall">
+      <UniqueIdentifier>{7c1f2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b}</UniqueIdentifier>
+    </Filter>
     <Filter Include="ARKS">
       <UniqueIdentifier>{3455a1c7-18f8-4a95-b3ce-ddf375df08c4}</UniqueIdentifier>
     </Filter>
@@ -85,6 +88,9 @@
     </Filter>
     <Filter Include="ARKS\Elements\Static SPG">
       <UniqueIdentifier>{fe15d71b-325b-4c4f-9bb8-b21fa8b229af}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ARKS\Elements\Waterfall">
+      <UniqueIdentifier>{2a3b4c5d-6e7f-4809-1a2b-3c4d5e6f7081}</UniqueIdentifier>
     </Filter>
     <Filter Include="ARKS\Elements\DPX Spectrum">
       <UniqueIdentifier>{8ba8eec2-b719-45c8-995e-f73286090da7}</UniqueIdentifier>
@@ -209,10 +215,16 @@
     <ClCompile Include="sources\GUI\Charts\SPG\SpgChart.cpp">
       <Filter>GUI\Charts\SPG</Filter>
     </ClCompile>
+    <ClCompile Include="sources\GUI\Charts\Waterfall\ChartWaterfall.cpp">
+      <Filter>GUI\Charts\Waterfall</Filter>
+    </ClCompile>
     <ClCompile Include="sources\Arks\File Source\FileSource.cpp">
       <Filter>ARKS\File Source</Filter>
     </ClCompile>
     <ClCompile Include="sources\Arks\File Source\helpers\FileDataManager.cpp">
+      <Filter>ARKS\File Source\helpers</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Arks\File Source\helpers\SweepManager.cpp">
       <Filter>ARKS\File Source\helpers</Filter>
     </ClCompile>
     <ClCompile Include="sources\Arks\File Source\helpers\FileReadCore.cpp">
@@ -241,6 +253,9 @@
     </ClCompile>
     <ClCompile Include="sources\Arks\Elements\Static SPG\Spectrogram.cpp">
       <Filter>ARKS\Elements\Static SPG</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Arks\Elements\Waterfall\WaterfallSpg.cpp">
+      <Filter>ARKS\Elements\Waterfall</Filter>
     </ClCompile>
     <ClCompile Include="sources\DSP Tools\Pipelines\PipeInterface.cpp">
       <Filter>DSP Tools\Pipelines</Filter>
@@ -287,6 +302,9 @@
     <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\TileSPG.cpp">
       <Filter>GUI\Tools\Chart tiler\Units</Filter>
     </ClCompile>
+    <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\WaterfallTile.cpp">
+      <Filter>GUI\Tools\Chart tiler\Units</Filter>
+    </ClCompile>
     <ClCompile Include="sources\GUI\Tools\Chart drawers\AxisPainter.cpp">
       <Filter>GUI\Tools\Chart drawers</Filter>
     </ClCompile>
@@ -303,6 +321,15 @@
       <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="sources\Utilities\qt_utility.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Utilities\Logger.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Utilities\StatusCenter.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\Utilities\QueuedProcessor.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="sources\Utilities\calc_tools.cpp">
@@ -450,6 +477,9 @@
     <ClInclude Include="sources\Arks\File Source\helpers\FileDataManager.h">
       <Filter>ARKS\File Source\helpers</Filter>
     </ClInclude>
+    <ClInclude Include="sources\Arks\File Source\helpers\SweepManager.h">
+      <Filter>ARKS\File Source\helpers</Filter>
+    </ClInclude>
     <ClInclude Include="sources\Arks\File Source\helpers\FileReadCore.h">
       <Filter>ARKS\File Source\helpers</Filter>
     </ClInclude>
@@ -470,6 +500,9 @@
     </ClInclude>
     <ClInclude Include="sources\Arks\Elements\Static SPG\Spectrogram.h">
       <Filter>ARKS\Elements\Static SPG</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Arks\Elements\Waterfall\WaterfallSpg.h">
+      <Filter>ARKS\Elements\Waterfall</Filter>
     </ClInclude>
     <ClInclude Include="sources\DSP Tools\Pipelines\PipeInterface.h">
       <Filter>DSP Tools\Pipelines</Filter>
@@ -511,6 +544,9 @@
       <Filter>GUI\Tools\Chart tiler\Units</Filter>
     </ClInclude>
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileSPG.h">
+      <Filter>GUI\Tools\Chart tiler\Units</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\WaterfallTile.h">
       <Filter>GUI\Tools\Chart tiler\Units</Filter>
     </ClInclude>
     <ClInclude Include="sources\GUI\Tools\Chart drawers\AxisPainter.h">
@@ -639,6 +675,9 @@
     <QtMoc Include="sources\GUI\Charts\SPG\SpgChart.h">
       <Filter>GUI\Charts\SPG</Filter>
     </QtMoc>
+    <QtMoc Include="sources\GUI\Charts\Waterfall\ChartWaterfall.h">
+      <Filter>GUI\Charts\Waterfall</Filter>
+    </QtMoc>
     <QtMoc Include="sources\Arks\Elements\DPX Spectrum\SpectrumDPX.h">
       <Filter>ARKS\Elements\DPX Spectrum</Filter>
     </QtMoc>
@@ -651,6 +690,15 @@
     <QtMoc Include="sources\Utilities\qt_utility.h">
       <Filter>Utilities</Filter>
     </QtMoc>
+    <QtMoc Include="sources\Utilities\StatusCenter.h">
+      <Filter>Utilities</Filter>
+    </QtMoc>
+    <ClInclude Include="sources\Utilities\Logger.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Utilities\QueuedProcessor.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
     <QtMoc Include="sources\Arks\SelectionWriter\window\selection_writer_window.h">
       <Filter>ARKS\SelectionWriter\window</Filter>
     </QtMoc>

@@ -2,6 +2,7 @@
 
 #include "TileDPX.h"
 #include "TileSPG.h"
+#include "WaterfallTile.h"
 
 void TileInterface::SetValBounds(HorVerLim<double> bounds)
 {
@@ -32,10 +33,12 @@ const HV_Info<size_t> TileInterface::GetImageSize() const
 std::unique_ptr<TileInterface> TileInterface::RecreateWithBounds(const HorVerLim<double>& bounds) const
 {
 	std::unique_ptr<TileInterface> new_tile;
-	if (is_spg_)
-		new_tile = (std::make_unique<TileSPG>());
-	else
-		new_tile = (std::make_unique<TileDPX>(need_decay_));
+	switch (tile_kind_)
+	{
+	case TileKind::kWaterfall: new_tile = std::make_unique<WaterfallTile>(); break;
+	case TileKind::kSpg:       new_tile = std::make_unique<TileSPG>();      break;
+	default:                   new_tile = std::make_unique<TileDPX>(need_decay_); break;
+	}
 	new_tile->SetImageSize(GetImageSize());
 	new_tile->SetValBounds(bounds);
 	new_tile->UpdateFromTile(this);

@@ -4,6 +4,7 @@
 #include "Utilities/ThemeManager.h"
 
 #include <QPointer>
+#include <cmath>
 
 ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder> selection_holder, ChartDomainType passed_domain) :
     QWidget(parent), scale_info_(passed_domain), axis_man_(scale_info_), bg_image_(scale_info_), selection_drawer_(scale_info_),
@@ -52,6 +53,7 @@ void ChartInterface::SetVerticalMinMaxBounds(const Limits<double>& vertical_boun
 
     cur_min_max = vertical_bounds;
     scale_info_.val_info_.view_bounds.vert = vertical_bounds;
+    bound_history_.clear(); // outer range changed: drop any Enter boundaries
 }
 
 // Установка границ по горизонтали
@@ -64,6 +66,7 @@ void ChartInterface::SetHorizontalMinMaxBounds(const Limits<double>& hor_bounds)
     cur_val_info = hor_bounds;
     scale_info_.val_info_.view_bounds.hor = hor_bounds;
     power_man_.SetNewViewBounds(hor_bounds);
+    bound_history_.clear(); // outer range changed: drop any Enter boundaries
 }
 
 void ChartInterface::SetHorizontalSuffix(const QString & suffix)
@@ -86,6 +89,18 @@ void ChartInterface::SetVerticalSuffix(const QString & suffix)
 void ChartInterface::SetSelectionHolder(std::shared_ptr<SelectionHolder> selection_holder)
 {
 	selection_drawer_.SetHolder(selection_holder);
+
+	// Re-register as an observer so a selection made on any sibling chart repaints
+	// this one immediately (shared holder, instant response).
+	if (sel_holder_ && sel_observer_id_ >= 0)
+		sel_holder_->RemoveObserver(sel_observer_id_);
+	sel_holder_ = selection_holder;
+	sel_observer_id_ = -1;
+	if (sel_holder_)
+	{
+		QPointer<ChartInterface> self(this);
+		sel_observer_id_ = sel_holder_->AddObserver([self]() { if (self) self->update(); });
+	}
 }
 
 void ChartInterface::ActivateChart(bool do_activate)
@@ -171,10 +186,46 @@ void ChartInterface::wheelEvent(QWheelEvent* wheel_event)
 {
 	const int wheel_delta = !wheel_event->pixelDelta().isNull() ? wheel_event->pixelDelta().y() : wheel_event->angleDelta().y();
 
+	const Limits<double> freq_before = GetFreqViewBoundsMhz();
     if (aqua_gui::ZoomFromWheelDelta(scale_info_, wheel_delta, wheel_event->pos()))
     {
         update();
+        // If the zoom touched the frequency axis, broadcast the new range so the
+        // sibling charts (spectrum <-> spectrogram/waterfall) stay consistent.
+        if (!syncing_freq_)
+        {
+            const Limits<double> freq_after = GetFreqViewBoundsMhz();
+            if (freq_after != freq_before)
+                emit FreqViewChanged(freq_after);
+        }
     }
+}
+
+// Which physical axis carries frequency for this chart's domain.
+Limits<double> ChartInterface::GetFreqViewBoundsMhz() const
+{
+	const auto& vb = scale_info_.val_info_.view_bounds;
+	return (scale_info_.val_info_.domain_type == ChartDomainType::kTimeFrequency)
+		? vb.vert : vb.hor;
+}
+
+void ChartInterface::SetFreqViewBoundsMhz(const Limits<double>& freq_mhz)
+{
+	if (freq_mhz.delta() <= 0.)
+		return;
+	const bool vert_freq = (scale_info_.val_info_.domain_type == ChartDomainType::kTimeFrequency);
+	auto& view = vert_freq ? scale_info_.val_info_.view_bounds.vert : scale_info_.val_info_.view_bounds.hor;
+	const auto& base = vert_freq ? scale_info_.val_info_.min_max_bounds.vert : scale_info_.val_info_.min_max_bounds.hor;
+
+	// Clamp the incoming range to this chart's own frequency span.
+	Limits<double> clamped{ std::max(freq_mhz.low, base.low), std::min(freq_mhz.high, base.high) };
+	if (clamped.delta() <= 0.)
+		return;
+
+	syncing_freq_ = true;
+	view = clamped;
+	syncing_freq_ = false;
+	update();
 }
 
 void ChartInterface::resizeEvent(QResizeEvent * resize_event)
@@ -248,28 +299,67 @@ void ChartInterface::enterEvent(QEvent * event)
 	mouse_man_.SetWidgetInsideState(true);
 }
 
-void ChartInterface::ZoomToSelection(const bool is_zoom_in)
+// True when the visible window already fills the current hard boundary.
+bool ChartInterface::ViewAtBoundary() const
 {
-	if (is_zoom_in) {
-		auto sel_hv = selection_drawer_.GetHolder()->GetHorVert(scale_info_);
-		if (sel_hv.hor.delta()) scale_info_.val_info_.view_bounds.hor = sel_hv.hor;
-		if (sel_hv.vert.delta() && (scale_info_.val_info_.domain_type == ChartDomainType::kTimeFrequency)) scale_info_.val_info_.view_bounds.vert = sel_hv.vert;
-		selection_drawer_.GetHolder()->ClearSelection();
+	const auto& view = scale_info_.val_info_.view_bounds;
+	const auto& base = scale_info_.val_info_.min_max_bounds;
+	const double eps = 1e-9;
+	auto same = [&](const Limits<double>& a, const Limits<double>& b) {
+		if (b.delta() == 0.) return true; // axis not used by this chart
+		return std::abs(a.low - b.low) <= eps * std::abs(b.delta()) &&
+			   std::abs(a.high - b.high) <= eps * std::abs(b.delta());
+	};
+	return same(view.hor, base.hor) && same(view.vert, base.vert);
+}
+
+// Enter: freeze the selection as a new hard scan range. The previous range is
+// remembered so Back can roll back through it, and wheel zoom-out is clamped to
+// the new boundary (view is always bounded by min_max_bounds).
+void ChartInterface::ApplyScanRangeFromSelection()
+{
+	auto sel_hv = selection_drawer_.GetHolder()->GetHorVert(scale_info_);
+	const bool has_hor = sel_hv.hor.delta() != 0.;
+	const bool has_vert = sel_hv.vert.delta() != 0. &&
+		(scale_info_.val_info_.domain_type == ChartDomainType::kTimeFrequency);
+	if (!has_hor && !has_vert)
+		return;
+
+	bound_history_.push_back(scale_info_.val_info_.min_max_bounds);
+	if (has_hor)  scale_info_.val_info_.min_max_bounds.hor  = sel_hv.hor;
+	if (has_vert) scale_info_.val_info_.min_max_bounds.vert = sel_hv.vert;
+	// Zoom straight into the new boundary.
+	scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+	selection_drawer_.GetHolder()->ClearSelection();
+}
+
+// Back: first snap the view to the boundary we created with Enter; a second
+// press destroys that boundary and rolls back to the previous range.
+void ChartInterface::RollbackScanRange()
+{
+	if (!ViewAtBoundary())
+	{
+		// Not yet at the boundary: snap to it.
+		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+		return;
 	}
-	else {
+	if (!bound_history_.empty())
+	{
+		scale_info_.val_info_.min_max_bounds = bound_history_.back();
+		bound_history_.pop_back();
 		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
 	}
 }
 
 void ChartInterface::keyPressEvent(QKeyEvent * e)
 {
-	if (e->key() == Qt::Key_Return) //Zoom in
+	if (e->key() == Qt::Key_Return) //Zoom in / set scan range
 	{
-		ZoomToSelection(true);
+		ApplyScanRangeFromSelection();
 	}
-	else if (e->key() == Qt::Key_Backspace) //Zoom Out
+	else if (e->key() == Qt::Key_Backspace) //Zoom out / roll back scan range
 	{
-		ZoomToSelection(false);
+		RollbackScanRange();
 	}
 
 	QWidget::keyPressEvent(e);

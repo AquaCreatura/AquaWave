@@ -1,10 +1,13 @@
 #include "Utilities/aqua_log.h"
+#include "Utilities/StatusCenter.h"
 #include "FileSource.h"
 
 #include "Arks/Interfaces/special_defs/spectral_viewer_defs.h"
 #include "Database/AquaDatabase.h"
+#include "Scheme/ArkRegistry.h"
 
 #include <qdebug.h>
+#include <QFileInfo>
 
 using namespace file_source;
 using namespace aqua;
@@ -104,9 +107,10 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
         }
 
         // Тонкие чтения — только файловым доверенным нодам (спектрограмма,
-        // файловый приёмник). Остальным это не нужно.
+        // файловый приёмник). В SDR-режиме они не применяются: там единственный
+        // источник данных — непрерывный SDR-поток ниже.
         bool read_started = false;
-        if (file_dove)
+        if (file_dove && !sdr_imitation_)
         {
             if (source_thought & FileSrcDove::SpecThought::kAskChunkAround)
             {
@@ -119,9 +123,21 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
                 read_started = true;
             }
         }
+        // SDR-imitation mode: the whole file span is treated as the tunable RF
+        // range and blocks are swept across it. Only plain source requests
+        // (sdr_source::SdrDove) start a sweep; the static spectrogram's
+        // file-relative pull requests (FileSrcDove kAskChunk*) are meaningless
+        // here and must be ignored, otherwise its requester floods the stream.
+        if (!read_started && (source_thought & sdr_source::SdrDove::kInitiate) && sdr_imitation_ && !file_dove)
+        {
+            // sweep only when the requester asked for it (the viewer); recording
+            // and demodulation pass sweep_mode=false and get a fixed tuning.
+            listener_man_.StartSdrStream(target_ark, *sdr_dove->setup, sdr_dove->sweep_mode);
+            read_started = true;
+        }
         // По умолчанию kInitiate = циклическое чтение активного диапазона,
-        // который файловый источник уточняет у Spectral Viewer.
-        if (!read_started && (source_thought & sdr_source::SdrDove::kInitiate))
+        // который файловый источник уточняет у Spectral Viewer (файловый режим).
+        if (!read_started && (source_thought & sdr_source::SdrDove::kInitiate) && !sdr_imitation_)
         {
             listener_man_.StartReading(target_ark, ResolveTimeBounds(), ReadKind::kLoopInRange);
         }
@@ -135,7 +151,7 @@ aqua::Limits<double> file_source::FileSourceArk::ResolveTimeBounds()
     // none answers (no viewer / empty selection), fall back to the whole file.
     for (const auto& sink : GetSinkArks())
     {
-        if (!sink || sink->GetArkType() != aqua::kSpectralViewer)
+        if (!sink || sink->GetType().type != aqua::kSpectralViewer)
             continue;
 
         auto dove = std::make_shared<spectral_viewer::SpectralDove>(
@@ -156,7 +172,7 @@ aqua::Limits<double> file_source::FileSourceArk::ResolveTimeBounds()
     return { 0., 1. };
 }
 
-aqua::ArkType file_source::FileSourceArk::GetArkType() const
+aqua::ArkType file_source::FileSourceArk::CurrentType() const
 {
     return sdr_imitation_ ? aqua::ArkType::kSdrImmitator : aqua::ArkType::kFileSource;
 }
@@ -174,7 +190,15 @@ aqua::ArkInfo file_source::FileSourceArk::StaticArkInfo()
 
 aqua::ArkTypeDescr file_source::FileSourceArk::GetType() const
 {
-    return { aqua::ArkCategory::kSource, GetArkType() };
+    return { aqua::ArkCategory::kSource, CurrentType() };
+}
+
+void file_source::FileSourceArk::RegisterArk()
+{
+    scheme::ArkRegistry::instance().Register(aqua::kFileSource, {
+        &FileSourceArk::StaticArkInfo,
+        [](QWidget* main) { return scheme::MakeArk<FileSourceArk>(main); },
+        scheme::ShipPresentation::kDialog });
 }
 
 aqua::ArkInfo file_source::FileSourceArk::GetArkInfo() const
@@ -211,6 +235,12 @@ void file_source::FileSourceArk::SetSdrImitatorMode(bool enabled)
     }
 
     emit ArkInfoChanged();
+    AQUA_STATUS(FileSource, enabled
+        ? QStringLiteral("SDR receiver on (samplerate %1 Hz%2)")
+              .arg(descr_.sdr_samplerate_hz)
+              .arg(descr_.sdr_samplerate_hz > 0 && descr_.sdr_samplerate_hz < descr_.samplerate_hz
+                       ? QStringLiteral(", sweeping") : QStringLiteral(", locked"))
+        : QStringLiteral("Switched back to File Source"));
 }
 
 QJsonObject file_source::FileSourceArk::GetSettings() const
@@ -218,21 +248,35 @@ QJsonObject file_source::FileSourceArk::GetSettings() const
     QJsonObject settings;
     if (!descr_.file_name_.isEmpty())
         settings.insert(QStringLiteral("file_name"), descr_.file_name_);
-    settings.insert(QStringLiteral("sdr_imitation"), sdr_imitation_);
+    settings.insert(QStringLiteral("sdr_imitation"), descr_.sdr_imitation);
+    settings.insert(QStringLiteral("sdr_samplerate_hz"), static_cast<qint64>(descr_.sdr_samplerate_hz));
+    settings.insert(QStringLiteral("sweep_pause_msec"), static_cast<qint64>(descr_.sweep_pause_msec));
     return settings;
 }
 
 void file_source::FileSourceArk::SetSettings(const QJsonObject& settings)
 {
+    // Push the persisted SDR config into the dialog first so that the file-name
+    // parse (which preserves SDR fields) carries it into descr_.
+    dialog_->SetSdrConfig(
+        settings.value(QStringLiteral("sdr_imitation")).toBool(),
+        static_cast<int64_t>(settings.value(QStringLiteral("sdr_samplerate_hz")).toVariant().toLongLong()),
+        settings.contains(QStringLiteral("sweep_pause_msec"))
+            ? static_cast<int>(settings.value(QStringLiteral("sweep_pause_msec")).toInt(200))
+            : 200);
+
     const QString file_name = settings.value(QStringLiteral("file_name")).toString();
     if (!file_name.isEmpty())
     {
         dialog_->InitFromFileName(file_name);
         UpdateSource();
     }
-
-    if (settings.contains(QStringLiteral("sdr_imitation")))
-        SetSdrImitatorMode(settings.value(QStringLiteral("sdr_imitation")).toBool());
+    else
+    {
+        // No file to load yet: still adopt the persisted SDR identity.
+        descr_ = dialog_->GetFileInfo();
+        SetSdrImitatorMode(descr_.sdr_imitation);
+    }
 }
 
 void file_source::FileSourceArk::UpdateSource()
@@ -240,6 +284,20 @@ void file_source::FileSourceArk::UpdateSource()
 	listener_man_.StopAllReaders();
     this->descr_ = dialog_->GetFileInfo(); //Update descr, according ui
 	descr_.bw_ratio_ = bw_filter_koeff_c_expr;
+
+	// The dialog is the single source of truth for the SDR identity: adopting it
+	// here swaps the node title/icon/type and re-negotiates the streams.
+	SetSdrImitatorMode(descr_.sdr_imitation);
+
+	qInfo().noquote() << QStringLiteral("FileSource updated: file=%1 fs=%2Hz samples=%3 sdr=%4 sdr_sr=%5Hz mode=%6")
+		.arg(descr_.file_name_.isEmpty() ? QStringLiteral("<none>") : QFileInfo(descr_.file_name_).fileName())
+		.arg(descr_.samplerate_hz)
+		.arg(descr_.count_of_samples)
+		.arg(descr_.sdr_imitation)
+		.arg(descr_.sdr_samplerate_hz)
+		.arg(!descr_.sdr_imitation ? QStringLiteral("file")
+			: (descr_.sdr_samplerate_hz > 0 && descr_.sdr_samplerate_hz < descr_.samplerate_hz
+				? QStringLiteral("SDR-sweep") : QStringLiteral("SDR-locked")));
 
 	// Remember the file only once it resolved to a readable one, so a failed
 	// attempt never overwrites the last good path.

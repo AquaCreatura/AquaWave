@@ -54,14 +54,9 @@ StrongFleet aqua::ArkBase::GetCmdArks()
     return WeakToStrongFleet(cmd_fleet_);
 }
 
-ArkType aqua::ArkBase::GetArkType() const
-{
-    return ArkType::kUnknown;
-}
-
 ArkTypeDescr aqua::ArkBase::GetType() const
 {
-    return { ArkCategory::kUnknown, GetArkType() };
+    return { ArkCategory::kUnknown, ArkType::kUnknown };
 }
 
 ArkInfo aqua::ArkBase::GetArkInfo() const

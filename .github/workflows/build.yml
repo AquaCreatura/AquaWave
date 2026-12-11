@@ -33,7 +33,16 @@ jobs:
       - name: Install Intel oneAPI Base Toolkit (IPP + TBB)
         run: winget install --id Intel.OneAPI.BaseToolkit -e --accept-package-agreements --accept-source-agreements --silent
 
-      - name: Configure (CMake)
+      # Locate the preinstalled Visual Studio 2022 and put MSBuild on PATH. This is
+      # what CMake's "Visual Studio 17 2022" generator needs; without it CMake can
+      # report "could not find any instance of Visual Studio" on the runner.
+      - name: Set up MSBuild (Visual Studio 2022)
+        uses: microsoft/setup-msbuild@v2
+        with:
+          vs-version: '17.*'
+          msbuild-architecture: x64
+
+      - name: Configure (CMake + Visual Studio 2022)
         run: >
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           -DQTDIR="C:/Qt/5.14.2/msvc2017_64"
@@ -44,5 +53,19 @@ jobs:
 
       - name: Smoke test (console)
         run: |
-          $env:PATH = "C:\Qt\5.14.2\msvc2017_64\bin;C:\Program Files (x86)\Intel\oneAPI\tbb\latest\bin;C:\Program Files (x86)\Intel\oneAPI\compiler\latest\bin;build\third_party\qwindowkit\out\bin\Debug;" + $env:PATH
-          .\build\Debug\AquaWave.exe --help
+          $oneapi = "C:\Program Files (x86)\Intel\oneAPI"
+          $env:PATH = @(
+            "C:\Qt\5.14.2\msvc2017_64\bin",
+            "$oneapi\tbb\latest\bin\intel64\vc14",
+            "$oneapi\tbb\latest\bin",
+            "$oneapi\compiler\latest\bin",
+            "$oneapi\ipp\latest\bin\intel64",
+            "$PWD\build\third_party\qwindowkit\out\bin\Debug",
+            $env:PATH
+          ) -join ';'
+          # Locate the produced executable regardless of the generator's output layout.
+          $exe = Get-ChildItem -Path build -Recurse -Filter AquaWave.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "AquaWave.exe not found after build"; exit 1 }
+          Write-Output "Running smoke test: $($exe.FullName)"
+          & $exe.FullName --help
+          if ($LASTEXITCODE -ne 0) { Write-Error "Smoke test failed with exit $LASTEXITCODE"; exit 1 }

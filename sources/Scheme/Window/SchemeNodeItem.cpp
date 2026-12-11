@@ -118,9 +118,11 @@ namespace scheme
 		base_icon_path_ = node.icon_path;
 		ReloadIcon();
 
-		// Initial port layout comes from the static catalog; runtime identity
-		// changes are applied with SetPresentation().
-		const aqua::ArkPortCounts ports = ArkPorts(node.type);
+		// Ports come from the node's live counts when present; a scheme saved
+		// before this existed (sentinel) falls back to the static catalog.
+		aqua::ArkPortCounts ports = node.ports;
+		if (ports.inputs < 0 || ports.outputs < 0 || ports.commands < 0)
+			ports = ArkPorts(node.type);
 		inputs_ = ports.inputs;
 		outputs_ = ports.outputs;
 		commands_ = ports.commands;

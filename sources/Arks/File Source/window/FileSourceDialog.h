@@ -17,6 +17,8 @@ namespace file_source
         // Returns selected file parameters
         const FileSourceDescription& GetFileInfo() const;
         const bool         InitFromFileName(const QString& file_name);
+        // Restore persisted SDR-imitation configuration (independent of the file).
+        void SetSdrConfig(bool enabled, int64_t samplerate_hz, int sweep_pause_msec);
 
         void StartProcessingParams();        // Slot for OK button logic
     signals:

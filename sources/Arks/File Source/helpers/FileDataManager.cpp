@@ -1,6 +1,37 @@
 #include "FileDataManager.h"
 
+#include "SweepManager.h"
+
+#include <QDebug>
+
+#include <algorithm>
+#include <chrono>
+#include <thread>
+
 using namespace file_source;
+
+// Shared raw-block -> complex-float conversion used by every reading path.
+void file_source::ConvertBlockToCplex(const FileSourceDescription& params,
+                                      std::vector<uint8_t>& read_data,
+                                      std::vector<Ipp32fc>& out_cplex)
+{
+    const size_t sample_size = GetSampleSize(params.data_type_);
+    const size_t n = sample_size ? read_data.size() / sample_size : 0;
+    out_cplex.resize(n);
+    if (n == 0)
+        return;
+    switch (params.data_type_)
+    {
+    case IppDataType::ipp16sc:
+        ippsConvert_16s32f(reinterpret_cast<Ipp16s*>(read_data.data()),
+                           reinterpret_cast<Ipp32f*>(out_cplex.data()),
+                           static_cast<int>(n) * 2);
+        break;
+    default:
+        std::memcpy(out_cplex.data(), read_data.data(), n * sizeof(Ipp32fc));
+        break;
+    }
+}
 
 //=================================== FileDataManager Implementation =============================
 
@@ -43,6 +74,12 @@ void file_source::FileDataManager::StartReading(const aqua::ArkWptr & reader, Li
 		break;
 	}
 	
+}
+
+void file_source::FileDataManager::StartSdrStream(const aqua::ArkWptr& reader, const InitParams& setup, bool sweep)
+{
+	auto& listener = listeners_.try_emplace(reader, reader, params_).first->second;
+	listener.StartSdrStream(setup, sweep);
 }
 
 
@@ -152,6 +189,16 @@ bool file_source::FileDataListener::StartLoopInRange(const Limits<double>& time_
 	return true;
 }
 
+bool file_source::FileDataListener::StartSdrStream(const InitParams& setup, bool sweep)
+{
+	tbb::spin_mutex::scoped_lock scoped_locker(init_mutex_);
+	WaitProcess();
+	state_ = kReadCyclic;
+	// std::async copies the InitParams, so a stack value is safe here.
+	process_anchor_ = std::async(std::launch::async, &FileDataListener::SdrStreamProcess, this, setup, sweep);
+	return true;
+}
+
 // Отправка подготовленных данных в ARK
 void file_source::FileDataListener::SendPreparedData()
 {
@@ -193,9 +240,7 @@ void file_source::FileDataListener::ReadChunksInRangeProcess(const Limits<double
 			break;
 		const bool is_last_block = (read_data.size() != 1 << int(log2(read_data.size())));
 		
-		ippsConvert_16s32f(reinterpret_cast<Ipp16s*>(read_data.data()),
-			reinterpret_cast<Ipp32f*>(casted_vec.data()),
-			read_chunk_size * 2);
+		ConvertBlockToCplex(file_params_, read_data, casted_vec);
 
 		resampler_.ProcessBlock(casted_vec.data(), casted_vec.size());
 		auto& processed_data = resampler_.GetProcessedData();
@@ -281,22 +326,8 @@ void file_source::FileDataListener::LoopReadInRangeProcess(const Limits<double>&
 			}
 		}
 
-		// Преобразование входных отсчётов в комплексные float.
-		// Размер считаем по размеру ВХОДНОГО отсчёта (для ipp16sc это 4 байта),
-		// иначе sizeof(Ipp32fc)=8 занижал бы размер вдвое и половина блока терялась.
-		const size_t input_sample_size = GetSampleSize(file_params_.data_type_);
-		casted_vec.resize(input_sample_size ? (read_data.size() / input_sample_size) : 0);
-		switch (file_params_.data_type_)
-		{
-		case IppDataType::ipp16sc: {
-			ippsConvert_16s32f((Ipp16s*)(read_data.data()), (Ipp32f*)(casted_vec.data()), casted_vec.size() * 2);
-			break;
-		}
-		default:
-			casted_vec.swap((std::vector<Ipp32fc>&)read_data);
-			break;
-		}
-		
+		// Convert the raw block to complex float (shared with every read path).
+		ConvertBlockToCplex(file_params_, read_data, casted_vec);
 
 		// Ресемплинг блока
 		resampler_.ProcessBlock(casted_vec.data(), casted_vec.size());
@@ -353,17 +384,8 @@ void file_source::FileDataListener::ReadAroundProcess(double pos_ratio, const in
         return;
     }
 
-	std::vector<Ipp32fc> casted_vec(chunk_size);
-	switch (file_params_.data_type_)
-	{
-	case IppDataType::ipp16sc: {
-		ippsConvert_16s32f((Ipp16s*)(data_info_.data_vec.data()), (Ipp32f*)(casted_vec.data()), chunk_size * 2);
-		break;
-	}
-	default:
-		casted_vec.swap((std::vector<Ipp32fc>&)data_info_.data_vec);
-		break;
-	}
+	std::vector<Ipp32fc> casted_vec;
+	ConvertBlockToCplex(file_params_, data_info_.data_vec, casted_vec);
     data_info_.data_vec.swap((std::vector<uint8_t>&)casted_vec);
     data_info_.time_point = pos_ratio;
 
@@ -393,17 +415,8 @@ void file_source::FileDataListener::LoopReadPointsProcess()
 			return;
 		}
 
-		std::vector<Ipp32fc> casted_vec(chunk_size);
-		switch (file_params_.data_type_)
-		{
-		case IppDataType::ipp16sc: {
-			ippsConvert_16s32f((Ipp16s*)(data_info_.data_vec.data()), (Ipp32f*)(casted_vec.data()), chunk_size * 2);
-			break;
-		}
-		default:
-			casted_vec.swap((std::vector<Ipp32fc>&)data_info_.data_vec);
-			break;
-		}
+		std::vector<Ipp32fc> casted_vec;
+		ConvertBlockToCplex(file_params_, data_info_.data_vec, casted_vec);
 		data_info_.data_vec.swap((std::vector<uint8_t>&)casted_vec);
 		data_info_.time_point = pos_ratio;
 
@@ -411,4 +424,110 @@ void file_source::FileDataListener::LoopReadPointsProcess()
 	}
 	
 	state_ = kNoProcess;  // Сброс состояния
+}
+
+// SDR-imitation stream: the node behaves as a receiver over the file band.
+//  * sweep mode (viewer): the SweepManager lays out channels across the span and
+//    GetNext() hops the carrier; each hop reads one block, retunes+decimates the
+//    shared resampler to the user's sdr rate, sends it, then dwells for
+//    sweep_pause_msec so the display shows blocks appearing one after another.
+//  * fixed mode (recording / demodulation): a single tuning (the requested
+//    carrier/rate) is streamed continuously, no hopping, no pause.
+// ReInit runs on every call, so changing the range at Initiate re-derives the
+// pattern. This path is only reached while SDR-imitation is on.
+void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool sweep)
+{
+	const int64_t file_sr = file_params_.samplerate_hz;
+	const int64_t file_carrier = file_params_.carrier_hz;
+	const int64_t total_samples = file_params_.count_of_samples;
+	int chunk_size = send_block_size_;
+	if (file_sr <= 0 || total_samples <= 0 || chunk_size <= 0)
+	{
+		state_ = kProcessStopped;
+		return;
+	}
+
+	if (!file_reader_.SetFileParams(file_params_))
+	{
+		state_ = kProcessStopped;
+		return;
+	}
+
+	// Shared resampler, re-targeted per hop (or once in fixed mode).
+	resampler_.SetBaseParams(file_carrier, file_sr);
+
+	SweepManager sweep_man;
+	int64_t out_sr = 0;
+	int64_t out_bw = 0;
+	if (sweep)
+	{
+		out_sr = file_params_.sdr_samplerate_hz;
+		if (out_sr <= 0 || out_sr >= file_sr)
+			out_sr = file_sr; // degenerate: sweep collapses to the full band
+		const double bw_ratio = file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0;
+		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_sr, bw_ratio);
+		out_bw = sweep_man.ChannelBandwidthHz();
+		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), sdr_bw=%2Hz, file_sr=%3Hz, pause=%4ms")
+			.arg(static_cast<int>(sweep_man.Size())).arg(out_bw).arg(file_sr).arg(file_params_.sweep_pause_msec);
+	}
+	else
+	{
+		out_sr = setup.samplerate_hz > 0 ? setup.samplerate_hz : file_sr;
+		out_bw = setup.banwidth_hz > 0 ? setup.banwidth_hz
+		                               : static_cast<int64_t>(out_sr * (file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0));
+	}
+
+	std::vector<uint8_t> read_buf;
+	std::vector<Ipp32fc> casted;
+	size_t cursor = 0;
+	int64_t emitted = 0;
+	const int pause_msec = sweep ? std::max(0, file_params_.sweep_pause_msec) : 0;
+	// The waterfall timeline must reflect real elapsed time (including the dwell
+	// pause), so a held channel occupies the right number of lines and gaps get
+	// duplicated. Not the nominal block duration.
+	const auto stream_start = std::chrono::steady_clock::now();
+
+	while (state_ != kNeedStop)
+	{
+		chunk_size = send_block_size_;
+		if (chunk_size <= 0)
+			break;
+
+		const int64_t carrier = sweep ? sweep_man.GetNext() : setup.carrier_hz;
+		int64_t sr_ref = out_sr;
+		resampler_.SetTargetParams(carrier, sr_ref, out_bw);
+		if (sr_ref <= 0) sr_ref = out_sr;
+
+		const size_t start = cursor % (size_t)total_samples;
+		const size_t in_needed = std::min<size_t>(
+			(size_t)((double)chunk_size * file_sr / sr_ref) + chunk_size + 1, (size_t)total_samples);
+		const size_t cnt = std::min(in_needed, (size_t)total_samples - start);
+
+		if (file_reader_.ReadDataFrom(start, cnt, read_buf) && !read_buf.empty())
+		{
+			ConvertBlockToCplex(file_params_, read_buf, casted);
+			resampler_.ProcessBlock(casted.data(), casted.size());
+			const auto& proc = resampler_.GetProcessedData();
+
+			const size_t take = std::min<size_t>(chunk_size, proc.size());
+			std::vector<Ipp32fc> out_chunk(proc.begin(), proc.begin() + take);
+			data_info_.freq_info_.carrier_hz = carrier;
+			data_info_.freq_info_.samplerate_hz = sr_ref;
+			data_info_.time_point = std::chrono::duration<double>(
+				std::chrono::steady_clock::now() - stream_start).count();
+			data_info_.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(out_chunk));
+			SendPreparedData();
+
+			if (++emitted <= 3 || emitted % 5000 == 0)
+				qInfo().noquote() << QStringLiteral("SDR emit #%1: carrier=%2Hz sr=%3Hz")
+					.arg(emitted).arg(carrier).arg(sr_ref);
+		}
+
+		// Advance the file read cursor so successive hops walk the recording.
+		cursor = (start + std::max<size_t>(cnt, 1)) % (size_t)total_samples;
+
+		if (pause_msec > 0)
+			std::this_thread::sleep_for(std::chrono::milliseconds(pause_msec));
+	}
+	state_ = kNoProcess;
 }

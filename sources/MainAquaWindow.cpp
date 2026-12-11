@@ -3,11 +3,21 @@
 #include <QtWidgets/qapplication.h>
 #include <QtCore/qdir.h>
 #include <QtCore/qfile.h>
+#include <QtWidgets/qlabel.h>
+#include <QtWidgets/qgridlayout.h>
+#include <QtWidgets/qboxlayout.h>
+#include <QtWidgets/qplaintextedit.h>
+#include <QtWidgets/qscrollbar.h>
+#include <QtWidgets/qdialog.h>
+#include <QtWidgets/qdialogbuttonbox.h>
+#include <QtWidgets/qpushbutton.h>
 
 #include "GUI/External/Window/QMainMenuHelper.h"
 #include "GUI/External/Window/image_shower.h"
 #include "Utilities/qt_utility.h"
 #include "Utilities/ThemeManager.h"
+#include "Utilities/StatusCenter.h"
+#include "Utilities/Logger.h"
 #include "Arks/Interfaces/ark_interface.h"
 
 MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
@@ -58,12 +68,89 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
 
     SetSourceFileName(file_path);
 
+    SetupStatusBar();
+    aqua::StatusCenter::Instance().Status("app", "AquaWave started");
+
     this->show();
     m_splash_->hideWhenReady();
 }
 
 MainAquaWindow::~MainAquaWindow()
 {
+}
+
+// A right-aligned, clickable status line docked at the bottom of the central
+// grid. It reflects the live StatusCenter summary and opens the full history.
+static QString FormatStatusLink(const QString& summary);
+
+void MainAquaWindow::SetupStatusBar()
+{
+    auto* grid = qobject_cast<QGridLayout*>(ui.centralWidget->layout());
+    if (!grid)
+        return;
+
+    m_status_label = new QLabel(ui.centralWidget);
+	m_status_label->setMaximumHeight(24);
+    m_status_label->setTextFormat(Qt::RichText);
+    m_status_label->setText(FormatStatusLink(aqua::StatusCenter::Instance().Summary()));
+    m_status_label->setCursor(Qt::PointingHandCursor);
+	
+    m_status_label->setStyleSheet("padding: 2px 8px; background: transparent;");
+    // Bottom row, right-aligned. Row 1 holds the tab widget.
+    grid->addWidget(m_status_label, 2, 0, Qt::AlignRight | Qt::AlignVCenter);
+
+    // A rich-text link makes the whole label clickable via linkActivated.
+    connect(m_status_label, &QLabel::linkActivated, this, &MainAquaWindow::OnStatusClicked);
+
+    connect(&aqua::StatusCenter::Instance(), &aqua::StatusCenter::SummaryChanged,
+            this, &MainAquaWindow::OnStatusSummary);
+}
+
+// Wrap the plain summary in an underline-free link so a click opens the window.
+static QString FormatStatusLink(const QString& summary)
+{
+    if (summary.isEmpty())
+        return QString();
+    return QString("<a href=\"open\" style=\"color:#9aa0a6;text-decoration:none;\">%1</a>")
+        .arg(summary.toHtmlEscaped());
+}
+
+void MainAquaWindow::OnStatusSummary(const QString& summary)
+{
+    // Only the corner line is driven by the summary signal; the status window is
+    // fed directly by StatusAppended (see OnStatusClicked), so we must not touch
+    // the view here or every entry would be appended twice.
+    if (m_status_label)
+        m_status_label->setText(FormatStatusLink(summary));
+}
+
+void MainAquaWindow::OnStatusClicked()
+{
+    // Lazily build a read-only column of every status, mirroring live updates.
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Status log"));
+    dlg.resize(640, 420);
+
+    auto* view = new QPlainTextEdit(&dlg);
+    view->setReadOnly(true);
+    view->setLineWrapMode(QPlainTextEdit::NoWrap);
+    for (const auto& e : aqua::StatusCenter::Instance().History())
+        view->appendPlainText(e.ToString());
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
+    auto* layout = new QVBoxLayout(&dlg);
+    layout->addWidget(view);
+    layout->addWidget(buttons);
+
+    // Live tail: the window appends each new status directly. `view` is the
+    // connection receiver, so it auto-disconnects when the dialog closes.
+    connect(&aqua::StatusCenter::Instance(), &aqua::StatusCenter::StatusAppended,
+            view, [view](const aqua::StatusEntry& e) {
+                view->appendPlainText(e.ToString());
+                view->verticalScrollBar()->setValue(view->verticalScrollBar()->maximum());
+            });
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    dlg.exec();
 }
 
 void MainAquaWindow::OnNodeAdded(const QString& node_id)

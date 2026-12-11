@@ -3,24 +3,54 @@
 
 #include "Units/TileDPX.h"
 #include "Units/TileSPG.h"
+#include "Units/WaterfallTile.h"
 
 #include <qdebug.h>
 
 ChartTiler::ChartTiler(const ChartScaleInfo & scale_info) : scale_info_(scale_info)
 {
-	is_spg_ = (scale_info_.val_info_.domain_type == aqua_gui::ChartDomainType::kTimeFrequency);	
-	bool need_decay = scale_info_.val_info_.domain_type != aqua_gui::ChartDomainType::kAnalyzeDomain;
-	zoomer_.EnableMaxPoolingMode(scale_info_.val_info_.domain_type == aqua_gui::ChartDomainType::kAnalyzeDomain);
+	const auto domain = scale_info_.val_info_.domain_type;
+	if (domain == aqua_gui::ChartDomainType::kTimeFrequency)      tile_kind_ = TileKind::kSpg;
+	else if (domain == aqua_gui::ChartDomainType::kWaterfall)     tile_kind_ = TileKind::kWaterfall;
+	else                                                        tile_kind_ = TileKind::kDpx;
+
+	// DPX-style charts decay; the SPG and waterfall keep their history.
+	bool need_decay = (tile_kind_ == TileKind::kDpx)
+		&& (domain != aqua_gui::ChartDomainType::kAnalyzeDomain);
+	zoomer_.EnableMaxPoolingMode(domain == aqua_gui::ChartDomainType::kAnalyzeDomain);
 	for (int i = 0; i < count_of_tiles_; i++) {
-		if (is_spg_) {
-			tiles_.push_back(std::make_unique<TileSPG>());
+		switch (tile_kind_) {
+		case TileKind::kWaterfall: tiles_.push_back(std::make_unique<WaterfallTile>()); break;
+		case TileKind::kSpg:       tiles_.push_back(std::make_unique<TileSPG>());       break;
+		default:                   tiles_.push_back(std::make_unique<TileDPX>(need_decay)); break;
 		}
-		else {
-			tiles_.push_back(std::make_unique<TileDPX>(need_decay));
-		}
-		tiles_.back()->SetImageSize({ 1024ui64 * 2, 256ui64 * 2 });
+		// Waterfall wants a taller time axis; the others keep the wide/short map.
+		if (tile_kind_ == TileKind::kWaterfall)
+			tiles_.back()->SetImageSize({ 1024ui64 * 2, 512ui64 });
+		else
+			tiles_.back()->SetImageSize({ 1024ui64 * 2, 256ui64 * 2 });
 	}
+	ApplyWaterfallConfig();
 	tile_id_ = 0;
+}
+
+void ChartTiler::ConfigureWaterfall(double duration_sec, bool newest_at_top)
+{
+	wf_duration_sec_ = duration_sec > 0. ? duration_sec : 1.;
+	wf_newest_at_top_ = newest_at_top;
+	ApplyWaterfallConfig();
+}
+
+void ChartTiler::ApplyWaterfallConfig()
+{
+	if (tile_kind_ != TileKind::kWaterfall)
+		return;
+	for (auto& tile : tiles_)
+		if (auto* wf = dynamic_cast<WaterfallTile*>(tile.get()))
+		{
+			wf->SetDuration(wf_duration_sec_);
+			wf->SetScrollDown(wf_newest_at_top_);
+		}
 }
 
 void ChartTiler::UpdateTileBase()
@@ -45,7 +75,7 @@ void ChartTiler::UpdateTileView()
 {
 	auto view_bounds = scale_info_.val_info_.view_bounds;
 	const auto &base_bounds = scale_info_.val_info_.min_max_bounds;
-	if (!is_spg_) view_bounds.vert = base_bounds.vert;
+	if (tile_kind_ != TileKind::kSpg) view_bounds.vert = base_bounds.vert;
 	//Факт того, что диапазон попадаетв тайл
 	auto is_tile_appopiate = [&](TileInterface::uptr& possible_tile) {
 		const auto& cur_tile_bounds = possible_tile->GetValBounds();
@@ -179,6 +209,7 @@ void ChartTiler::UpdateBounds()
 	tbb::spin_mutex::scoped_lock data_locker(data_mutex_);
 	UpdateTileBase();//Обновляем тайлы
 	UpdateTileView();
+	ApplyWaterfallConfig(); // recreated tiles (on zoom) must keep the waterfall config
 	image_update_timer_.restart(); //Перезапускаем таймер 
 	need_update_qimage_ = true;
 }

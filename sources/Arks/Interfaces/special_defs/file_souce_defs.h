@@ -21,6 +21,18 @@ namespace file_source
         QString     file_name_;
         bool        is_signal{ true };
         size_t      first_sample_offset{ 0 };
+
+        // SDR-imitation configuration (persisted in the scheme). Turning it on
+        // makes the node behave like an SDR *receiver*: the whole file bandwidth
+        // is the tunable RF span. `sdr_samplerate_hz` is the receiver's output
+        // rate per channel; its maximum is the file sample rate. When it equals
+        // (or exceeds) the file rate the receiver is locked on the full band;
+        // when the user lowers it the receiver *sweeps* the span, hopping from
+        // channel to channel. No separate sweep flag or frequency offset is
+        // needed - the rate alone selects lock vs sweep.
+        bool        sdr_imitation{ false };
+        int64_t     sdr_samplerate_hz{ 0 }; // 0 => whole file band (locked)
+        int         sweep_pause_msec{ 200 }; // dwell per channel while sweeping (visibility)
     };
 
     // File-source flavour of the generic request. Everything file-specific lives

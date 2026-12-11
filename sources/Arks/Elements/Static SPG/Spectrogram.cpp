@@ -120,9 +120,9 @@ bool StaticSpg::PostDove(aqua::DoveSptr const & sent_dove)
     return ArkBase::PostDove(sent_dove);
 }
 
-ArkType spg_core::StaticSpg::GetArkType() const
+aqua::ArkTypeDescr spg_core::StaticSpg::GetType() const
 {
-    return ArkType::kStaticSpg;
+    return { aqua::ArkCategory::kElement, aqua::ArkType::kStaticSpg };
 }
 
 bool spg_core::StaticSpg::Reload()

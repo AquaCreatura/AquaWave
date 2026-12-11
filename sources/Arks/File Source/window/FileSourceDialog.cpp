@@ -7,6 +7,7 @@
 
 #include <qfiledialog.h>
 #include <qmessagebox.h>
+#include <QSignalBlocker>
 #include <QTextStream>
 #include "GUI/External/Window/QWindowKitHelper.h"
 using namespace file_source;
@@ -54,6 +55,22 @@ file_source::FileSourceDialog::FileSourceDialog()
             edit_file_info_.samplerate_hz = std::llround(new_val * 1'000);  // kHz -> Hz
         });
     }
+
+    // SDR-imitation configuration. Enabling the groupbox puts the node in SDR
+    // receiver mode; the single spinbox is the receiver's output rate. When it
+    // is below the file rate the receiver sweeps the span automatically, so no
+    // separate sweep flag or frequency offset is exposed.
+    {
+        connect(ui_.sdr_imitation_groupbox, &QGroupBox::clicked, [this]()
+        {
+            edit_file_info_.sdr_imitation = ui_.sdr_imitation_groupbox->isChecked();
+        });
+        connect(ui_.sdr_samplerate_khz_spinbox, static_cast<void(QDoubleSpinBox::*)(double)>(&QDoubleSpinBox::valueChanged),
+                [this](const double new_val)
+        {
+            edit_file_info_.sdr_samplerate_hz = std::llround(new_val * 1'000);  // kHz -> Hz
+        });
+    }
     
         // Обработчик кнопки OK
         {
@@ -81,10 +98,35 @@ const FileSourceDescription& file_source::FileSourceDialog::GetFileInfo() const
     return edit_file_info_;
 }
 
+// Restore persisted SDR-imitation configuration without going through the file
+// parse. Widgets are updated with signals blocked so the value-changed handler
+// never fights the explicit edit-file assignment.
+void file_source::FileSourceDialog::SetSdrConfig(bool enabled, int64_t samplerate_hz, int sweep_pause_msec)
+{
+    edit_file_info_.sdr_imitation      = enabled;
+    edit_file_info_.sdr_samplerate_hz  = samplerate_hz;
+    edit_file_info_.sweep_pause_msec   = sweep_pause_msec > 0 ? sweep_pause_msec : 200;
+
+    const QSignalBlocker b1(ui_.sdr_imitation_groupbox);
+    const QSignalBlocker b2(ui_.sdr_samplerate_khz_spinbox);
+    ui_.sdr_imitation_groupbox->setChecked(enabled);
+    ui_.sdr_samplerate_khz_spinbox->setValue(samplerate_hz / 1e3);
+}
+
 const bool file_source::FileSourceDialog::InitFromFileName(const QString & file_name)
 {
+	// SDR-imitation is user configuration, not a file property: keep it across a
+	// re-parse (which resets every file-derived field).
+	const bool    keep_sdr       = edit_file_info_.sdr_imitation;
+	const int64_t keep_sdr_rate  = edit_file_info_.sdr_samplerate_hz;
+	const int     keep_sdr_pause = edit_file_info_.sweep_pause_msec;
 
 	edit_file_info_ = FileSourceDescription();
+
+	edit_file_info_.sdr_imitation     = keep_sdr;
+	edit_file_info_.sdr_samplerate_hz = keep_sdr_rate;
+	edit_file_info_.sweep_pause_msec  = keep_sdr_pause > 0 ? keep_sdr_pause : 200;
+	ui_.sdr_imitation_groupbox->setChecked(keep_sdr);
 
     // Обновление пути в GUI
     {
@@ -100,6 +142,18 @@ const bool file_source::FileSourceDialog::InitFromFileName(const QString & file_
         is_good_parse |= ParseWavHeader(file_name);
 	}
     bool is_file_exist = UpdateDataInfo(file_name);
+
+    // The receiver rate cannot exceed the file's own rate: clamp the spinbox
+    // maximum to the file sample rate and default the value to the full band
+    // ("locked"); the user lowers it to start sweeping.
+    {
+        const int64_t file_sr = edit_file_info_.samplerate_hz;
+        const QSignalBlocker b(ui_.sdr_samplerate_khz_spinbox);
+        ui_.sdr_samplerate_khz_spinbox->setMaximum(file_sr / 1e3);
+        if (edit_file_info_.sdr_samplerate_hz <= 0 || edit_file_info_.sdr_samplerate_hz > file_sr)
+            edit_file_info_.sdr_samplerate_hz = file_sr;
+        ui_.sdr_samplerate_khz_spinbox->setValue(edit_file_info_.sdr_samplerate_hz / 1e3);
+    }
     return is_good_parse && is_file_exist;
 }
 

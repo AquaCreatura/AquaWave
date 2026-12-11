@@ -16,11 +16,32 @@ void aqua_gui::SelectionHolder::ClearSelection()
 	cur_sel_.power_bounds.high = cur_sel_.power_bounds.low;
 	cur_sel_.time_bounds.high = cur_sel_.time_bounds.low;
 	cur_sel_.freq_bounds.high = cur_sel_.freq_bounds.low;
+	Notify();
 }
 
 void aqua_gui::SelectionHolder::UpdateSelection(selection_info sel_info)
 {
 	cur_sel_ = sel_info;
+	Notify();
+}
+
+int aqua_gui::SelectionHolder::AddObserver(Observer cb)
+{
+	const int id = next_observer_id_++;
+	observers_.emplace_back(id, std::move(cb));
+	return id;
+}
+
+void aqua_gui::SelectionHolder::RemoveObserver(int id)
+{
+	observers_.erase(std::remove_if(observers_.begin(), observers_.end(),
+		[id](const auto& p) { return p.first == id; }), observers_.end());
+}
+
+void aqua_gui::SelectionHolder::Notify()
+{
+	for (auto& [id, cb] : observers_)
+		if (cb) cb();
 }
 
 HorVerLim<double> aqua_gui::SelectionHolder::GetHorVert(const ChartScaleInfo & scale_info)
@@ -28,9 +49,17 @@ HorVerLim<double> aqua_gui::SelectionHolder::GetHorVert(const ChartScaleInfo & s
 	HorVerLim<double> hv;
 	auto &vert_sel = hv.vert;
 	auto &hor_sel = hv.hor;
-	if (scale_info.val_info_.domain_type == ChartDomainType::kTimeFrequency) {
+	const auto domain = scale_info.val_info_.domain_type;
+	if (domain == ChartDomainType::kTimeFrequency) {
 		hv.hor = cur_sel_.time_bounds * scale_info.val_info_.min_max_bounds.hor.delta();
 		hv.vert = cur_sel_.freq_bounds;
+	}
+	else if (domain == ChartDomainType::kWaterfall) {
+		// Frequency on X (shared with the spectrum); the vertical (time) axis is
+		// not a semantic selection, so show the full height.
+		hv.hor = cur_sel_.freq_bounds;
+		hv.vert = { scale_info.val_info_.view_bounds.vert.low,
+		            scale_info.val_info_.view_bounds.vert.high };
 	}
 	else
 	{
@@ -147,9 +176,16 @@ void aqua_gui::SelectionDrawer::EditableEvent(const QPoint& mouse_location, cons
 void aqua_gui::SelectionDrawer::ChangeCurSelection()
 {
 	selection_info sel_info;
-	if (scale_info_.val_info_.domain_type == ChartDomainType::kTimeFrequency) {
+	const auto domain = scale_info_.val_info_.domain_type;
+	if (domain == ChartDomainType::kTimeFrequency) {
 		sel_info.freq_bounds = cur_hv_.vert;
 		sel_info.time_bounds = cur_hv_.hor / scale_info_.val_info_.min_max_bounds.hor.delta();
+		sel_info.power_bounds = {0, 1};
+	}
+	else if (domain == ChartDomainType::kWaterfall) {
+		// Horizontal is frequency (shared with the spectrum); vertical is time.
+		sel_info.freq_bounds  = cur_hv_.hor;
+		sel_info.time_bounds  = cur_hv_.vert / scale_info_.val_info_.min_max_bounds.vert.delta();
 		sel_info.power_bounds = {0, 1};
 	}
 	else

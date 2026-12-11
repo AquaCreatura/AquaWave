@@ -156,9 +156,9 @@ bool dpx_core::SpectrumDpx::PostDove(aqua::DoveSptr const & sent_dove)
     return ArkBase::PostDove(sent_dove);
 }
 
-ArkType dpx_core::SpectrumDpx::GetArkType() const
+aqua::ArkTypeDescr dpx_core::SpectrumDpx::GetType() const
 {
-    return ArkType::kSpectrumDpx;
+    return { aqua::ArkCategory::kElement, aqua::ArkType::kSpectrumDpx };
 }
 
 bool dpx_core::SpectrumDpx::Reload()

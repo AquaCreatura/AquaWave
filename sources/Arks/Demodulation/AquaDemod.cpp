@@ -2,6 +2,7 @@
 
 #include "Interfaces/special_defs/demodulator_defs.h"
 #include "Interfaces/special_defs/sdr_source_defs.h"
+#include "Scheme/ArkRegistry.h"
 
 #include <qmessagebox.h>
 
@@ -71,10 +72,22 @@ demodulator::AquaDemod::AquaDemod(bool is_light_mode)
 
 	info_timer_.setInterval(200);
 	info_timer_.callOnTimeout(this, &AquaDemod::UpdateEstimates);
+
+	// Demodulate on a worker thread so the source reader is never throttled.
+	data_queue_.Start([this](const aqua::DataInfo& info)
+	{
+		tbb::spin_mutex::scoped_lock scoped_locker(pipe_mutex_);
+		if (!is_ready_ || !is_active_) return;
+		auto& passed_iq = (std::vector<Ipp32fc>&)info.data_vec;
+		demodulator_.SynchroniseIQ(passed_iq, synced_buffer_);
+		if (synced_buffer_.empty()) return;
+		if (window_) window_->PushConstelData(synced_buffer_);
+	});
 }
 
 demodulator::AquaDemod::~AquaDemod()
 {
+	data_queue_.Stop();
 	info_timer_.stop();
 	StopDemodulation();
 }
@@ -84,17 +97,8 @@ bool demodulator::AquaDemod::SendData(aqua::DataInfo const & data_info)
 	if (!is_active_) return false;
 	if (data_info.data_vec.empty()) return true;
 
-	tbb::spin_mutex::scoped_lock scoped_locker(pipe_mutex_);
-	if (!is_ready_) return false;
-
-	// Источник отдаёт полосу уже приведённой к нужной несущей и с ЧД
-	// symbol_rate * upsample, поэтому дополнительных преобразований не нужно:
-	// DC убирает сам демодулятор (ContinuousDemodulator::RemoveDc).
-	auto& passed_iq = (std::vector<Ipp32fc>&)data_info.data_vec;
-	demodulator_.SynchroniseIQ(passed_iq, synced_buffer_);
-	if (synced_buffer_.empty()) return true;
-
-	if (window_) window_->PushConstelData(synced_buffer_);
+	// Hand off to the worker; the source thread returns immediately.
+	data_queue_.Submit(data_info);
 	return true;
 }
 
@@ -142,11 +146,6 @@ bool demodulator::AquaDemod::PostDove(aqua::DoveSptr const & sent_dove)
 	return ArkBase::PostDove(sent_dove);
 }
 
-ArkType demodulator::AquaDemod::GetArkType() const
-{
-	return ArkType::kCcmDemodulator;
-}
-
 aqua::ArkInfo demodulator::AquaDemod::StaticArkInfo()
 {
 	aqua::ArkInfo info;
@@ -160,7 +159,15 @@ aqua::ArkInfo demodulator::AquaDemod::StaticArkInfo()
 
 aqua::ArkTypeDescr demodulator::AquaDemod::GetType() const
 {
-	return { aqua::ArkCategory::kDemodulator, GetArkType() };
+	return { aqua::ArkCategory::kDemodulator, aqua::kCcmDemodulator };
+}
+
+void demodulator::AquaDemod::RegisterArk()
+{
+	scheme::ArkRegistry::instance().Register(aqua::kCcmDemodulator, {
+		&AquaDemod::StaticArkInfo,
+		[](QWidget*) { return scheme::MakeArk<AquaDemod>(); },
+		scheme::ShipPresentation::kWindow });
 }
 
 aqua::ArkInfo demodulator::AquaDemod::GetArkInfo() const

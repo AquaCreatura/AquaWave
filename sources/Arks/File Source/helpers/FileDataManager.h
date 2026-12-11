@@ -20,7 +20,14 @@ namespace file_source
         kAround,        // one chunk around a point
         kSingleInRange, // one pass over a range
         kLoopInRange,   // cyclic streaming over a range
+        kSdr,           // SDR-imitation: sweep the span or stream one tuning
     };
+
+    // Convert a raw file block into complex float samples (shared by every
+    // reading path so the data-type handling lives in exactly one place).
+    void ConvertBlockToCplex(const FileSourceDescription& params,
+                             std::vector<uint8_t>& read_data,
+                             std::vector<Ipp32fc>& out_cplex);
 
     class FileDataListener
     {
@@ -56,6 +63,12 @@ namespace file_source
 		// Асинхронный запуск циклического чтения чанками в указанных пределах (start_pos, end_pos - относительная позиция в файле)
 		bool StartLoopInRange(const Limits<double>& time_bounds);
 
+		// SDR-imitation streaming. In sweep mode the reader hops the carrier across
+		// the span (SweepManager) with a dwell pause; in fixed mode it streams one
+		// tuning (setup.carrier_hz) continuously. Config comes from the bound
+		// FileSourceDescription (sdr_* fields).
+		bool StartSdrStream(const InitParams& setup, bool sweep);
+
         // Получение текущего состояния слушателя
         const ListenerState GetState() const;
 
@@ -74,6 +87,9 @@ namespace file_source
 		*/
 		void LoopReadInRangeProcess(const Limits<double>& time_bounds);
 		
+		// Body of the SDR-imitation stream (sweep or fixed).
+		void SdrStreamProcess(InitParams setup, bool sweep);
+
         /*
          * Чтение данных вокруг указанной позиции:
          * - pos_ratio — относительная позиция (0.0–1.0)
@@ -111,6 +127,9 @@ namespace file_source
         
         // Запуск чтения вокруг позиции для указанного ARK
         void StartReading(const aqua::ArkWptr& reader, Limits<double> time_bounds, const ReadKind read_kind);
+
+        // SDR-imitation streaming for the given reader.
+        void StartSdrStream(const aqua::ArkWptr& reader, const InitParams& setup, bool sweep);
 
         // Удаление слушателя для указанного ARK
         void DeleteReader(const aqua::ArkWptr& reader);

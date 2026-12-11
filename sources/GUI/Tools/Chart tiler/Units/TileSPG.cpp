@@ -3,7 +3,7 @@
 #include "GUI/Tools/gui_conversions.h"
 
 TileSPG::TileSPG() {
-	is_spg_ = true;
+	tile_kind_ = TileKind::kSpg;
 	is_rotated_ = true;
 }
 

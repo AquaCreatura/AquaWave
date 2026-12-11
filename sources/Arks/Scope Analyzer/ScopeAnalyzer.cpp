@@ -5,6 +5,7 @@
 #include "Elements/DPX Spectrum/SpectrumDPX.h"
 #include "Elements/Static SPG/Spectrogram.h"
 #include "Scheme/ShipBuilder.h"
+#include "Scheme/ArkRegistry.h"
 #include "special_defs/demodulator_defs.h"
 #include "special_defs/file_souce_defs.h"
 #include "special_defs/sdr_source_defs.h"
@@ -56,10 +57,39 @@ ScopeAnalyzer::ScopeAnalyzer()
 	info_timer_.setInterval(1000); // Интервал 1 секунда (1000 мс), задается один раз
 	info_timer_.callOnTimeout(this, &ScopeAnalyzer::UpdateHarmonicInfo);
 
+	// Run resampling + chart feeding on a worker thread so the source is not
+	// throttled by the analyser.
+	data_queue_.Start([this](const aqua::DataInfo& passed_unit)
+	{
+		int cur_block_size = (int)n_fft_.load();
+		if (passed_unit.data_vec.size() != (size_t)(cur_block_size * sizeof(Ipp32fc)))
+			return;
+		for (auto chart_iter : charts_) {
+			if (chart_iter.second.self_driven) continue;
+			if (!chart_iter.second.need_resampler)
+				chart_iter.second->SendData(passed_unit);
+		}
+
+		auto& resampled = (std::vector<Ipp32fc>&)resampled_unit_.data_vec;
+		resampler_.ProcessData((std::vector<Ipp32fc>&)passed_unit.data_vec, resampled_buff_);
+		resampled_unit_.freq_info_.carrier_hz = passed_unit.freq_info_.carrier_hz;
+		const int count_of_parts = resampled_buff_.size() / cur_block_size;
+		for (int part_counter = 0; part_counter < count_of_parts; part_counter++) {
+			resampled.assign(resampled_buff_.data() + cur_block_size * part_counter,
+				resampled_buff_.data() + cur_block_size * (part_counter + 1));
+			for (auto chart_iter : charts_) {
+				if (chart_iter.second.self_driven) continue;
+				if (chart_iter.second.need_resampler)
+					chart_iter.second->SendData(resampled_unit_);
+			}
+		}
+	}, 8);
 }
 
 ScopeAnalyzer::~ScopeAnalyzer()
 {
+	// Stop the data worker before the charts it feeds are torn down.
+	data_queue_.Stop();
 	// Останавливаем встроенный демодулятор, пока он ещё жив: иначе его читатель
 	// у источника остаётся работать и бросает исключение при отправке данных.
 	const auto demod = charts_.find(analz_chart_type::kConstellation);
@@ -74,48 +104,8 @@ bool ScopeAnalyzer::SendData(aqua::DataInfo const & passed_unit)
 {
 	if (!is_active_)
 		return false;
-
-	{
-		static auto last_time = std::chrono::steady_clock::now();
-		static int call_count = 0;
-
-		call_count++;
-
-		auto now = std::chrono::steady_clock::now();
-		auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - last_time).count();
-
-		if (elapsed >= 1) {
-			AQUA_LOG_INFO(ark) << "SendData calls per second:" << call_count << "\n";
-			call_count = 0;
-			last_time = now;
-		}
-
-	}
-	int cur_block_size = n_fft_;
-	if (passed_unit.data_vec.size() != cur_block_size * sizeof(Ipp32fc))
-		return false;
-	for (auto chart_iter : charts_) {
-		if (chart_iter.second.self_driven) continue;
-		if(!chart_iter.second.need_resampler)
-			chart_iter.second->SendData(passed_unit);
-	}
-
-	//Обработка с повышением ЧД
-	{
-		auto &resampled = (std::vector<Ipp32fc>&)resampled_unit_.data_vec;
-		resampler_.ProcessData((std::vector<Ipp32fc>&)passed_unit.data_vec, resampled_buff_);
-		resampled_unit_.freq_info_.carrier_hz = passed_unit.freq_info_.carrier_hz;
-		const int count_of_parts = resampled_buff_.size() / cur_block_size;
-		for (int part_counter = 0; part_counter < count_of_parts; part_counter++) {
-			resampled.assign(resampled_buff_.data() + cur_block_size * part_counter, resampled_buff_.data() + cur_block_size * (part_counter + 1));
-			for (auto chart_iter : charts_) {
-				if (chart_iter.second.self_driven) continue;
-				if (chart_iter.second.need_resampler)
-					chart_iter.second->SendData(resampled_unit_);
-			}
-		}
-	}
-
+	// Hand off to the worker; the source reader thread returns immediately.
+	data_queue_.Submit(passed_unit);
 	return true;
 }
 
@@ -184,11 +174,6 @@ bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
     return ArkBase::PostDove(sent_dove);
 }
 
-ArkType ScopeAnalyzer::GetArkType() const
-{
-    return ArkType::kScopeAnalyser;
-}
-
 aqua::ArkInfo scope_analyzer::ScopeAnalyzer::StaticArkInfo()
 {
     aqua::ArkInfo info;
@@ -202,7 +187,15 @@ aqua::ArkInfo scope_analyzer::ScopeAnalyzer::StaticArkInfo()
 
 aqua::ArkTypeDescr scope_analyzer::ScopeAnalyzer::GetType() const
 {
-    return { aqua::ArkCategory::kAnalyzer, GetArkType() };
+    return { aqua::ArkCategory::kAnalyzer, aqua::kScopeAnalyser };
+}
+
+void scope_analyzer::ScopeAnalyzer::RegisterArk()
+{
+    scheme::ArkRegistry::instance().Register(aqua::kScopeAnalyser, {
+        &ScopeAnalyzer::StaticArkInfo,
+        [](QWidget*) { return scheme::MakeArk<ScopeAnalyzer>(); },
+        scheme::ShipPresentation::kWindow });
 }
 
 aqua::ArkInfo scope_analyzer::ScopeAnalyzer::GetArkInfo() const
@@ -286,7 +279,7 @@ bool ScopeAnalyzer::Restart()
 		req_dove->setup.emplace();
 		auto &setup = req_dove->setup;
 		setup->carrier_hz = selection_descr_.carrier_hz;
-		setup->chunk_size = n_fft_;		
+		setup->chunk_size = n_fft_.load();		
 		setup->banwidth_hz	 = selection_freq_bounds_.delta();
 		setup->samplerate_hz = setup->banwidth_hz / source_info_.descr.bw_ratio_;
 
@@ -354,7 +347,7 @@ void scope_analyzer::ScopeAnalyzer::SetNewFftOrder(int need_order)
 		auto req_dove = std::make_shared<spectral_viewer::SpectralDove>();
 		req_dove->base_thought = DoveParrent::kSpecialThought;
 		req_dove->special_thought = spectral_viewer::SpectralDove::kSetFFtOrder;
-		req_dove->fft_order_ = log2(n_fft_);
+		req_dove->fft_order_ = log2(n_fft_.load());
 		for (auto chart_iter : charts_) 
 			chart_iter.second->PostDove(req_dove);
 
@@ -364,7 +357,7 @@ void scope_analyzer::ScopeAnalyzer::SetNewFftOrder(int need_order)
 	auto req_dove = std::make_shared<sdr_source::SdrDove>();
 	req_dove->special_thought = sdr_source::SdrDove::kSetChunkSize;
 	req_dove->target_ark = shared_from_this();	
-	req_dove->setup.emplace()->chunk_size = n_fft_;
+	req_dove->setup.emplace()->chunk_size = n_fft_.load();
 	if (!file_src_->PostDove(req_dove))
 	{
 		QMessageBox::warning(nullptr, "Cannot Send Data", "Do something with DPX or file source, or...");
@@ -393,7 +386,7 @@ void scope_analyzer::ScopeAnalyzer::SendDemodInitialise()
 		send_initialise(demod->second);
 
 	for (const auto& cmd_ark : GetCmdArks()) {
-		if (cmd_ark && cmd_ark->GetArkType() == aqua::kCcmDemodulator)
+		if (cmd_ark && cmd_ark->GetType().type == aqua::kCcmDemodulator)
 			send_initialise(cmd_ark);
 	}
 }

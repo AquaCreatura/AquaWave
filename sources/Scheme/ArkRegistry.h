@@ -52,4 +52,18 @@ namespace scheme
 		ArkRegistry();
 		std::map<int, Entry> entries_;
 	};
+
+	// Build a live ark and hand it back as the interface pointer the registry
+	// stores, so each node's RegisterArk() stays a one-liner.
+	template <typename T, typename... Args>
+	aqua::ArkSptr MakeArk(Args&&... args)
+	{
+		return std::static_pointer_cast<aqua::ArkInterface>(
+			std::make_shared<T>(std::forward<Args>(args)...));
+	}
+
+	// Register every built-in node. A future DLL plugin does the same thing for
+	// its own nodes from its entry point; the palette, serializer and ship
+	// builder then pick them up automatically.
+	void RegisterBuiltinArks();
 }

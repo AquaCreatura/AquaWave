@@ -5,6 +5,9 @@
 #include <qelapsedtimer.h>
 #include <qpainter.h>
 
+#include <functional>
+#include <vector>
+
 namespace aqua_gui
 {
 
@@ -16,8 +19,20 @@ public:
 	void		   ClearSelection();
 	void		   UpdateSelection(selection_info sel_info);
 	HorVerLim<double> GetHorVert(const ChartScaleInfo& scale_info);
+
+	// Observers (sibling charts) are notified whenever the selection changes, so
+	// a selection drawn on the spectrum repaints the spectrogram/waterfall
+	// instantly (and vice versa). Returns a token for RemoveObserver.
+	using Observer = std::function<void()>;
+	int  AddObserver(Observer cb);
+	void RemoveObserver(int id);
+
 protected:
+	void Notify();
+
 	selection_info	cur_sel_;
+	std::vector<std::pair<int, Observer>> observers_;
+	int             next_observer_id_{ 0 };
 
 
 };

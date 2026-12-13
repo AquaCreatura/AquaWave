@@ -1,5 +1,6 @@
 #pragma once
 #include "Arks/Interfaces/base_impl/ark_base.h"
+#include "Scheme/ArkRegistry.h"
 #include "DSP Tools/Modem/Demodulation/ContinuousDemodulator.h"
 #include "Utilities/QueuedProcessor.h"
 #include "window/AquaDemodWindow.h"
@@ -14,6 +15,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 using namespace aqua;
 namespace demodulator{
@@ -30,7 +32,7 @@ namespace demodulator{
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
 		static aqua::ArkInfo StaticArkInfo();
-		static void RegisterArk();
+		static void RegisterArk(std::vector<scheme::ArkRegistration>& out);
 	protected:
 		bool Reload();
 		// Пересборка тракта под текущие настройки окна.

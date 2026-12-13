@@ -16,7 +16,10 @@ cmake_minimum_required(VERSION 3.16)
 
 project(AquaWave LANGUAGES CXX)
 
-set(CMAKE_CXX_STANDARD 17)
+# The code uses C++20 library features (std::bit_ceil / std::countr_zero from
+# <bit>), matching the .vcxproj's stdcpplatest. C++17 (the previous value) breaks
+# the CMake / GitHub Actions build with "bit_ceil is not a member of std".
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 

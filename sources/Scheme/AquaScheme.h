@@ -41,6 +41,14 @@ namespace scheme
 		bool RemoveNode(const QString& node_id);
 		void ConfigureNode(const QString& node_id);
 
+		// Deterministically locate a file-capable source in the CURRENT scheme so
+		// "File -> Open" can reuse it instead of rebuilding the graph (prompt 8).
+		// Matches the persisted node type, which stays "file_source" even after
+		// the node switches into the SDR-imitation identity, so an SDR-mode File
+		// Source is found too (prompt 8.3). Returns the first match in insertion
+		// order; an empty string when the scheme has no file source.
+		QString FindFileSourceNodeId() const;
+
 		// Builds a fresh default scheme for a newly opened file. The scheme
 		// lives in memory only: it has no path on disk and is never autosaved,
 		// so a scheme the user already saved is left untouched. The user can

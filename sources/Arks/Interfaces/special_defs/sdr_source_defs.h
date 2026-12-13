@@ -28,14 +28,18 @@ namespace sdr_source
         SdrDove() = default;
         SdrDove(thoughts_list passed_thought) { special_thought = passed_thought; }
 
-        // Band request: carrier, sample rate, bandwidth and block size.
+        // Band setup, IN/OUT. On the way in it is the consumer's request: carrier,
+        // sample rate, bandwidth, block size and the SDR working mode
+        // (InitParams::sweep_mode - lock vs sweep). On kInitiate the receiver
+        // OVERWRITES it with the parameters it actually established, which may
+        // differ from the request: a real receiver often only decimates relative
+        // to its master clock (output rate = clock/N) or tunes the carrier to a
+        // grid rather than Hz-exact. After PostDove(kInitiate) the consumer MUST
+        // configure itself from this setup (now the established values), not from
+        // the values it originally sent. This is the debugging seam for real SDR
+        // integration. The viewer asks to sweep the whole span; recording and
+        // demodulation leave sweep_mode false and get a fixed tuning.
         aqua_opt<aqua::InitParams> setup;
-
-        // When true (and the source is an SDR imitator) the source sweeps the
-        // whole span - hopping channel to channel - instead of streaming a single
-        // fixed tuning. The Spectral Viewer sets this; recording and demodulation
-        // leave it false and get steady blocks at their requested carrier.
-        bool sweep_mode{ false };
     };
 }
 

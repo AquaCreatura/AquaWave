@@ -1,8 +1,22 @@
 #include "TileInterface.h"
 
+#include "GUI/Tools/gui_conversions.h"
+
 #include "TileDPX.h"
 #include "TileSPG.h"
 #include "WaterfallTile.h"
+
+// Shared density -> colour curve: floor the window relative to the running
+// average, scale by the running maximum, then look up the HSV palette. TileSPG and
+// WaterfallTile both use this so the palette stays identical between them.
+argb_t TileInterface::NormDensityToColor(double density) const
+{
+	const double decrease = last_average_density_ * 0.79;
+	const double delta = (max_density_ - decrease) * 0.9;
+	if (delta <= 0.)
+		return LUT_HSV_Instance::DensityToRGB(0.);
+	return LUT_HSV_Instance::DensityToRGB((density - decrease) / delta);
+}
 
 void TileInterface::SetValBounds(HorVerLim<double> bounds)
 {

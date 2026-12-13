@@ -1,4 +1,5 @@
 #include "Utilities/aqua_log.h"
+#include "Utilities/StatusCenter.h"
 #include "SelectionWriter.h"
 
 #include "Arks/Interfaces/special_defs/file_souce_defs.h"
@@ -27,6 +28,15 @@ file_writer::SelectionWriter::SelectionWriter()
 }
 file_writer::SelectionWriter::~SelectionWriter()
 {
+	// If the node is torn down mid-recording, close the file and release the
+	// stream now rather than relying on member destruction order (prompt 9:
+	// "после остановки должны быть закрыты файлы и освобождены ресурсы").
+	if (is_started_.exchange(false))
+	{
+		stop_timer_.stop();
+		writer_.ReleaseFile();
+		AQUA_STATUS(SelectionWriter, "Selection Writer destroyed while recording - file closed");
+	}
 	AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
@@ -71,7 +81,9 @@ bool file_writer::SelectionWriter::PostDove(aqua::DoveSptr const & sent_dove)
 		if (aqua::IsSignalSource(target_val->GetType()))
 		{
 			src_info_.ark = target_val;
-			sdr_source_ = (target_val->GetType().type == ArkType::kSdrImmitator);
+			// Category-based: any SDR receiver (built-in imitator or DLL) records
+			// continuously; a plain file source keeps the finite progress bar.
+			sdr_source_ = aqua::IsSdrSource(target_val->GetType());
 		}
 	}
 	if (base_thought == aqua::DoveParrent::DoveThought::kReset)
@@ -107,12 +119,12 @@ aqua::ArkTypeDescr file_writer::SelectionWriter::GetType() const
 	return { aqua::ArkCategory::kSink, aqua::kSelectionWriter };
 }
 
-void file_writer::SelectionWriter::RegisterArk()
+void file_writer::SelectionWriter::RegisterArk(std::vector<scheme::ArkRegistration>& out)
 {
-	scheme::ArkRegistry::instance().Register(aqua::kSelectionWriter, {
+	out.push_back({ aqua::kSelectionWriter, {
 		&SelectionWriter::StaticArkInfo,
 		[](QWidget*) { return scheme::MakeArk<SelectionWriter>(); },
-		scheme::ShipPresentation::kNone });
+		scheme::ShipPresentation::kNone } });
 }
 
 aqua::ArkInfo file_writer::SelectionWriter::GetArkInfo() const
@@ -142,8 +154,8 @@ void file_writer::SelectionWriter::UpdateSource()
 
 	// The source may have switched identity (FileSource <-> SDR imitator) since
 	// it was first bound; re-evaluate on every reset so recording uses the right
-	// stream request and progress semantics.
-	sdr_source_ = (file_src->GetType().type == ArkType::kSdrImmitator);
+	// stream request and progress semantics. Category-based for DLL SDRs.
+	sdr_source_ = aqua::IsSdrSource(file_src->GetType());
 
 	auto parrent_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kGetDescription);
 	if (!file_src->PostDove(parrent_dove) || !parrent_dove->description) {
@@ -190,12 +202,17 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 			req_dove->setup->carrier_hz = window_.GetCarrierHz();
 			req_dove->setup->samplerate_hz = window_.GetSamplerateHz();
 			req_dove->setup->banwidth_hz = window_.GetBandwidthHz();
+			const int64_t requested_sr = req_dove->setup->samplerate_hz;
 			if (!file_src->PostDove(req_dove))
 			{
 				QMessageBox::warning(nullptr, "Error", "Can not start recording");
 				return false;
 			}
+			// Record at the rate the receiver ACTUALLY established: kInitiate wrote
+			// the established values back into setup, so the file metadata is correct.
 			work_samplerate_hz_ = req_dove->setup->samplerate_hz;
+			AQUA_STATUS(SelectionWriter, QStringLiteral("SDR record: requested sr=%1 Hz, actual sr=%2 Hz")
+				.arg(requested_sr).arg(work_samplerate_hz_));
 		}
 		else
 		{
@@ -230,6 +247,16 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 
 	is_started_ = true;
 	status_update_timer_.start();
+	// Reflect the recording mode in the UI + status line (prompt 9): an SDR stream
+	// is open-ended (indeterminate bar, runs until STOP); a file pass is finite.
+	QMetaObject::invokeMethod(&window_, [this]() {
+		window_.SetContinuousMode(sdr_source_);
+	}, Qt::QueuedConnection);
+	AQUA_STATUS(SelectionWriter, sdr_source_
+		? QStringLiteral("Recording SDR stream (continuous) -> %1")
+			  .arg(QString::fromLocal8Bit(writer_.GetFilePath().c_str()))
+		: QStringLiteral("Recording file selection -> %1")
+			  .arg(QString::fromLocal8Bit(writer_.GetFilePath().c_str())));
 	if (!sdr_source_)
 		stop_timer_.start(); // file mode auto-stops at end of range; SDR runs until STOP
 	return true;
@@ -305,9 +332,13 @@ bool file_writer::SelectionWriter::CaptureFile(const std::string folder_path)
 bool file_writer::SelectionWriter::StopRecording()
 {
 	is_started_ = false;
+	stop_timer_.stop();
 
 	QMetaObject::invokeMethod(&window_, [=]() {
-		window_.UpdateProgressRatio(1.);
+		// A finite file pass ends at 100%; an SDR stream has no completion ratio,
+		// so leave the bar where it is (the prompt asks not to fake a percentage).
+		if (!sdr_source_)
+			window_.UpdateProgressRatio(1.);
 		window_.UpdateBytesWritten(writer_.GetCurSizeBytes());
 	}, Qt::QueuedConnection);
 
@@ -317,6 +348,9 @@ bool file_writer::SelectionWriter::StopRecording()
 	const auto file_path = writer_.GetFilePath();
 
 	writer_.ReleaseFile();
+
+	AQUA_STATUS(SelectionWriter, QStringLiteral("Recording stopped: %1 MB written")
+		.arg(file_size / 1.e6, 0, 'f', 2));
 
 	if (file_size == 0)
 	{

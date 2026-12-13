@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QtWidgets/qmainwindow.h>
+#include <QtCore/qpointer.h>
+#include <QtCore/qpointer.h>
 
 #include "ui_AquaWave.h"
 #include "Scheme/AquaScheme.h"
@@ -13,6 +15,7 @@ class QWindowKitHelper;
 class QMainMenuHelper;
 class QLabel;
 class QPlainTextEdit;
+class QDialog;
 
 class MainAquaWindow : public QMainWindow
 {
@@ -61,4 +64,6 @@ private:
     std::unordered_map<QString, Page> m_pages;
 
     QLabel*        m_status_label = nullptr;
+    // Non-modal status window; reused while open, self-destructs on close.
+    QPointer<QDialog> m_status_dialog;
 };

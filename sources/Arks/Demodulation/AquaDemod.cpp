@@ -5,6 +5,7 @@
 #include "Scheme/ArkRegistry.h"
 
 #include <qmessagebox.h>
+#include <QDebug>
 
 #include <algorithm>
 #include <cmath>
@@ -82,7 +83,7 @@ demodulator::AquaDemod::AquaDemod(bool is_light_mode)
 		demodulator_.SynchroniseIQ(passed_iq, synced_buffer_);
 		if (synced_buffer_.empty()) return;
 		if (window_) window_->PushConstelData(synced_buffer_);
-	});
+	}, 16, QStringLiteral("Demodulator"), false);
 }
 
 demodulator::AquaDemod::~AquaDemod()
@@ -162,12 +163,12 @@ aqua::ArkTypeDescr demodulator::AquaDemod::GetType() const
 	return { aqua::ArkCategory::kDemodulator, aqua::kCcmDemodulator };
 }
 
-void demodulator::AquaDemod::RegisterArk()
+void demodulator::AquaDemod::RegisterArk(std::vector<scheme::ArkRegistration>& out)
 {
-	scheme::ArkRegistry::instance().Register(aqua::kCcmDemodulator, {
+	out.push_back({ aqua::kCcmDemodulator, {
 		&AquaDemod::StaticArkInfo,
 		[](QWidget*) { return scheme::MakeArk<AquaDemod>(); },
-		scheme::ShipPresentation::kWindow });
+		scheme::ShipPresentation::kWindow } });
 }
 
 aqua::ArkInfo demodulator::AquaDemod::GetArkInfo() const
@@ -276,6 +277,24 @@ bool demodulator::AquaDemod::StartDemodulation()
 		QMessageBox::warning(nullptr, "Cannot Start Demodulation",
 			"Check the source and demodulation parameters (carrier, symbol rate).");
 		return false;
+	}
+	// Adapt to the rate the receiver ACTUALLY established (it may decimate from
+	// its clock): kInitiate wrote the established values back into setup. The
+	// samples-per-symbol must follow the real output rate, otherwise the timing
+	// loop is mismatched. Re-init with the effective integer upsample.
+	if (req_dove->setup && symbol_rate_hz_ > 0.0) {
+		const int64_t act_sr = req_dove->setup->samplerate_hz;
+		const int eff_up = static_cast<int>(std::llround(act_sr / symbol_rate_hz_));
+		if (eff_up >= 1 && eff_up != upsample_koeff_) {
+			tbb::spin_mutex::scoped_lock scoped_locker(pipe_mutex_);
+			demodulator_.Init(modulation_.c_str(), eff_up);
+			qInfo().noquote() << QStringLiteral("Demodulator adapted to actual source rate %1 Hz: samples/symbol=%2 (requested %3)")
+				.arg(act_sr).arg(eff_up).arg(upsample_koeff_);
+		}
+		else if (eff_up < 1) {
+			qWarning().noquote() << QStringLiteral("Demodulator: receiver rate %1 Hz is below the symbol rate %2 Hz - cannot demodulate")
+				.arg(act_sr).arg(symbol_rate_hz_);
+		}
 	}
 	return true;
 }

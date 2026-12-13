@@ -27,6 +27,10 @@ namespace spectral_viewer {
         // Switch the bottom stack to the given chart (used to show the waterfall
         // automatically when an SDR source is connected).
         void ShowChart(ChartType type);
+        // Select the band chart by source kind: SDR -> live Waterfall, file ->
+        // Static Spectrogram. The two are mutually exclusive: a single side button
+        // re-purposes itself (label + target) so only one is ever visible.
+        void SetSdrMode(bool is_sdr);
 
     signals:
         void FftChangeNeed(int new_fft);
@@ -48,6 +52,8 @@ namespace spectral_viewer {
         void SetupButtons();
         void SetMenuExpanded(bool expanded);
         void SwitchTo(ChartType type);
+        // Label of the current band chart (Spectrogram for file, Waterfall for SDR).
+        QString BandChartLabel() const;
 
         static constexpr int kCollapsedWidth = 40;
         static constexpr int kExpandedWidth = 120;
@@ -60,6 +66,10 @@ namespace spectral_viewer {
         // Какая кнопка соответствует какому типу — нужно для SwitchTo() и
         // чтобы подсветить активную вкладку.
         std::map<ChartType, QPushButton*> buttons_;
+
+        // The band chart currently selected by the source kind. The single
+        // "spectrogram" side button targets this (kStaticSpg or kWaterfall).
+        ChartType band_chart_ = kStaticSpg;
 
         QWidget* active_down_widget_ = nullptr;
 

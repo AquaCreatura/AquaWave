@@ -4,6 +4,7 @@
 #include "SchemeCatalog.h"
 
 #include "Arks/Interfaces/ark_interface.h"
+#include "Utilities/Logger.h"
 
 ShipEntry ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 {
@@ -17,6 +18,17 @@ ShipEntry ShipBuilder::BuildNewShip(aqua::ArkType ship_type, QWidget* main)
 			scheme::ArkRegistry::instance().Find(ship_type))
 	{
 		entry.ark = registration->build(main);
+		// Prompt 11.1: log node creation with its registered identity.
+		const QString key = registration->info
+			? QString::fromUtf8(registration->info().key) : QStringLiteral("?");
+		aqua::Logger::Instance().Write("INFO", QStringLiteral("scheme"),
+			QStringLiteral("node created: type=%1 key=%2").arg(static_cast<int>(ship_type)).arg(key));
+	}
+	else
+	{
+		aqua::Logger::Instance().Write("ERROR", QStringLiteral("scheme"),
+			QStringLiteral("no registry entry for node type=%1 (unregistered / DLL not loaded?)")
+				.arg(static_cast<int>(ship_type)));
 	}
 
 	return entry;

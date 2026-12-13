@@ -59,10 +59,18 @@ namespace aqua
     // Coarse functional family of an ark. Schemes (and, in the future, DLL
     // plugins) use it to reason about nodes generically ("any source may feed
     // any analyzer") instead of hard-coding ArkType comparisons.
+    //
+    // Category and concrete type are independent axes (prompt 2.2): adding a new
+    // node never requires inventing a new category if its role already exists.
+    // kSdr is its own category precisely so that consumers (the Spectral Viewer's
+    // chart choice, the File Sink's continuous-record mode) can recognise *any*
+    // SDR receiver - built-in imitator or third-party DLL - by category alone,
+    // without knowing its type identifier (prompt 5.1 / 3.1).
     enum class ArkCategory
     {
         kUnknown = 0,
-        kSource,        // produces a signal stream (file source, SDR, imitator)
+        kSource,        // produces a signal stream from a finite file source
+        kSdr,           // produces a continuous RF stream (receiver / imitator)
         kAnalyzer,      // visualizes / analyzes a stream
         kDemodulator,   // extracts modulation from a stream
         kSink,          // stores / writes a stream out
@@ -104,7 +112,17 @@ namespace aqua
     // concrete ArkTypes, so new source kinds plug in without touching sinks.
     inline bool IsSignalSource(const ArkTypeDescr& descr)
     {
-        return descr.category == ArkCategory::kSource;
+        return descr.category == ArkCategory::kSource
+            || descr.category == ArkCategory::kSdr;
+    }
+
+    // True only for continuous RF sources (real receivers and the SDR imitator),
+    // i.e. a source whose stream has no finite file end. Consumers key their
+    // SDR-specific behaviour (live waterfall, open-ended recording) on this so a
+    // new SDR node needs no change to them (prompt 5.1 / 9).
+    inline bool IsSdrSource(const ArkTypeDescr& descr)
+    {
+        return descr.category == ArkCategory::kSdr;
     }
 
 
@@ -115,7 +133,14 @@ namespace aqua
     public:
         aqua::freq_params    freq_info_;
         std::vector<uint8_t>    data_vec;
-        double                  time_point;
+        double                  time_point{ 0. };
+        // When true, data_vec already holds a COMPUTED, fftshifted power spectrum
+        // in dB (one float per bin, low frequency first) and freq_info_ describes
+        // its band. A consuming element then skips its own FFT pipeline: the
+        // Spectral Viewer computes the spectrum ONCE and hands ready data to every
+        // element, so the spectrum is never computed twice (prompt: main pipeline
+        // lives in the viewer, elements receive pre-computed data).
+        bool                    spectrum_ready{ false };
     };
 
 
@@ -146,6 +171,13 @@ namespace aqua
 		int64_t     samplerate_hz	{ 1'000 };
 		int64_t		banwidth_hz		{ 1'000 };
 		int			chunk_size		{ 1024 };
+		// SDR-imitator working mode (prompt 3.2). When the source is an SDR
+		// receiver: false = lock on one carrier and stream it; true = sweep the
+		// whole span channel by channel. It travels with the request's setup, so
+		// a viewer asks for sweep while recording / demodulation ask for a fixed
+		// tuning. No separate user checkbox - the SDR-imitation mode itself makes
+		// sweeping available.
+		bool        sweep_mode		{ false };
 	};
 
 	struct DoveParrent

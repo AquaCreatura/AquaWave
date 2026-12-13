@@ -1,10 +1,13 @@
 #pragma once
 #include "Arks/Scope Analyzer/ScopeAnalyzer.h"
+#include "Scheme/ArkRegistry.h"
 #include "special_defs/spectral_viewer_defs.h"
 #include "Window/spectral_viewer_window.h"
 #include "Utilities/QueuedProcessor.h"
+#include "DSP Tools/Pipelines/PipeInterface.h"
 
 #include <qpointer.h>
+#include <vector>
 
 namespace spectral_viewer {
 	class SpectralViewer : public aqua::ArkBase
@@ -18,7 +21,7 @@ namespace spectral_viewer {
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
 		static aqua::ArkInfo StaticArkInfo();
-		static void RegisterArk();
+		static void RegisterArk(std::vector<scheme::ArkRegistration>& out);
 	protected:
 		bool Reload();
 		void SetNewFftOrder(int n_fft_order);
@@ -39,6 +42,10 @@ namespace spectral_viewer {
 		// The waterfall only needs data while an SDR source is connected; gating on
 		// this avoids computing FFTs for a hidden chart in plain file mode.
 		std::atomic_bool							waterfall_active_{ false };
+		// The single shared FFT -> dB pipeline. The spectrum is computed ONCE here
+		// (on the worker thread) and the ready result is handed to the spectrum and
+		// waterfall elements, which then skip their own FFT (no duplicate compute).
+		pipes::SimplePipeLine						fft_pipe_line_;
 	};
 }
 

@@ -2,8 +2,11 @@
 
 
 #include "Arks/Interfaces/base_impl/ark_base.h"
+#include "Scheme/ArkRegistry.h"
 #include "helpers/FileDataManager.h"
 #include "window/FileSourceDialog.h"
+
+#include <vector>
 
 namespace file_source
 {
@@ -28,15 +31,24 @@ namespace file_source
         aqua::ArkTypeDescr GetType() const override;
         aqua::ArkInfo GetArkInfo() const override;
 
-        // Instance-independent description of the plain file mode. The SDR
-        // registry / DLL entry point exports this; the live node overrides
-        // it dynamically when the imitation mode is on.
+        // Static description provider (prompt 2.1 / 2.3).
         static aqua::ArkInfo StaticArkInfo();
-        // Register this node in the scheme's ark registry (built-in manifest).
-        static void RegisterArk();
+        // Append this node's registration(s) to the shared batch (prompt 2.3).
+        // Takes the vector by reference, adds to it, never clears it, and can push
+        // several Ark. A DLL plugin calls the same on its own classes.
+        static void RegisterArk(std::vector<scheme::ArkRegistration>& out);
     protected:
-        // The live identity: kFileSource or kSdrImmitator (see sdr_imitation_).
-        aqua::ArkType CurrentType() const;
+        // True when SDR-imitation is on AND the chosen receiver rate is below the
+        // file rate, i.e. the receiver must sweep the span instead of locking.
+        // Single definition of that predicate (used by the status text and the log).
+        bool IsSweepMode() const;
+        // One-word label of the current source mode: "file" / "SDR-locked" / "SDR-sweep".
+        QString SdrModeLabel() const;
+        // Receiver-side negotiation of a kInitiate request: returns the parameters
+        // the imitator can ACTUALLY establish, which may differ from the request.
+        // Simulates real-receiver constraints (decimation from the master clock,
+        // carrier tuning grid) so the integration path for a real SDR is exercised.
+        aqua::InitParams NegotiateSdrSetup(const aqua::InitParams& requested) const;
         void UpdateSource();
         // Enables/disables the SDR-imitation mode: swaps the node identity
         // (type/key/title/icon), resets the connected sinks and re-negotiates

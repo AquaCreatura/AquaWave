@@ -26,6 +26,11 @@ public:
 	virtual void			Reset					() = 0;
 
 protected:
+	// Shared density -> colour mapping (the HSV palette normalisation used by both
+	// the static spectrogram and the waterfall). Hoisted here so the two tiles do
+	// not carry duplicate copies of the same curve (prompt 5.6 / no-duplication).
+	argb_t					NormDensityToColor		( double density ) const;
+
 public:
 	std::atomic_bool	is_data_updated_;
 	HorVerLim<double>	val_bounds_; 

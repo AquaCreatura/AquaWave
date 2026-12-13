@@ -66,7 +66,11 @@ bool aqua_gui::ZoomFromWheelDelta(ChartScaleInfo & scale_info, const int wheel_d
     }
 
     // Масштабирование по оси Y (аналогично оси X)
-    if (is_y_scale)
+    // The waterfall's vertical axis is a fixed time window: zooming it is
+    // forbidden (prompt 6.3), so only the horizontal (frequency) range changes.
+    const bool vert_locked =
+        scale_info.val_info_.domain_type == ChartDomainType::kWaterfall;
+    if (is_y_scale && !vert_locked)
     {
         bool can_zoom_in = direction > 0 && val_y_scale_koeff < zoom_threshold.vert;
         bool can_zoom_out = direction < 0;

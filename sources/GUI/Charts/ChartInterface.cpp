@@ -146,11 +146,24 @@ void ChartInterface::mousePressEvent(QMouseEvent* mouse_event)
 
 void ChartInterface::mouseMoveEvent(QMouseEvent* mouse_event)
 {
+	// A drag (pan) changes view_bounds inside the mouse handler; capture the
+	// frequency window before so we can broadcast it to sibling charts afterwards
+	// (the spectrum <-> spectrogram/waterfall must stay in sync while dragging too,
+	// not only on wheel / Enter / Backspace).
+	const Limits<double> freq_before = GetFreqViewBoundsMhz();
+
 	selection_drawer_.EditableEvent(mouse_event->pos(), mouse_event_type::kMove);
 	mouse_man_.MouseEvent(mouse_event->pos(), mouse_event_type::kMove);
 
 	// Обновляем курсор в зависимости от состояния панорамирования
 	setCursor(mouse_man_.GetCursor());
+
+	if (!syncing_freq_)
+	{
+		const Limits<double> freq_after = GetFreqViewBoundsMhz();
+		if (freq_after != freq_before)
+			emit FreqViewChanged(freq_after);
+	}
 
 	update();
 	setFocus();
@@ -353,13 +366,29 @@ void ChartInterface::RollbackScanRange()
 
 void ChartInterface::keyPressEvent(QKeyEvent * e)
 {
+	const Limits<double> freq_before = GetFreqViewBoundsMhz();
+	bool changed = false;
 	if (e->key() == Qt::Key_Return) //Zoom in / set scan range
 	{
 		ApplyScanRangeFromSelection();
+		changed = true;
 	}
 	else if (e->key() == Qt::Key_Backspace) //Zoom out / roll back scan range
 	{
 		RollbackScanRange();
+		changed = true;
+	}
+
+	// Enter/Backspace change the frequency window immediately, so broadcast the
+	// new range to the sibling charts right away. Without this the spectrum would
+	// re-scale while the spectrogram/waterfall kept their old range until the next
+	// wheel event (the exact desync the main prompt, point 6.1, asks to remove).
+	if (changed && !syncing_freq_)
+	{
+		const Limits<double> freq_after = GetFreqViewBoundsMhz();
+		if (freq_after != freq_before)
+			emit FreqViewChanged(freq_after);
+		update();
 	}
 
 	QWidget::keyPressEvent(e);

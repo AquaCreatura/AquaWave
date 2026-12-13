@@ -126,31 +126,42 @@ void MainAquaWindow::OnStatusSummary(const QString& summary)
 
 void MainAquaWindow::OnStatusClicked()
 {
-    // Lazily build a read-only column of every status, mirroring live updates.
-    QDialog dlg(this);
-    dlg.setWindowTitle(tr("Status log"));
-    dlg.resize(640, 420);
+    // A single reusable, NON-MODAL window (prompt 10.4): opening it must not block
+    // the main application. Re-clicking the status line reuses (and raises) the
+    // existing window instead of stacking duplicates. It self-destructs on close.
+    if (m_status_dialog)
+    {
+        m_status_dialog->raise();
+        m_status_dialog->activateWindow();
+        return;
+    }
 
-    auto* view = new QPlainTextEdit(&dlg);
+    auto* dlg = new QDialog(this);
+    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    dlg->setWindowTitle(tr("Status log"));
+    dlg->resize(640, 420);
+    m_status_dialog = dlg;
+
+    auto* view = new QPlainTextEdit(dlg);
     view->setReadOnly(true);
     view->setLineWrapMode(QPlainTextEdit::NoWrap);
     for (const auto& e : aqua::StatusCenter::Instance().History())
         view->appendPlainText(e.ToString());
 
-    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
-    auto* layout = new QVBoxLayout(&dlg);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, dlg);
+    auto* layout = new QVBoxLayout(dlg);
     layout->addWidget(view);
     layout->addWidget(buttons);
 
     // Live tail: the window appends each new status directly. `view` is the
-    // connection receiver, so it auto-disconnects when the dialog closes.
+    // connection receiver, so it auto-disconnects when the dialog is destroyed.
     connect(&aqua::StatusCenter::Instance(), &aqua::StatusCenter::StatusAppended,
             view, [view](const aqua::StatusEntry& e) {
                 view->appendPlainText(e.ToString());
                 view->verticalScrollBar()->setValue(view->verticalScrollBar()->maximum());
             });
-    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    dlg.exec();
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::close);
+    dlg->show();
 }
 
 void MainAquaWindow::OnNodeAdded(const QString& node_id)
@@ -233,9 +244,26 @@ void MainAquaWindow::OnNodeActivationRequested(const QString& node_id)
 
 void MainAquaWindow::OnOpenFileRequested()
 {
-    // Opening a file builds a clean default scheme in memory (no file on disk,
-    // no autosave), then configures its file source (the settings dialog lets
-    // the user pick the file). The scheme the user was working with is kept.
+    // Prompt 8.1: reuse a suitable File Source that already exists in the CURRENT
+    // scheme instead of rebuilding it, so its settings and every connection
+    // survive. Only when the current scheme has no file source do we fall back to
+    // the standard "build a fresh file scheme" scenario.
+    const QString existing = m_scheme.FindFileSourceNodeId();
+    if (!existing.isEmpty())
+    {
+        aqua::StatusCenter::Instance().Status("FileOpen",
+            QStringLiteral("Reusing existing File Source '%1'").arg(existing));
+        // ConfigureNode opens the File Source dialog (the existing load path); on
+        // OK the node re-reads the file, re-negotiates its DSP + SweepManager and
+        // keeps all connections (prompt 8.3).
+        m_scheme.ConfigureNode(existing);
+        return;
+    }
+
+    // No file source in the current scheme: build the standard (transient) file
+    // scheme and open its source dialog.
+    aqua::StatusCenter::Instance().Status("FileOpen",
+        "No File Source in scheme - building the default file scheme");
     m_scheme.NewFileScheme();
 
     for (const auto& node_id : m_storage.GetAllIds())
@@ -313,15 +341,19 @@ void MainAquaWindow::SetSourceFileName(const QString& file_path)
     if (file_path.isEmpty())
         return;
 
-    for (const auto& node_id : m_storage.GetAllIds())
+    // Reuse the scheme's file source (found deterministically by the graph, so an
+    // SDR-mode node is matched too), feeding it the command-line file.
+    const QString fs_id = m_scheme.FindFileSourceNodeId();
+    if (!fs_id.isEmpty())
     {
-        const ShipEntry* entry = m_storage.Get(node_id);
-        if (entry && entry->type == aqua::kFileSource && entry->ark)
+        const ShipEntry* entry = m_storage.Get(scheme::ToStdString(fs_id));
+        if (entry && entry->ark)
         {
             QJsonObject settings;
             settings.insert(QStringLiteral("file_name"), file_path);
             entry->ark->SetSettings(settings);
-            break;
+            aqua::StatusCenter::Instance().Status("FileOpen",
+                QStringLiteral("Loaded command-line file into '%1'").arg(fs_id));
         }
     }
 

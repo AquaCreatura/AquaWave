@@ -2,6 +2,9 @@
 
 #include "SweepManager.h"
 
+#include "Utilities/Logger.h"
+#include "Utilities/StatusCenter.h"
+
 #include <QDebug>
 
 #include <algorithm>
@@ -459,22 +462,33 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 	SweepManager sweep_man;
 	int64_t out_sr = 0;
 	int64_t out_bw = 0;
+	const int64_t requested_bw = setup.banwidth_hz; // what the consumer asked for
 	if (sweep)
 	{
-		out_sr = file_params_.sdr_samplerate_hz;
+		// `setup` here is the NEGOTIATED setup (what the receiver established), so
+		// its samplerate is the actual channel rate, not necessarily the request.
+		out_sr = setup.samplerate_hz;
 		if (out_sr <= 0 || out_sr >= file_sr)
 			out_sr = file_sr; // degenerate: sweep collapses to the full band
 		const double bw_ratio = file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0;
 		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_sr, bw_ratio);
 		out_bw = sweep_man.ChannelBandwidthHz();
-		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), sdr_bw=%2Hz, file_sr=%3Hz, pause=%4ms")
-			.arg(static_cast<int>(sweep_man.Size())).arg(out_bw).arg(file_sr).arg(file_params_.sweep_pause_msec);
+		// Prompt 11.1: record the requested vs the actually-established band and the
+		// sweep geometry, so a session can be reconstructed from the log.
+		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), requested_bw=%2Hz actual_channel_bw=%3Hz, sdr_sr=%4Hz, file_sr=%5Hz, pause=%6ms")
+			.arg(static_cast<int>(sweep_man.Size())).arg(requested_bw).arg(out_bw).arg(out_sr).arg(file_sr).arg(file_params_.sweep_pause_msec);
+		AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping %1 channels, channel BW %2 kHz")
+			.arg(static_cast<int>(sweep_man.Size())).arg(out_bw / 1e3, 0, 'f', 1));
 	}
 	else
 	{
 		out_sr = setup.samplerate_hz > 0 ? setup.samplerate_hz : file_sr;
 		out_bw = setup.banwidth_hz > 0 ? setup.banwidth_hz
 		                               : static_cast<int64_t>(out_sr * (file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0));
+		qInfo().noquote() << QStringLiteral("SDR stream locked: carrier=%1Hz requested_bw=%2Hz actual_bw=%3Hz sdr_sr=%4Hz file_sr=%5Hz")
+			.arg(setup.carrier_hz).arg(requested_bw).arg(out_bw).arg(out_sr).arg(file_sr);
+		AQUA_STATUS(FileSource, QStringLiteral("SDR locked @ %1 MHz, BW %2 kHz")
+			.arg(setup.carrier_hz / 1e6, 0, 'f', 3).arg(out_bw / 1e3, 0, 'f', 1));
 	}
 
 	std::vector<uint8_t> read_buf;
@@ -486,6 +500,7 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 	// pause), so a held channel occupies the right number of lines and gaps get
 	// duplicated. Not the nominal block duration.
 	const auto stream_start = std::chrono::steady_clock::now();
+	auto last_status_tp = std::chrono::steady_clock::time_point{};
 
 	while (state_ != kNeedStop)
 	{
@@ -521,6 +536,20 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 			if (++emitted <= 3 || emitted % 5000 == 0)
 				qInfo().noquote() << QStringLiteral("SDR emit #%1: carrier=%2Hz sr=%3Hz")
 					.arg(emitted).arg(carrier).arg(sr_ref);
+
+			// Live status: show the carrier the receiver is currently tuned to. In
+			// sweep mode the hop is ~pause-paced (>= tens of ms), so refreshing the
+			// corner line each hop is cheap and reflects the scan (prompt 11.4).
+			if (sweep)
+			{
+				const auto now = std::chrono::steady_clock::now();
+				if (now - last_status_tp >= std::chrono::milliseconds(500))
+				{
+					last_status_tp = now;
+					AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping: %1 MHz")
+						.arg(carrier / 1e6, 0, 'f', 3));
+				}
+			}
 		}
 
 		// Advance the file read cursor so successive hops walk the recording.

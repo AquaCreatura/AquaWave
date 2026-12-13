@@ -8,7 +8,6 @@
 #include <qtimer.h>
 #include <QPointer>
 #include <QPushButton>
-#include <QVBoxLayout>
 
 using namespace spectral_viewer;
 
@@ -68,7 +67,13 @@ void SpectralViewerWindow::SetupButtons()
         side_buttons_->addButton(button);
 
     connect(side_buttons_, QOverload<int>::of(&QButtonGroup::buttonClicked), this, [this](int id) {
-            SwitchTo(static_cast<ChartType>(id));
+            ChartType type = static_cast<ChartType>(id);
+            // The band button is registered under kStaticSpg but follows the source
+            // kind: it opens the Waterfall for an SDR source, the Spectrogram for a
+            // file source (mutually exclusive).
+            if (type == kStaticSpg)
+                type = band_chart_;
+            SwitchTo(type);
     });
 
     // id в группе = значение ChartType — так проще связать клик с типом.
@@ -86,8 +91,28 @@ void SpectralViewerWindow::SwitchTo(ChartType type)
 
     ui_.main_down_part->setCurrentWidget(it->second.widget);
 
-    if (auto bit = buttons_.find(type); bit != buttons_.end())
+    // The single band button covers both the static spectrogram and the waterfall.
+    const ChartType btn_type = (type == kWaterfall || type == kStaticSpg) ? kStaticSpg : type;
+    if (auto bit = buttons_.find(btn_type); bit != buttons_.end())
         bit->second->setChecked(true);
+}
+
+QString SpectralViewerWindow::BandChartLabel() const
+{
+    return band_chart_ == kWaterfall ? tr("Waterfall") : tr("Spectrogram");
+}
+
+void SpectralViewerWindow::SetSdrMode(bool is_sdr)
+{
+    band_chart_ = is_sdr ? kWaterfall : kStaticSpg;
+
+    // Re-purpose the single band button: only one of Spectrogram / Waterfall is
+    // ever visible, matching the connected source kind.
+    auto* btn = ui_.spectrgoram_side_pushbutton;
+    btn->setText(side_menu_expanded_ ? BandChartLabel() : QString());
+    btn->setToolTip(BandChartLabel());
+
+    SwitchTo(band_chart_);
 }
 
 // ---------------------------------------------------------------------------
@@ -144,7 +169,7 @@ void SpectralViewerWindow::SetMenuExpanded(bool expanded)
     side_menu_expanded_ = expanded;
     AnimateWidth(expanded ? kExpandedWidth : kCollapsedWidth);
     ui_.extend_frame_button->setText(expanded ? tr("Menu") : QString());
-    ui_.spectrgoram_side_pushbutton->setText(expanded ? tr("Spectrogram") : QString());
+    ui_.spectrgoram_side_pushbutton->setText(expanded ? BandChartLabel() : QString());
     ui_.analysis_side_pushbutton->setText(expanded ? tr("Analysis") : QString());
 }
 
@@ -223,25 +248,10 @@ void SpectralViewerWindow::AddWindow(ChartType window_type, QWidget* widget_ptr,
         break;
 
     case kWaterfall:
-    {
+        // The waterfall shares the single band button with the static spectrogram
+        // (mutually exclusive, see SetSdrMode); no separate side button is created.
         ui_.main_down_part->addWidget(widget_ptr);
-        // The waterfall has no pre-baked side button in the .ui: create one and
-        // drop it next to the existing side buttons.
-        if (!buttons_.count(kWaterfall))
-        {
-            auto* button = new QPushButton(tr("Waterfall"), ui_.verticalFrame);
-            button->setCheckable(true);
-            button->setIconSize(QSize(20, 20));
-            auto& tm = aqua::ThemeManager::instance();
-            button->setIcon(QIcon(tm.themedIcon(":/buttons/button_images/waterfall.png")));
-            if (auto* lay = ui_.verticalFrame->findChild<QVBoxLayout*>())
-                lay->addWidget(button);
-            side_buttons_->addButton(button);
-            side_buttons_->setId(button, static_cast<int>(kWaterfall));
-            buttons_[kWaterfall] = button;
-        }
         break;
-    }
 
     default:
         break;

@@ -343,6 +343,18 @@ namespace scheme
 		return true;
 	}
 
+	QString AquaScheme::FindFileSourceNodeId() const
+	{
+		// Insertion order makes the choice deterministic (prompt 8.2). The graph
+		// node type is the persisted registry id and does not change when the node
+		// flips to the SDR-imitation identity, so this also finds an SDR-mode file
+		// source (prompt 8.3).
+		for (const auto& node : graph_.nodes)
+			if (node.type == aqua::kFileSource)
+				return ToQString(node.id);
+		return QString();
+	}
+
 	void AquaScheme::ConfigureNode(const QString& node_id)
 	{
 		const std::string id = ToStdString(node_id);

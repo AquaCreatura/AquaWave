@@ -83,7 +83,7 @@ ScopeAnalyzer::ScopeAnalyzer()
 					chart_iter.second->SendData(resampled_unit_);
 			}
 		}
-	}, 8);
+	}, 8, QStringLiteral("Scoper"), true);
 }
 
 ScopeAnalyzer::~ScopeAnalyzer()
@@ -190,12 +190,12 @@ aqua::ArkTypeDescr scope_analyzer::ScopeAnalyzer::GetType() const
     return { aqua::ArkCategory::kAnalyzer, aqua::kScopeAnalyser };
 }
 
-void scope_analyzer::ScopeAnalyzer::RegisterArk()
+void scope_analyzer::ScopeAnalyzer::RegisterArk(std::vector<scheme::ArkRegistration>& out)
 {
-    scheme::ArkRegistry::instance().Register(aqua::kScopeAnalyser, {
+    out.push_back({ aqua::kScopeAnalyser, {
         &ScopeAnalyzer::StaticArkInfo,
         [](QWidget*) { return scheme::MakeArk<ScopeAnalyzer>(); },
-        scheme::ShipPresentation::kWindow });
+        scheme::ShipPresentation::kWindow } });
 }
 
 aqua::ArkInfo scope_analyzer::ScopeAnalyzer::GetArkInfo() const
@@ -288,9 +288,14 @@ bool ScopeAnalyzer::Restart()
 			QMessageBox::warning( nullptr, "Cannot Send Data", "Do something with DPX or file source, or...");
 			return false;
 		}
-		selection_descr_.samplerate_hz = setup->samplerate_hz; //Выставляем ЧД
-		resampled_samplerate_ = setup->banwidth_hz * 2;
-		resampler_.Init(setup->samplerate_hz, resampled_samplerate_, setup->samplerate_hz);
+		// Configure from what the receiver ACTUALLY established (it may decimate
+		// from its clock or snap the carrier): kInitiate wrote the established
+		// values back into setup, so read them from there, not the request.
+		const aqua::InitParams eff = *req_dove->setup;
+		selection_descr_.samplerate_hz = eff.samplerate_hz; //Выставляем фактическую ЧД
+		selection_descr_.carrier_hz    = eff.carrier_hz;
+		resampled_samplerate_ = eff.banwidth_hz * 2;
+		resampler_.Init(eff.samplerate_hz, resampled_samplerate_, eff.samplerate_hz);
 		resampled_unit_.freq_info_.samplerate_hz = resampled_samplerate_;
 	}
 	const int64_t selection_samples = static_cast<int64_t>(

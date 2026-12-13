@@ -13,6 +13,14 @@ namespace aqua
 
 namespace scheme
 {
+	// One node's contribution to a registration batch. A node (or a DLL) appends
+	// these to a vector via its RegisterArk(); the host then installs them. It
+	// carries only the instance-independent info plus a factory, so it never
+	// exposes a third-party node's internals to the main project (prompt 2.3).
+	// Defined at namespace scope (after ArkRegistry) so node headers can name
+	// scheme::ArkRegistration in their RegisterArk() signature.
+	struct ArkRegistration;
+
 	// Central registry of placeable arks. Every ark type that can appear on a
 	// scheme registers itself here with three things:
 	//   1. a static description (ArkInfo: category, identifier, title, icon,
@@ -43,6 +51,11 @@ namespace scheme
 		// Idempotent: re-registering a type replaces the previous entry.
 		void Register(aqua::ArkType type, Entry entry);
 
+		// Install a whole batch produced by RegisterArk() calls. Appends/overwrites
+		// per type; never clears unrelated entries, so several sources of nodes
+		// (built-ins, then each DLL) can register independently.
+		void RegisterAll(const std::vector<ArkRegistration>& registrations);
+
 		const Entry* Find(aqua::ArkType type) const;
 
 		// All registered types in enum order.
@@ -51,6 +64,13 @@ namespace scheme
 	private:
 		ArkRegistry();
 		std::map<int, Entry> entries_;
+	};
+
+	// Full definition (needs ArkRegistry::Entry complete).
+	struct ArkRegistration
+	{
+		aqua::ArkType      type{ aqua::kUnknown };
+		ArkRegistry::Entry entry;
 	};
 
 	// Build a live ark and hand it back as the interface pointer the registry
@@ -62,8 +82,11 @@ namespace scheme
 			std::make_shared<T>(std::forward<Args>(args)...));
 	}
 
-	// Register every built-in node. A future DLL plugin does the same thing for
-	// its own nodes from its entry point; the palette, serializer and ship
-	// builder then pick them up automatically.
+	// Register every built-in node. Each node's RegisterArk(std::vector&) appends
+	// its own ArkRegistration(s) to one batch; this collects them and installs the
+	// batch. A DLL plugin does exactly the same for its nodes from its entry point
+	// (either by calling RegisterArk(regs) on its own classes, or Register()
+	// directly), and the palette, serializer and ship builder pick them up
+	// automatically - the main project never edits a hard-coded list.
 	void RegisterBuiltinArks();
 }

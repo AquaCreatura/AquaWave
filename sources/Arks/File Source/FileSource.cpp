@@ -9,6 +9,9 @@
 #include <qdebug.h>
 #include <QFileInfo>
 
+#include <algorithm>
+#include <cmath>
+
 using namespace file_source;
 using namespace aqua;
 // ========================================== FileSourceArk =================================
@@ -96,8 +99,10 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
             file_dove->file_descr = descr_;
         }
 
-        // Инициализация читателя под запрошенную полосу.
-        if (source_thought & sdr_source::SdrDove::kInitiate)
+        // Инициализация читателя под запрошенную полосу (файловый режим). В
+        // SDR-режиме читатель инициализируется ниже уже под ФАКТИЧЕСКИ
+        // установленные параметры (negotiation), а не под запрос.
+        if ((source_thought & sdr_source::SdrDove::kInitiate) && !sdr_imitation_)
         {
             listener_man_.InitReader(target_ark, *sdr_dove->setup);
         }
@@ -130,10 +135,21 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
         // here and must be ignored, otherwise its requester floods the stream.
         if (!read_started && (source_thought & sdr_source::SdrDove::kInitiate) && sdr_imitation_ && !file_dove)
         {
-            // sweep only when the requester asked for it (the viewer); recording
-            // and demodulation pass sweep_mode=false and get a fixed tuning.
-            listener_man_.StartSdrStream(target_ark, *sdr_dove->setup, sdr_dove->sweep_mode);
+            // Negotiate: the receiver may not honour the request exactly (it
+            // decimates from its clock, tunes the carrier on a grid). Establish
+            // the ACTUAL parameters and write them back into the single in/out
+            // `setup`, so the consumer reads the established values from it and
+            // the stream runs exactly those.
+            const aqua::InitParams requested = *sdr_dove->setup;
+            *sdr_dove->setup = NegotiateSdrSetup(requested);
+            listener_man_.InitReader(target_ark, *sdr_dove->setup);
+            listener_man_.StartSdrStream(target_ark, *sdr_dove->setup, sdr_dove->setup->sweep_mode);
             read_started = true;
+
+            const auto& act = *sdr_dove->setup;
+            qInfo().noquote() << QStringLiteral("SDR kInitiate negotiated: requested(fc=%1Hz sr=%2Hz bw=%3Hz) -> actual(fc=%4Hz sr=%5Hz bw=%6Hz) sweep=%7")
+                .arg(requested.carrier_hz).arg(requested.samplerate_hz).arg(requested.banwidth_hz)
+                .arg(act.carrier_hz).arg(act.samplerate_hz).arg(act.banwidth_hz).arg(act.sweep_mode);
         }
         // По умолчанию kInitiate = циклическое чтение активного диапазона,
         // который файловый источник уточняет у Spectral Viewer (файловый режим).
@@ -172,9 +188,52 @@ aqua::Limits<double> file_source::FileSourceArk::ResolveTimeBounds()
     return { 0., 1. };
 }
 
-aqua::ArkType file_source::FileSourceArk::CurrentType() const
+bool file_source::FileSourceArk::IsSweepMode() const
 {
-    return sdr_imitation_ ? aqua::ArkType::kSdrImmitator : aqua::ArkType::kFileSource;
+    return descr_.sdr_imitation && descr_.sdr_samplerate_hz > 0
+        && descr_.sdr_samplerate_hz < descr_.samplerate_hz;
+}
+
+QString file_source::FileSourceArk::SdrModeLabel() const
+{
+    if (!descr_.sdr_imitation)
+        return QStringLiteral("file");
+    return IsSweepMode() ? QStringLiteral("SDR-sweep") : QStringLiteral("SDR-locked");
+}
+
+aqua::InitParams file_source::FileSourceArk::NegotiateSdrSetup(const aqua::InitParams& requested) const
+{
+    aqua::InitParams actual = requested;
+    const int64_t clock = descr_.samplerate_hz; // receiver master clock = file rate
+    if (clock <= 0)
+        return actual; // no file loaded yet: nothing to negotiate against
+
+    const int64_t max_rate = descr_.sdr_samplerate_hz > 0 ? descr_.sdr_samplerate_hz : clock;
+
+    // Channel rate the receiver will output: sweep uses its max rate; a fixed
+    // tuning uses the requested rate but never above what the receiver can give.
+    int64_t want = requested.sweep_mode
+        ? max_rate
+        : (requested.samplerate_hz > 0 ? std::min(requested.samplerate_hz, max_rate) : max_rate);
+    if (want <= 0)
+        want = max_rate;
+
+    // Constraint 1 (real receivers): the output rate is obtained by integer
+    // decimation of the master clock, so only clock/N rates are achievable. Snap
+    // the wanted rate to the nearest such rate -> actual may differ from request.
+    const int64_t decim = std::max<int64_t>(1, std::llround(static_cast<double>(clock) / want));
+    actual.samplerate_hz = std::max<int64_t>(1, clock / decim);
+
+    // Constraint 2 (real receivers): the tuner sets the carrier on a resolution
+    // grid, not Hz-exact. Snap to the nearest tuning step (simulated resolution).
+    constexpr int64_t kTuningStepHz = 1000; // 1 kHz tuning grid
+    actual.carrier_hz = std::llround(static_cast<double>(requested.carrier_hz) / kTuningStepHz) * kTuningStepHz;
+
+    // Effective bandwidth follows the established rate.
+    const double bw_ratio = descr_.bw_ratio_ > 0. ? descr_.bw_ratio_ : 1.0;
+    actual.banwidth_hz = static_cast<int64_t>(actual.samplerate_hz * bw_ratio);
+    actual.sweep_mode = requested.sweep_mode;
+    return actual;
 }
 
 aqua::ArkInfo file_source::FileSourceArk::StaticArkInfo()
@@ -190,15 +249,21 @@ aqua::ArkInfo file_source::FileSourceArk::StaticArkInfo()
 
 aqua::ArkTypeDescr file_source::FileSourceArk::GetType() const
 {
-    return { aqua::ArkCategory::kSource, CurrentType() };
+    // The category flips to kSdr while imitating a receiver, so every consumer
+    // recognises it generically (prompt 3.1 / 5.1). The identifier still tells
+    // the built-in code which concrete node it is.
+    return sdr_imitation_
+        ? aqua::ArkTypeDescr{ aqua::ArkCategory::kSdr, aqua::ArkType::kSdrImmitator }
+        : aqua::ArkTypeDescr{ aqua::ArkCategory::kSource, aqua::ArkType::kFileSource };
 }
 
-void file_source::FileSourceArk::RegisterArk()
+void file_source::FileSourceArk::RegisterArk(std::vector<scheme::ArkRegistration>& out)
 {
-    scheme::ArkRegistry::instance().Register(aqua::kFileSource, {
+    // Append (never clear) so several nodes and DLL plugins can build one batch.
+    out.push_back({ aqua::kFileSource, {
         &FileSourceArk::StaticArkInfo,
         [](QWidget* main) { return scheme::MakeArk<FileSourceArk>(main); },
-        scheme::ShipPresentation::kDialog });
+        scheme::ShipPresentation::kDialog } });
 }
 
 aqua::ArkInfo file_source::FileSourceArk::GetArkInfo() const
@@ -207,7 +272,7 @@ aqua::ArkInfo file_source::FileSourceArk::GetArkInfo() const
         return StaticArkInfo();
 
     aqua::ArkInfo info;
-    info.type = { aqua::ArkCategory::kSource, aqua::kSdrImmitator };
+    info.type = { aqua::ArkCategory::kSdr, aqua::kSdrImmitator };
     info.key = "sdr_imitator";
     info.title = "SDR Immitator";
     info.icon_path = ":/buttons/button_images/waterfall.png";
@@ -236,10 +301,9 @@ void file_source::FileSourceArk::SetSdrImitatorMode(bool enabled)
 
     emit ArkInfoChanged();
     AQUA_STATUS(FileSource, enabled
-        ? QStringLiteral("SDR receiver on (samplerate %1 Hz%2)")
+        ? QStringLiteral("SDR receiver on (samplerate %1 Hz, %2)")
               .arg(descr_.sdr_samplerate_hz)
-              .arg(descr_.sdr_samplerate_hz > 0 && descr_.sdr_samplerate_hz < descr_.samplerate_hz
-                       ? QStringLiteral(", sweeping") : QStringLiteral(", locked"))
+              .arg(IsSweepMode() ? QStringLiteral("sweeping") : QStringLiteral("locked"))
         : QStringLiteral("Switched back to File Source"));
 }
 
@@ -295,9 +359,7 @@ void file_source::FileSourceArk::UpdateSource()
 		.arg(descr_.count_of_samples)
 		.arg(descr_.sdr_imitation)
 		.arg(descr_.sdr_samplerate_hz)
-		.arg(!descr_.sdr_imitation ? QStringLiteral("file")
-			: (descr_.sdr_samplerate_hz > 0 && descr_.sdr_samplerate_hz < descr_.samplerate_hz
-				? QStringLiteral("SDR-sweep") : QStringLiteral("SDR-locked")));
+		.arg(SdrModeLabel());
 
 	// Remember the file only once it resolved to a readable one, so a failed
 	// attempt never overwrites the last good path.

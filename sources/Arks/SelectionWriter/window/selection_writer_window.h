@@ -17,6 +17,11 @@ public:
 	void Stop();
 	void UpdateProgressRatio(const double status_ratio);
 	void UpdateBytesWritten	(size_t bytes_written);
+	// Continuous (open-ended) recording mode, used for SDR sources whose total
+	// duration is unknown: the finite percentage bar is replaced by an
+	// indeterminate "busy" bar so the UI does not fake a completion ratio
+	// (main prompt, point 9).
+	void SetContinuousMode(bool continuous);
 signals:
 	bool StartNeed(std::string path_record);
 	bool StopNeed();

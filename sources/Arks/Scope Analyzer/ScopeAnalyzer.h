@@ -1,5 +1,6 @@
 #pragma once
 #include "Arks/Interfaces/base_impl/ark_base.h"
+#include "Scheme/ArkRegistry.h"
 #include "DSP Tools/Localiser/HarmonicEstimator.h"
 #include "DSP Tools/Resampler/ResamplersImpl/MR Resampler/MultiRateResampler.h"
 #include "Utilities/file_helpers.h"
@@ -8,6 +9,7 @@
 
 #include <qpointer.h>
 #include <atomic>
+#include <vector>
 
 using namespace aqua;
 using namespace analyzer;
@@ -24,7 +26,7 @@ public:
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
 		static aqua::ArkInfo StaticArkInfo();
-		static void RegisterArk();
+		static void RegisterArk(std::vector<scheme::ArkRegistration>& out);
 protected:
 	void ActivateNode(const bool do_activate);
 	void UpdateHarmonicInfo();

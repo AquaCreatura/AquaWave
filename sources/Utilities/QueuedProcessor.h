@@ -12,7 +12,11 @@
 #include "Arks/Interfaces/ark_defs.h"
 #include "Utilities/aqua_obj_queue.h"
 
+#include <QString>
+
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <functional>
 #include <thread>
 
@@ -28,8 +32,18 @@ namespace aqua
         QueuedProcessor& operator=(const QueuedProcessor&) = delete;
 
         // Start the worker. `handler` runs on the worker thread and must be
-        // safe to call repeatedly. No-op if already running.
-        void Start(std::function<void(const DataInfo&)> handler, size_t capacity = 16);
+        // safe to call repeatedly. No-op if already running. `name` labels the
+        // queue in overflow logs (prompt 9: dropped blocks must be recorded).
+        //
+        // `keep_latest` selects the overflow policy (prompt 9):
+        //   * true  - visualizers: on backlog the worker skips straight to the
+        //             newest block and discards the stale ones, so the picture is
+        //             always current.
+        //   * false - demodulator-like: every block is processed in submission
+        //             order; when the queue is full the incoming block is dropped,
+        //             preserving the sequence of what is kept.
+        void Start(std::function<void(const DataInfo&)> handler, size_t capacity = 16,
+                   QString name = QString(), bool keep_latest = false);
         // Stop the worker and drain. Safe to call multiple times.
         void Stop();
 
@@ -38,12 +52,22 @@ namespace aqua
 
         bool IsRunning() const { return running_.load(std::memory_order_relaxed); }
 
+        // Number of blocks dropped so far because the queue was full.
+        uint64_t Dropped() const { return dropped_.load(std::memory_order_relaxed); }
+
     private:
         void WorkerLoop();
+        // Record `add` discarded blocks and emit a time-throttled warning log.
+        void NoteDrop(uint64_t add);
 
         aqua_queue::ObjQue<DataInfo> queue_;
         std::function<void(const DataInfo&)> handler_;
         std::thread worker_;
         std::atomic_bool running_{ false };
+        bool         keep_latest_{ false };
+        QString      name_;
+        std::atomic<uint64_t> dropped_{ 0 };
+        // Time-based throttle for the overflow log (only touched from the producer).
+        std::chrono::steady_clock::time_point last_drop_log_{};
     };
 }

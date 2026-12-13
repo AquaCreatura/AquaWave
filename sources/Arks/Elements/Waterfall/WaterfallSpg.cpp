@@ -23,27 +23,41 @@ bool WaterfallSpg::SendData(aqua::DataInfo const& data_info)
     if (!chart_) return true;
 
     auto& freq_info = data_info.freq_info_;
-    auto& iq = (std::vector<Ipp32fc>&)data_info.data_vec;
-
-    pipe_line_.Process(iq);
-
     const double sr = freq_info.samplerate_hz > 0 ? freq_info.samplerate_hz : 1.;
+
     // Frequency in MHz on the horizontal axis (matches the spectrum chart).
     draw_data dd;
     dd.freq_bounds = { (freq_info.carrier_hz - sr / 2.) / 1e6,
                        (freq_info.carrier_hz + sr / 2.) / 1e6 };
-    dd.time_pos = time_acc_sec_;
-    dd.data     = pipe_line_.meta->float_data;
+    // Real elapsed time from the source (it already folds in the sweep dwell
+    // pause), so the waterfall scrolls in wall-clock seconds as the prompt asks
+    // (point 5.4) and a held channel occupies the right number of rows. Fall back
+    // to the locally accumulated duration only if the source sent no timestamp.
+    dd.time_pos = data_info.time_point > 0. ? data_info.time_point : time_acc_sec_;
+
+    if (data_info.spectrum_ready)
+    {
+        // Ready dB spectrum from the viewer's shared pipeline: no second FFT.
+        dd.data = (const std::vector<float>&)data_info.data_vec;
+    }
+    else
+    {
+        auto& iq = (std::vector<Ipp32fc>&)data_info.data_vec;
+        pipe_line_.Process(iq);
+        dd.data = pipe_line_.meta->float_data;
+        // Keep the local clock as the fallback reference.
+        time_acc_sec_ += static_cast<double>(iq.size()) / sr;
+    }
     chart_->PushData(dd);
 
     if (++received_lines_ <= 2 || received_lines_ % 5000 == 0)
-        qInfo().noquote() << QStringLiteral("Waterfall line #%1: freq=[%2..%3]MHz bins=%4")
+        qInfo().noquote() << QStringLiteral("Waterfall line #%1: freq=[%2..%3]MHz t=%4s bins=%5 ready=%6")
             .arg(received_lines_)
             .arg(dd.freq_bounds.low, 0, 'f', 3).arg(dd.freq_bounds.high, 0, 'f', 3)
-            .arg(static_cast<int>(dd.data.size()));
+            .arg(dd.time_pos, 0, 'f', 2)
+            .arg(static_cast<int>(dd.data.size()))
+            .arg(data_info.spectrum_ready);
 
-    // Each line advances the timeline by the block's real duration.
-    time_acc_sec_ += static_cast<double>(iq.size()) / sr;
     return true;
 }
 

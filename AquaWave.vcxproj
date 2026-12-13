@@ -15,6 +15,21 @@
     <Keyword>Qt4VSv1.0</Keyword>
     <QtMsBuild Condition="'$(QtMsBuild)'=='' OR !Exists('$(QtMsBuild)\qt.targets')">$(MSBuildProjectDirectory)\QtMsBuild</QtMsBuild>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+    <!--
+      Qt VS Tools 3.x: the entire Qt-settings pipeline (QtVarsFilePath, moc/rcc/uic tool
+      paths) is gated on $(QtVsProjectSettings)=='true'. qt_defaults.props DERIVES that
+      flag from $(Keyword): this project keeps the legacy keyword "Qt4VSv1.0", which maps
+      to project-format version 200 (< the required 300), so qt_defaults.props forces
+      QtVsProjectSettings=false. QtVarsFilePath then stays empty and the QtVarsRead target
+      fails with MSB4044 ("File" not specified on ReadLinesFromFile). The build-*.bat is
+      unaffected because it passes /p:QtVsProjectSettings=true on the command line (global
+      properties cannot be overridden by any in-project PropertyGroup). The effective fix
+      is applied right after qt_defaults.props is imported below, so the IDE build matches
+      the working .bat exactly (QtVsProjectClProperties stays false, as in the .bat).
+      QtToolsPath is kept as a fallback here because QtInstall is empty in this legacy
+      project (it relies on the $(QTDIR) environment variable for its include paths).
+    -->
+    <QtToolsPath Condition="'$(QtToolsPath)'==''">C:\Qt\Qt5.14.2\5.14.2\msvc2017_64\bin</QtToolsPath>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'" Label="Configuration">
@@ -34,6 +49,16 @@
   <ImportGroup Condition="Exists('$(QtMsBuild)\qt_defaults.props')">
     <Import Project="$(QtMsBuild)\qt_defaults.props" />
   </ImportGroup>
+  <!--
+    Re-assert QtVsProjectSettings=true AFTER qt_defaults.props (which flips it to false
+    because of the legacy Qt4VSv1.0 keyword) and BEFORE Qt.props / qt.targets, where
+    QtVarsFilePath is computed. This is what makes building from the Visual Studio IDE
+    behave identically to build-*.bat. A command-line /p:QtVsProjectSettings value still
+    wins over this (global properties always take precedence).
+  -->
+  <PropertyGroup>
+    <QtVsProjectSettings>true</QtVsProjectSettings>
+  </PropertyGroup>
   <ImportGroup Label="ExtensionSettings" />
   <ImportGroup Label="Shared" />
   <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)' == 'Debug|x64'">

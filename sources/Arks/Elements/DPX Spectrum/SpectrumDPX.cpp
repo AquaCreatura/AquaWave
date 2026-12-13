@@ -71,6 +71,27 @@ bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
 {
     if(data_info.data_vec.empty()) return true; // Если входные данные пусты, выходим.
     auto &freq_info  = data_info.freq_info_;
+
+    // Ready spectrum from the viewer's shared pipeline: draw it directly, no
+    // second FFT (the spectrum is computed once in the Spectral Viewer).
+    if (data_info.spectrum_ready)
+    {
+        const auto& spec = (const std::vector<float>&)data_info.data_vec;
+        draw_data ready_draw;
+        if (chart_type_ == kDpxChartType::kFFT) {
+            Limits<double> freq_bounds = { freq_info.carrier_hz - freq_info.samplerate_hz / 2.,
+                                           freq_info.carrier_hz + freq_info.samplerate_hz / 2. };
+            ready_draw.freq_bounds = freq_bounds / freq_divider_;
+        }
+        else {
+            ready_draw.freq_bounds = dpx_drawer_->GetHorizontalMinMaxBounds();
+        }
+        ready_draw.time_pos = data_info.time_point;
+        ready_draw.data     = spec;
+        dpx_drawer_->PushData(ready_draw);
+        return true;
+    }
+
     auto &passed_data = (std::vector<Ipp32fc>&)data_info.data_vec; // Приведение типа.
 	if (n_fft_ != passed_data.size()) return false;
 

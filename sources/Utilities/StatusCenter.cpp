@@ -25,20 +25,24 @@ void StatusCenter::Status(const QString& subsystem, const QString& text)
     entry.subsystem = subsystem;
     entry.text      = text;
 
+    QString summary;
     {
         const QMutexLocker locker(&mutex_);
         history_.append(entry);
         while (history_.size() > kMaxHistory)
             history_.removeFirst();
         summary_ = subsystem + ": " + text;
+        summary = summary_;
     }
 
     // Mirror to the log file (Logger is itself thread-safe).
     Logger::Instance().Write("STATUS", subsystem, text);
 
     // Auto-connection queues these onto the GUI thread when called from a worker.
+    // Emit the locally captured summary (not the member) to avoid a data race if
+    // another thread updates it between the unlock and the emit.
     emit StatusAppended(entry);
-    emit SummaryChanged(summary_);
+    emit SummaryChanged(summary);
 }
 
 QString StatusCenter::Summary() const

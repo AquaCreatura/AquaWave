@@ -32,11 +32,17 @@ namespace aqua
         Logger& operator=(const Logger&) = delete;
 
         void EnsureOpen();
+        // Roll the active file to numbered backups when it exceeds kMaxBytes, so a
+        // long-running session cannot grow one file without bound (prompt 11.3).
+        void RotateIfNeeded();
 
         QMutex       mutex_;
         std::ofstream stream_;
         QString      file_path_;
         bool         opened_{ false };
+        qint64       written_bytes_{ 0 };
+        static constexpr qint64 kMaxBytes   = 8 * 1024 * 1024; // 8 MB per file
+        static constexpr int    kKeepBackups = 5;
     };
 }
 

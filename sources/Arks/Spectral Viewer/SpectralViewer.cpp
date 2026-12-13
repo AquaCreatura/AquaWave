@@ -8,11 +8,13 @@
 #include "Scheme/ArkRegistry.h"
 #include "special_defs/file_souce_defs.h"
 #include "special_defs/file_writer_defs.h"
+#include "DSP Tools/Pipelines/BasePipes.h"
 
 #include <qdebug.h>
 #include <qmessagebox.h>
 #include <QVector>
 
+#include <cstring>
 #include <utility>
 
 using namespace spectral_viewer;
@@ -77,14 +79,38 @@ SpectralViewer::SpectralViewer()
 	connect(window_, &SpectralViewerWindow::FftChangeNeed, this, &SpectralViewer::SetNewFftOrder);
 	connect(window_, &SpectralViewerWindow::RecordSelectionNeed, this, &SpectralViewer::StartSelectionRecord);
 
-	// Feed the DPX from a worker thread so the file source never waits on us.
+	// The shared spectrum pipeline: FFT (fftshifted) -> power in dB. It runs once
+	// per block on the worker thread; the elements receive the ready spectrum.
+	fft_pipe_line_.AddNextPipe(std::make_shared<pipes::FFtPipe>());
+	fft_pipe_line_.AddNextPipe(std::make_shared<pipes::PowerToDbPipe>());
+
+	// Feed the charts from a worker thread so the file source never waits on us.
 	data_queue_.Start([this](const aqua::DataInfo& info)
 	{
+		if (info.data_vec.empty())
+			return;
+
+		// Compute the spectrum ONCE (the main pipeline lives in the viewer). The
+		// elements get a ready dB spectrum and skip their own FFT, so the spectrum
+		// is never computed twice for the same block.
+		aqua::DataInfo ready = info;
+		if (!ready.spectrum_ready)
+		{
+			fft_pipe_line_.Process((std::vector<Ipp32fc>&)ready.data_vec);
+			// Hand the float spectrum over with the codebase's data_vec convention:
+			// size() == ELEMENT count (floats), buffer sized for them. Swap (like the
+			// source does) rather than memcpy+resize-to-bytes, which would make
+			// size() a byte count and cause the consumers' (vector<float>&) cast to
+			// read 4x past the buffer (heap corruption).
+			ready.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(fft_pipe_line_.meta->float_data));
+			ready.spectrum_ready = true;
+		}
+
 		if (spectrum_)
-			spectrum_->SendData(info);
+			spectrum_->SendData(ready);
 		if (waterfall_ && waterfall_active_.load(std::memory_order_relaxed))
-			waterfall_->SendData(info);
-	});
+			waterfall_->SendData(ready);
+	}, 16, QStringLiteral("SpectralViewer"), true);
 }
 
 SpectralViewer::~SpectralViewer()
@@ -157,13 +183,10 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kActivate)
 	{
-		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kActivate);
 		window_->ActivateCur(true);
-		
 	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kDeactivate)
 	{
-		aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kDeactivate);
 		window_->ActivateCur(false);
 	}
 
@@ -211,12 +234,12 @@ aqua::ArkTypeDescr spectral_viewer::SpectralViewer::GetType() const
     return { aqua::ArkCategory::kAnalyzer, aqua::kSpectralViewer };
 }
 
-void spectral_viewer::SpectralViewer::RegisterArk()
+void spectral_viewer::SpectralViewer::RegisterArk(std::vector<scheme::ArkRegistration>& out)
 {
-    scheme::ArkRegistry::instance().Register(aqua::kSpectralViewer, {
+    out.push_back({ aqua::kSpectralViewer, {
         &SpectralViewer::StaticArkInfo,
         [](QWidget*) { return scheme::MakeArk<SpectralViewer>(); },
-        scheme::ShipPresentation::kWindow });
+        scheme::ShipPresentation::kWindow } });
 }
 
 aqua::ArkInfo spectral_viewer::SpectralViewer::GetArkInfo() const
@@ -258,23 +281,38 @@ bool SpectralViewer::Reload()
 		req_dove->target_ark = shared_from_this();
 		// The viewer wants to SEE the receiver sweep the band; recording and
 		// demodulation request a fixed tuning instead (sweep_mode stays false).
-		req_dove->sweep_mode = true;
 		req_dove->setup.emplace();
+		req_dove->setup->sweep_mode = true;
 		req_dove->setup->chunk_size = std::max(16i64, n_fft_.load());
 		req_dove->setup->carrier_hz = src_info_.descr.carrier_hz;
 		req_dove->setup->banwidth_hz = src_info_.descr.samplerate_hz * src_info_.descr.bw_ratio_;
 		req_dove->setup->samplerate_hz = src_info_.descr.samplerate_hz;
+		const int64_t requested_sr = req_dove->setup->samplerate_hz;
+		const int64_t requested_bw = req_dove->setup->banwidth_hz;
 		if (!file_src->PostDove(req_dove)) {
 			QMessageBox::warning(nullptr, "Cannot Send Data", "Do something with DPX or file source, or...");
+		}
+		// Process the parameters the receiver ACTUALLY established: kInitiate wrote
+		// them back into setup (they may differ from the request - clock decimation,
+		// carrier tuning grid). The per-block freq_info already carries the actual
+		// band the charts draw; here we record the negotiation in the log.
+		{
+			const auto& act = *req_dove->setup;
+			qInfo().noquote() << QStringLiteral("SpectralViewer: receiver established fc=%1Hz sr=%2Hz bw=%3Hz (requested sr=%4Hz bw=%5Hz)")
+				.arg(act.carrier_hz).arg(act.samplerate_hz).arg(act.banwidth_hz)
+				.arg(requested_sr).arg(requested_bw);
 		}
 	}
 
 	// SDR sources stream continuously and have no file time axis to paint a
-	// static spectrogram over: show the live waterfall instead.
-	const bool is_sdr = (file_src->GetType().type == aqua::kSdrImmitator);
+	// static spectrogram over: show the live waterfall instead. The decision is
+	// made on the source CATEGORY, so a real receiver or a third-party DLL SDR
+	// picks the waterfall with no change here (prompt 5.1).
+	const bool is_sdr = aqua::IsSdrSource(file_src->GetType());
 	waterfall_active_.store(is_sdr, std::memory_order_relaxed);
-	window_->ShowChart(is_sdr ? SpectralViewerWindow::kWaterfall
-	                          : SpectralViewerWindow::kStaticSpg);
+	// Mutually exclusive band chart: SDR -> live Waterfall, file -> Static
+	// Spectrogram. The side button re-purposes itself so only one is ever shown.
+	window_->SetSdrMode(is_sdr);
 	qInfo().noquote() << QStringLiteral("SpectralViewer reload: source type=%1 -> %2 chart")
 		.arg(static_cast<int>(file_src->GetType().type))
 		.arg(is_sdr ? QStringLiteral("waterfall") : QStringLiteral("static-spectrogram"));

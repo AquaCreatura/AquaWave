@@ -90,6 +90,20 @@ void SelectionWriterWindow::UpdateBytesWritten(size_t bytes_written)
 	ui_.mbytes_written_spinbox->setValue(bytes_written / 1.e6);
 }
 
+void SelectionWriterWindow::SetContinuousMode(bool continuous)
+{
+	// Indeterminate (busy) bar while recording an open-ended SDR stream; the
+	// normal 0..1000 finite scale otherwise. Restoring the finite range keeps the
+	// static spectrogram / file-recording behaviour unchanged.
+	if (continuous)
+		ui_.progress_bar->setRange(0, 0);
+	else
+	{
+		ui_.progress_bar->setRange(0, 1000);
+		ui_.progress_bar->setValue(0);
+	}
+}
+
 
 void SelectionWriterWindow::OnChoosePathButton()
 {

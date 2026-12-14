@@ -33,18 +33,23 @@ jobs:
       - name: Install Intel oneAPI Base Toolkit (IPP + TBB)
         run: winget install --id Intel.OneAPI.BaseToolkit -e --accept-package-agreements --accept-source-agreements --silent
 
-      # Locate the preinstalled Visual Studio 2022 and put MSBuild on PATH. This is
-      # what CMake's "Visual Studio 17 2022" generator needs; without it CMake can
-      # report "could not find any instance of Visual Studio" on the runner.
+      # Locate the preinstalled Visual Studio 2022 and put MSBuild on PATH.
+      # microsoft/setup-msbuild@v2 resolves 'vswhere' from PATH, but the oneAPI
+      # install above shadows it with Chocolatey's vswhere stub, which cannot see
+      # the runner's VS 2022 ("Unable to find MSBuild"). Call the authoritative
+      # Visual Studio Installer vswhere directly instead.
       - name: Set up MSBuild (Visual Studio 2022)
-        uses: microsoft/setup-msbuild@v2
-        with:
-          # setup-msbuild resolves vswhere from PATH, and on the runner the oneAPI
-          # install puts Chocolatey's vswhere (3.1.7) there first. That vswhere
-          # rejects the wildcard form '17.*' with "Error 0x57: not a valid version
-          # range" (exit 87), so pass a proper vswhere range instead.
-          vs-version: '[17.0,18.0)'
-          msbuild-architecture: x64
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          if (-not (Test-Path $vswhere)) { Write-Error "vswhere not found at $vswhere"; exit 1 }
+          $vs = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -property installationPath
+          if (-not $vs) { Write-Error "No Visual Studio installation with MSBuild found"; exit 1 }
+          $msbuildDir = Join-Path $vs "MSBuild\Current\Bin"
+          if (-not (Test-Path $msbuildDir)) { Write-Error "MSBuild dir missing: $msbuildDir"; exit 1 }
+          $msbuildDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          Write-Output "Using Visual Studio: $vs"
+          Write-Output "Added MSBuild to PATH: $msbuildDir"
 
       - name: Configure (CMake + Visual Studio 2022)
         run: >

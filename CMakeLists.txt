@@ -114,12 +114,26 @@ find_library(AQUA_TBB_LIB     NAMES tbb12      PATHS "${TBB_DIR}/lib"
 find_library(AQUA_OMP_LIB     NAMES libiomp5md PATHS "${COMPILER_DIR}/lib"
     PATH_SUFFIXES x64                                                      REQUIRED NO_DEFAULT_PATH)
 
+# Link by NAME and put the discovered directories on the linker search path. This
+# matters for oneTBB: its tbb12.lib is a stub that, in a Debug build, emits a
+# "#pragma comment(lib, "tbb12_debug.lib")" directive, so the linker must be able
+# to find tbb12_debug.lib in the same folder. Hard-coding an absolute path to
+# tbb12.lib (without the folder on LIBPATH) breaks that auto-link with LNK1104.
+get_filename_component(AQUA_IPP_LIBDIR     "${AQUA_IPPS_LIB}"    DIRECTORY)
+get_filename_component(AQUA_TBB_LIBDIR    "${AQUA_TBB_LIB}"      DIRECTORY)
+get_filename_component(AQUA_COMPILER_LIBDIR "${AQUA_OMP_LIB}"    DIRECTORY)
+
+target_link_directories(AquaWave PRIVATE
+    "${AQUA_IPP_LIBDIR}"
+    "${AQUA_TBB_LIBDIR}"
+    "${AQUA_COMPILER_LIBDIR}")
+
 target_link_libraries(AquaWave PRIVATE
     Qt5::Core Qt5::Gui Qt5::Widgets Qt5::Multimedia Qt5::MultimediaWidgets
     QWKCore QWKWidgets
     # Intel IPP (static, multithreaded) + TBB + OpenMP runtime
-    ${AQUA_IPPS_LIB} ${AQUA_IPPCORE_LIB} ${AQUA_IPPVM_LIB}
-    ${AQUA_TBB_LIB}
-    ${AQUA_OMP_LIB})
+    ippsmt ippcoremt ippvmmt
+    tbb12
+    libiomp5md)
 
 set_target_properties(AquaWave PROPERTIES WIN32_EXECUTABLE TRUE)

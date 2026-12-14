@@ -52,11 +52,9 @@ struct LinesInfo
         double  value_;
         bool    is_text_line_{false};             
     }; 
-    std::vector<LineInfo>       grid_lines_      ; //Set of our lines to draw
+    std::vector<LineInfo>       grid_lines_      ;
     double                      grid_lines_delta_; //Delta between lines
-    //Process32fc to fill grid lines vector, according data
     bool FillLineVectors(const int distance_px, const Limits<double>& val_bounds);
-    //Return extension of power of 10 to show flaot value
     int  GetFloatStringPower();
 };
 

@@ -61,13 +61,10 @@ bool AxisManager::DrawAxis(QPainter& passed_painter)
         last_widget_size_ = scale_info_.pix_info_.widget_size_px;
 		last_chart_size_  = scale_info_.pix_info_.chart_size_px;
     }
-    // Заполняем прозрачным фоном
     cache_pixmap_.fill(Qt::transparent);
-    // Привязываем QPainter к Pixmap
     QPainter cur_painter(&cache_pixmap_);
 	if(scale_info_.val_info_.view_bounds.vert.high == 100) 
 		cache_pixmap_.fill(Qt::transparent);
-    // Инициализация перьев
     QPen text_pen;
     text_pen.setColor(colors_.text_color);
 
@@ -80,7 +77,6 @@ bool AxisManager::DrawAxis(QPainter& passed_painter)
 
     DrawMarginBackGround(cur_painter, frame_pen);
 
-    // Горизонтальная ось
     {
         Limits<double> scaled_bounds = scale_info_.val_info_.view_bounds.hor; 
 
@@ -89,34 +85,27 @@ bool AxisManager::DrawAxis(QPainter& passed_painter)
         auto& cur_line_info = axis_.hor.grid_info;
         const int axis_height = scale_info_.pix_info_.chart_size_px.vert;
         const int axis_width = scale_info_.pix_info_.chart_size_px.hor;
-        // Получаем порядок для форматирования чисел с плавающей точкой
         const int dot_power_string = axis_.hor.grid_info.GetFloatStringPower();
 
-        // Подпись оси
         {
             cur_painter.setPen(text_pen);
             cur_painter.drawText(5, scale_info_.pix_info_.widget_size_px.vert - 5, 
                                 axis_.hor.qstr_suffix);
         }
 
-        // Проходим по всем линиям сетки
         for (const auto& hor_line : cur_line_info.grid_lines_)
         {
-            // Точка на оси
             const QPoint axis_point = {hor_line.pixel_number_, axis_height};
-            // Рисуем линию сетки
             {
                 const QPoint end_point = {hor_line.pixel_number_, 0};
                 cur_painter.setPen(grid_pen);
                 cur_painter.drawLine(axis_point, end_point);
             }
-            // Рисуем метку
             {
                 const QPoint mark_point = {hor_line.pixel_number_, axis_height + hatch_size_px_c_expr};
                 cur_painter.setPen(frame_pen);
                 cur_painter.drawLine(axis_point, mark_point);
             }
-            // Если линия сопровождается текстом — отображаем его
             if (hor_line.is_text_line_)
             {
                 cur_painter.setPen(text_pen);
@@ -127,40 +116,32 @@ bool AxisManager::DrawAxis(QPainter& passed_painter)
         }
     }
 
-    // Вертикальная ось
     {
         axis_.vert.grid_info.FillLineVectors(scale_info_.pix_info_.chart_size_px.vert, 
                                                         scale_info_.val_info_.view_bounds.vert);
         auto& cur_line_info = axis_.vert.grid_info;
         const int axis_height = scale_info_.pix_info_.chart_size_px.vert;
         const int axis_width = scale_info_.pix_info_.chart_size_px.hor;
-        // Получаем порядок для форматирования чисел с плавающей точкой
         const int dot_power_string = axis_.vert.grid_info.GetFloatStringPower();
 
-        // Подпись оси
         {
             cur_painter.setPen(text_pen);
             cur_painter.drawText(axis_width + 5, 15, axis_.vert.qstr_suffix);
         }
-        // Проходим по всем линиям сетки
         for (const auto& vert_line : cur_line_info.grid_lines_)
         {
-            // Точка на оси
             const QPoint axis_point = {axis_width, scale_info_.pix_info_.chart_size_px.vert - vert_line.pixel_number_};
 
-            // Рисуем линию сетки
             {
                 const QPoint end_point = {0, axis_point.y()};
                 cur_painter.setPen(grid_pen);
                 cur_painter.drawLine(axis_point, end_point);
             }
-            // Рисуем метку
             {
                 const QPoint mark_point = {axis_width + hatch_size_px_c_expr, axis_point.y()};
                 cur_painter.setPen(frame_pen);
                 cur_painter.drawLine(axis_point, mark_point);
             }
-            // Если линия сопровождается текстом — отображаем его
             if (vert_line.is_text_line_)
             {
                 cur_painter.setPen(text_pen);
@@ -219,7 +200,6 @@ bool AxisManager::DrawMarginBackGround(QPainter& passed_painter, const QPen& fra
     polyg.lineTo(pix_info.widget_size_px.hor, pix_info.widget_size_px.vert);
     //F stage
     polyg.lineTo(0                                 , pix_info.widget_size_px.vert);
-    //Fill this polygon
     passed_painter.fillPath(polyg, strange_grad);
     //Frame around margin axises 
     {
@@ -233,7 +213,6 @@ bool AxisManager::DrawMarginBackGround(QPainter& passed_painter, const QPen& fra
 }
 
 
-//Is our value_ in bound 
 template<typename W>
 bool IsInBound(const W left_val, const W passed_val, const W right_val)
 {
@@ -243,25 +222,19 @@ bool AxisManager::LinesInfo::FillLineVectors(const int distance_px_, const Limit
 {
 	grid_lines_.clear();
 
-	// ---------------------------------------------------------------------
-	// 1. Подготовительные вычисления
-	// ---------------------------------------------------------------------
 	const bool is_inverted = val_bounds.high < val_bounds.low;
 	const double low = is_inverted ? val_bounds.high : val_bounds.low;
 	const double high = is_inverted ? val_bounds.low : val_bounds.high;
 	const double delta_val = high - low;
     if (delta_val <= 0.0 || distance_px_ <= 0 || !std::isfinite(delta_val) || delta_val < 1.e-20) {
         AQUA_LOG_WARN(gui) << "FillLineVectors error passed values\n";
-        return false;                       // некорректные данные
+        return false;
     }
 		
 
 											// Максимально допустимое количество линий, исходя из пиксельного шага
 	const int max_lines_count = distance_px_ / range_between_lines_px_ + 1;
 
-	// ---------------------------------------------------------------------
-	// 2. Выбор оптимального шага между линиями (step)
-	// ---------------------------------------------------------------------
 	// Желаемое количество линий (обычно 5-10, но не больше max_lines_count)
 	const int desired_lines_count = std::min(10, max_lines_count);
 	const double rough_step = delta_val / desired_lines_count;
@@ -289,17 +262,11 @@ bool AxisManager::LinesInfo::FillLineVectors(const int distance_px_, const Limit
 		lines_count = static_cast<int>(delta_val / step) + 1;
 	}
 
-	// ---------------------------------------------------------------------
-	// 3. Определение шага для текстовых подписей (text_step)
-	// ---------------------------------------------------------------------
 	const int lines_per_text = (lines_count >= 5) ? 2 : 1;
 	const double text_step = step * lines_per_text;
 
 	grid_lines_delta_ = text_step;   // сохраняем для внешнего использования
 
-									 // ---------------------------------------------------------------------
-									 // 4. Генерация линий
-									 // ---------------------------------------------------------------------
 	const double x_scale = distance_px_ / delta_val;
 	const int right_text_limit = (distance_px_ > empty_margin_.second)
 		? distance_px_ - empty_margin_.second
@@ -321,7 +288,6 @@ bool AxisManager::LinesInfo::FillLineVectors(const int distance_px_, const Limit
 		if (value < low - 1e-12 || value > high + 1e-12)
 			continue;
 
-		// Пиксельная координата
 		int pixel = static_cast<int>((value - low) * x_scale);
 		if (!IsInBound(5, pixel, distance_px_ - 5))
 			continue;   // слишком близко к краям
@@ -329,7 +295,6 @@ bool AxisManager::LinesInfo::FillLineVectors(const int distance_px_, const Limit
 		LineInfo info;
 		info.pixel_number_ = pixel;
 
-		// Проверка, должна ли линия иметь текстовую подпись
 		// Линия считается текстовой, если она близка к целому кратному text_step
 		double rem = fmod(value, text_step);
 		// Приводим остаток к положительному значению в [0, text_step)

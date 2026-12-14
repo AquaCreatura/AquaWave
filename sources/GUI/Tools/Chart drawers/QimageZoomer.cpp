@@ -85,7 +85,6 @@ QPixmap& QimageZoomer::GetPrecisedPart(const HorVerLim<double>& full_image_value
                                        const HorVerLim<double>& target_display_value_bounds,
                                        const HV_Info<int>& target_output_size)
 {
-    // Update current request parameters
     last_min_max_value_bounds_ = full_image_value_bounds;
     last_target_value_bounds_ = target_display_value_bounds;
     target_output_size_ = target_output_size;
@@ -105,7 +104,7 @@ QImage QimageZoomer::HorMaxPoolingScale(QImage & base_qimage, HV_Info<int> targe
 		return QImage();
 
 	// Приводим исходное изображение к формату ARGB32 для единообразного доступа к пикселям
-	QImage src = base_qimage; //convertToFormat(QImage::Format_ARGB32);
+	QImage src = base_qimage;
 	int src_w = src.width();
 	int src_h = src.height();
 
@@ -126,12 +125,10 @@ QImage QimageZoomer::HorMaxPoolingScale(QImage & base_qimage, HV_Info<int> targe
 		const QRgb* src_line = reinterpret_cast<const QRgb*>(src.constScanLine(src_y));
 		QRgb* dst_line = reinterpret_cast<QRgb*>(result.scanLine(y));
 
-		// Обработка горизонтали: max pooling
 		for (int x = 0; x < target.hor; ++x) {
 			int left = (x * src_w) / target.hor;
 			int right = ((x + 1) * src_w) / target.hor;
 
-			// Гарантируем, что в диапазоне есть хотя бы один пиксель
 			if (right <= left)
 				right = left + 1;
 
@@ -172,19 +169,15 @@ bool QimageZoomer::NeedRedraw() const
 		is_change_by_user = true;
     }
 
-    // Check if output size has changed from last rendered
     if (rendered_target_output_size_ != target_output_size_) {
 		need_redraw = true;
 		is_change_by_user = true;
     }
 
-    // Check if full image value bounds have changed from last rendered
     if (rendered_min_max_value_bounds_ != last_min_max_value_bounds_) {
 		need_redraw = true;
-		//is_change_by_user = true;
     }
 
-    // Check if target display value bounds have changed from last rendered
     if (rendered_target_value_bounds_ != last_target_value_bounds_) {
 		need_redraw = true;
 		is_change_by_user = true;
@@ -216,7 +209,6 @@ bool QimageZoomer::UpdateQPixmap()
     }
     const auto base_image_width  = base_image_->width();
     const auto base_image_height = base_image_->height();
-    // Calculate pixel coordinates for cropping based on value bounds
     HV_Info<Limits<int>> basic_pixel_crop_bounds = CalculatePixelCropBounds(
         base_image_width, base_image_height,
         last_min_max_value_bounds_,
@@ -286,7 +278,6 @@ HV_Info<Limits<int>> QimageZoomer::CalculatePixelCropBounds(
     double full_h_span = safe_span(full_val_bounds.hor.low, full_val_bounds.hor.high);
     double full_v_span = safe_span(full_val_bounds.vert.low, full_val_bounds.vert.high);
 
-    // Calculate pixel coordinates for the target display value bounds
     // Horizontal
     // The ratio of the target range within the full range.
     double h_start_ratio = (target_val_bounds.hor.low - full_val_bounds.hor.low) / full_h_span;

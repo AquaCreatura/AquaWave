@@ -43,7 +43,7 @@ namespace scheme
 		// background and repaint every node/link. QPointer guards against the
 		// scene being destroyed while the listener is still registered.
 		QPointer<SchemeScene> self(this);
-		aqua::ThemeManager::instance().addListener([self](aqua::Theme t) {
+		aqua::ThemeManager::instance().addListener(this, [self](aqua::Theme t) {
 			if (!self)
 				return;
 			const bool dark = (t == aqua::Theme::Dark);

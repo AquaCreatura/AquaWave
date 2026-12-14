@@ -96,10 +96,8 @@ inline std::string generate_filename(const int64_t carrier_hz,
 // Функция генерирует имя файла с датой, временем и комментариями
 // Формат: "dd.mm.yyyy hh_mm_ss comment"
 inline std::string gen_time_string(const std::string& comment = "") {
-    // Получаем текущее время
     std::time_t t = std::time(nullptr);
 
-    // Преобразуем время в локальное представление
     struct tm local_tm;
 #if defined(_WIN32) || defined(_WIN64)
     localtime_s(&local_tm, &t);  // Безопасная версия для Windows
@@ -107,9 +105,7 @@ inline std::string gen_time_string(const std::string& comment = "") {
     localtime_r(&t, &local_tm);  // Потокобезопасная версия для POSIX-систем
 #endif
 
-    // Буфер для формирования строки имени файла
     char buffer[64] = {0};
-    // Форматирование: dd.mm.yyyy hh_mm_ss comment
     // Обратите внимание: local_tm.tm_mon хранит месяц от 0 до 11, tm_year – количество лет с 1900
     std::snprintf(buffer, sizeof(buffer), "%02d.%02d.%04d %02d_%02d_%02d %s",
                   local_tm.tm_mday, local_tm.tm_mon + 1, local_tm.tm_year + 1900,
@@ -142,7 +138,6 @@ inline std::string ValueToString(double v, int precision, const char* divider = 
 	for (int i = n - 3; i > 0; i -= 3)
 		s.insert(i, divider);
 
-	// Добавление дробной части (если точность > 0)
 	if (precision > 0) {
 		s += '.';
 		std::string frac_str = std::to_string(frac_part);

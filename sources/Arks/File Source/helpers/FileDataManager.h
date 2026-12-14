@@ -45,10 +45,8 @@ namespace file_source
         };
 
     public:
-        // Конструктор: принимает weak_ptr на ARK и параметры файла
         FileDataListener(const aqua::ArkWptr& weak_ptr, const FileSourceDescription& params);
         
-        // Установка базовых параметров (частота, размер блока и т. д.)
         void SetBaseParams(InitParams &setup);
 		void SetChunkSize(const int chunk_size);
         // Остановка процесса чтения
@@ -69,7 +67,6 @@ namespace file_source
 		// FileSourceDescription (sdr_* fields).
 		bool StartSdrStream(const InitParams& setup, bool sweep);
 
-        // Получение текущего состояния слушателя
         const ListenerState GetState() const;
 
     private:
@@ -97,7 +94,6 @@ namespace file_source
          */
         void ReadAroundProcess(double pos_ratio, int64_t out_data_size);
 		void LoopReadPointsProcess();
-        // Отправка подготовленных данных (вероятно, в ARK)
         void SendPreparedData();
 
     private:
@@ -118,10 +114,8 @@ namespace file_source
     class FileDataManager
     {
     public:
-        // Конструктор: принимает параметры файла
         FileDataManager(const FileSourceDescription& params);
         
-        // Инициализация слушателя для ARK (если его ещё нет)
         void InitReader(const aqua::ArkWptr& reader, InitParams &setup);
 		void UpdateChunkSize(const aqua::ArkWptr& reader, const int chunk_size);
         
@@ -131,7 +125,6 @@ namespace file_source
         // SDR-imitation streaming for the given reader.
         void StartSdrStream(const aqua::ArkWptr& reader, const InitParams& setup, bool sweep);
 
-        // Удаление слушателя для указанного ARK
         void DeleteReader(const aqua::ArkWptr& reader);
 		void StopAllReaders();
     private:

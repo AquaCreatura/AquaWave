@@ -49,8 +49,6 @@ AquaDemodWindow::AquaDemodWindow(bool is_light_mode) :
 
 AquaDemodWindow::~AquaDemodWindow() = default;
 
-// --- Полная раскладка (созвездие, параметры, петли) ---
-
 void AquaDemodWindow::SetupConstellationChart()
 {
 	constel_chart_ = new constel::ChartConstel(ui_.constel_box);
@@ -281,8 +279,6 @@ void AquaDemodWindow::ApplyCompactMode(bool compact)
 }
 
 
-// --- Внешнее API: параметры и оценки ---
-
 void AquaDemodWindow::SetFreqParams(aqua_opt<double> carrier_hz, aqua_opt<double> symbol_rate_hz)
 {
 	QSignalBlocker fc_blocker(ui_.fc_spin);
@@ -436,8 +432,6 @@ void AquaDemodWindow::SetRunningState(bool running)
 	is_running_ = running;
 	UpdateRunUI();
 }
-
-// --- Созвездие ---
 
 void AquaDemodWindow::PushConstelData(std::vector<Ipp32fc>& constel_data)
 {

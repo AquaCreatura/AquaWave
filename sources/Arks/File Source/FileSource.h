@@ -14,13 +14,11 @@ namespace file_source
     class FileSourceArk : public aqua::ArkBase
     {
     public:
-        FileSourceArk(QWidget *main_window = nullptr);  // Constructor
-        ~FileSourceArk(); // Destructor
+        FileSourceArk(QWidget *main_window = nullptr);
+        ~FileSourceArk();
 
-        // Sends data information to the destination
         virtual bool SendData(aqua::DataInfo const & data_info) override;
 
-        // Sends a Dove object (e.g., command or signal)
         virtual bool PostDove(aqua::DoveSptr const & sent_dove) override;
 
         QJsonObject GetSettings() const override;

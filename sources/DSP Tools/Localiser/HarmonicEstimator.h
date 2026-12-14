@@ -3,22 +3,6 @@
 #include <map>
 #include <vector>
 
-/*
-	enum class analz_chart_type : int {
-		undefined = 0,
-		kAcf = 1, //АКФ
-
-		kPhasorSpectrum = 2, //Спектр мгновенной частоты (Символьная для PSK)
-		kEnvelopeSpectrum = 4, //Спектр огибающей (Символьная для AM)
-
-		kPowerSpectrum = 8, //Спектр степени (Отстройка несущей)
-
-		kBandwidth = 16, //Ширина полосы
-
-		kConstellation = 32
-	};
-
-*/
 using namespace analyzer;
 class HarmonicEstimator {
 public:

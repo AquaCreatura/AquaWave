@@ -15,13 +15,11 @@ namespace file_writer
 	class SelectionWriter : public aqua::ArkBase
 	{
 	public:
-		SelectionWriter();  // Constructor
-		~SelectionWriter(); // Destructor
+		SelectionWriter();
+		~SelectionWriter();
 
-						  // Sends data information to the destination
 		virtual bool		SendData(aqua::DataInfo const & data_info) override;
 
-		// Sends a Dove object (e.g., command or signal)
 		virtual bool		PostDove(aqua::DoveSptr const & sent_dove) override;
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;

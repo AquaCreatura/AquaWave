@@ -5,7 +5,6 @@
 #include <algorithm>
 
 using namespace pipes;
-//===================================================== FFt ====================================================
 bool FFtPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &passed_data = meta_data->complex_float_data;
@@ -29,7 +28,6 @@ bool FFtPipe::DoProcess(PipeHolder::sptr meta_data)
 	return true;
 }
 
-//========================================================== Acf ===========================================================
 bool AcfPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &passed_data = meta_data->complex_float_data;
@@ -42,8 +40,6 @@ bool AcfPipe::DoProcess(PipeHolder::sptr meta_data)
 	ippsZero_32f(processed_data.data(), samples_to_zero);
 	return true;
 }
-//========================================================= EnvelopePipe ========================================
-
 bool pipes::EnvelopePipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &complex_data = meta_data->complex_float_data;
@@ -55,8 +51,6 @@ bool pipes::EnvelopePipe::DoProcess(PipeHolder::sptr meta_data)
 	return true;
 }
 
-//================================ PhasorPipe =============================
-
 bool pipes::PhasorPipe::DoProcess(PipeHolder::sptr meta_data)
 {
 	auto &complex_data = meta_data->complex_float_data;
@@ -67,11 +61,8 @@ bool pipes::PhasorPipe::DoProcess(PipeHolder::sptr meta_data)
 	complex_data.clear();
 
 	ippsAbs_32f_I(float_data.data(), float_data.size()); 
-	//ippsMulC_32f_I(1, float_data.data(), float_data.size());
 	return true;
 }
-
-//============================== MulByItSelfPipe ===============================
 
 bool pipes::MulByItSelfPipe::DoProcess(PipeHolder::sptr meta_data)
 {
@@ -105,7 +96,6 @@ bool pipes::SamplesDiffPipe::DoProcess(PipeHolder::sptr meta_data)
 
 bool pipes::PowerToDbPipe::DoProcess(PipeHolder::sptr meta_data)
 {
-	// Вычисляем магнитуду (амплитуду) комплексных чисел.
 	ProcessData(meta_data->float_data.data(), meta_data->float_data.size());
 	return true;
 }

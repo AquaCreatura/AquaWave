@@ -23,7 +23,6 @@ std::vector<size_t> peak_detection::FindPeaksToAvg(const Ipp32f * data, size_t c
 	std::vector<Peak> peaks;
 	peaks.reserve(16);
 
-	// Ищем локальные максимумы.
 	for (size_t i = 1; i + 1 < count_of_samples; ++i)
 	{
 		if (data[i] < data[i - 1] || data[i] < data[i + 1])

@@ -11,7 +11,6 @@ ChartDPX::ChartDPX(QWidget * parrent, ChartDomainType domain, std::shared_ptr<Se
 		power_man_.EnableAdaptiveMode(false);
 		power_man_.SetPowerBounds({ 0,100 });
 	}
-	//setMinimumHeight(50);
 }
 
 ChartDPX::~ChartDPX()
@@ -28,7 +27,6 @@ void ChartDPX::DrawData(QPainter & passed_painter, const bool need_fast)
 
 void ChartDPX::PushData(const draw_data& draw_data )
 {
-	//Обновляем порог по мощности
 	{
 		power_man_.Process(draw_data.data, draw_data.freq_bounds);
 		scale_info_.power_bounds_ = power_man_.GetPowerBounds();

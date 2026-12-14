@@ -30,7 +30,7 @@ public:
     }
 
 private:
-    const double first_val_ = 0;    // First value
+    const double first_val_ = 0;
     const double slope_koeff_ = 0;  // Slope between first and next value
 };
 

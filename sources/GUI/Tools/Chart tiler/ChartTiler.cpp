@@ -94,7 +94,6 @@ void ChartTiler::UpdateTileView()
 	if (is_tile_appopiate(tiles_[tile_id_])) //Если текущий тайл подходит - выходим! (лучший вариант)
 		return;
 
-	//Ищем тайл среди имеющихся, в который попадает запрашиваемый дипазон
 	int new_tile_id = -1;
 	for (int tile_counter = 0; tile_counter < count_of_tiles_; tile_counter++) {
 		//Не, ну а смысл проверять текущий тайл второй раз?)
@@ -112,7 +111,6 @@ void ChartTiler::UpdateTileView()
 				std::min((passed.mid() + supposed_side_delta), base.high) };
 			return new_bounds;
 		};
-		//Определяем границы нового тайла
 		HorVerLim<double> new_bounds = { calculate_new_bounds(view_bounds.hor, base_bounds.hor),
 											calculate_new_bounds(view_bounds.vert, base_bounds.vert) };
 
@@ -179,9 +177,6 @@ void ChartTiler::SetData(const draw_data & data)
 {
 	tbb::spin_mutex::scoped_lock scoped_locker(data_mutex_);
 	tiles_[tile_id_]->SetData(data); return; //Пока достаточно запушить в один единственный
-	//for (auto &it : tiles_) {
-	//	it->SetData(data);
-	//}
 }
 
 void ChartTiler::Reset()
@@ -193,7 +188,6 @@ void ChartTiler::Reset()
 
 const QPixmap & ChartTiler::GetRelevantPixmap(const bool is_optimized_mode)
 {
-	//Обновляем при необходимости сами тайлы
 	const auto fps_limit = is_optimized_mode ? fps_optimization_ : fps_default_;
 	if(NeedUpdateTile() || (image_update_timer_.elapsed() > 1000 / fps_limit))
 	{
@@ -207,10 +201,10 @@ void ChartTiler::UpdateBounds()
 {
 	tbb::spin_mutex::scoped_lock scoped_locker(bounds_mutex_);
 	tbb::spin_mutex::scoped_lock data_locker(data_mutex_);
-	UpdateTileBase();//Обновляем тайлы
+	UpdateTileBase();
 	UpdateTileView();
 	ApplyWaterfallConfig(); // recreated tiles (on zoom) must keep the waterfall config
-	image_update_timer_.restart(); //Перезапускаем таймер 
+	image_update_timer_.restart();
 	need_update_qimage_ = true;
 }
 

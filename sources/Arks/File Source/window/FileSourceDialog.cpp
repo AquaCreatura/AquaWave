@@ -12,20 +12,16 @@
 #include "GUI/External/Window/QWindowKitHelper.h"
 using namespace file_source;
 
-// ============================== FileSourceDialog ===================================
 
-// Конструктор диалогового окна
 file_source::FileSourceDialog::FileSourceDialog()
 {
     ui_.setupUi(this);
-    // Настройка обработчиков для типа данных
     {
         connect(ui_.is_data_complex_checkbox, &QCheckBox::clicked, this, &FileSourceDialog::UpdateDataTypes);
         connect(ui_.data_types_radio_group, static_cast<void(QButtonGroup::*)(int)>(&QButtonGroup::buttonClicked), 
                 this, &FileSourceDialog::OnDataTypeChanged);
     }
     
-    // Настройка обработчиков для пути к файлу
     {
 		connect(ui_.choose_path_tool_button, &QPushButton::clicked, this, &FileSourceDialog::OnChooseFilePath);
         connect(ui_.choose_path_line_edit, &QLineEdit::textChanged, [this](const QString& new_file_path)
@@ -38,7 +34,6 @@ file_source::FileSourceDialog::FileSourceDialog()
         });  
     }
     
-    // Настройка обработчиков параметров сигнала
     {
         connect(ui_.signal_settings_groupbox, &QGroupBox::clicked, [this]()
         {
@@ -92,7 +87,6 @@ file_source::FileSourceDialog::~FileSourceDialog()
 {
 }
 
-// Получение текущих параметров файла
 const FileSourceDescription& file_source::FileSourceDialog::GetFileInfo() const
 {
     return edit_file_info_;
@@ -128,7 +122,6 @@ const bool file_source::FileSourceDialog::InitFromFileName(const QString & file_
 	edit_file_info_.sweep_pause_msec  = keep_sdr_pause > 0 ? keep_sdr_pause : 200;
 	ui_.sdr_imitation_groupbox->setChecked(keep_sdr);
 
-    // Обновление пути в GUI
     {
         if (ui_.choose_path_line_edit->text() != file_name)
             ui_.choose_path_line_edit->setText(file_name);
@@ -162,12 +155,10 @@ void file_source::FileSourceDialog::OnChooseFilePath()
 {
     QString current_file_name = ui_.choose_path_line_edit->text();
 
-    // 1. Настройка фильтров
     const QString signal_filter = tr("Signals (*.pcm *.wav)");
     const QString no_filter = tr("All files (*.*)");
     const QString set_of_filters = QString("%1;;%2").arg(signal_filter).arg(no_filter);
 
-    // 2. Определение текущего фильтра
     const bool is_signal_file = current_file_name.size() > 5 &&
         (current_file_name.endsWith(".pcm", Qt::CaseInsensitive) ||
             current_file_name.endsWith(".wav", Qt::CaseInsensitive));
@@ -181,7 +172,6 @@ void file_source::FileSourceDialog::OnChooseFilePath()
         ? QString()
         : QFileInfo(current_file_name).absoluteFilePath();
 
-    // 4. Вызов диалога
     current_file_name = QFileDialog::getOpenFileName(
         this,
         tr("Choose file"),
@@ -260,7 +250,6 @@ void file_source::FileSourceDialog::UpdateDataTypes(){
     OnDataTypeChanged();
 }
 
-// Обработчик изменения типа данных
 void file_source::FileSourceDialog::OnDataTypeChanged()
 {
     bool is_complex = ui_.is_data_complex_checkbox->isChecked();
@@ -274,7 +263,6 @@ void file_source::FileSourceDialog::OnDataTypeChanged()
     }
 } 
 
-// Обработчик кнопки OK
 void file_source::FileSourceDialog::StartProcessingParams()
 {
     InitFromFileName(ui_.choose_path_line_edit->text());

@@ -92,16 +92,13 @@ QIcon buildButtonIcon(
 {
 	QIcon icon;
 
-	// unchecked
 	icon.addPixmap(QPixmap(imgUnchecked), QIcon::Normal, QIcon::Off);
 
 	// hover (Qt считает это Active)
 	icon.addPixmap(QPixmap(imgUncheckedHover), QIcon::Active, QIcon::Off);
 
-	// checked
 	icon.addPixmap(QPixmap(imgChecked), QIcon::Normal, QIcon::On);
 
-	// checked + hover
 	icon.addPixmap(QPixmap(imgCheckedHover), QIcon::Active, QIcon::On);
 
 	// disabled (для обоих состояний)

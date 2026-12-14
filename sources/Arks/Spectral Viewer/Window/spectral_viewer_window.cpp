@@ -51,10 +51,6 @@ SpectralViewerWindow::SpectralViewerWindow()
     }
 }
 
-// ---------------------------------------------------------------------------
-//  Кнопки нижней панели
-// ---------------------------------------------------------------------------
-
 void SpectralViewerWindow::SetupButtons()
 {
     side_buttons_ = new QButtonGroup(this);
@@ -115,10 +111,6 @@ void SpectralViewerWindow::SetSdrMode(bool is_sdr)
     SwitchTo(band_chart_);
 }
 
-// ---------------------------------------------------------------------------
-//  Боковое меню
-// ---------------------------------------------------------------------------
-
 void SpectralViewerWindow::SetupSideMenu()
 {
     // Theme-aware side icons; re-applied live on theme change (guarded against
@@ -130,7 +122,7 @@ void SpectralViewerWindow::SetupSideMenu()
     ui_.analysis_side_pushbutton->setIconSize(QSize(20, 20));
 
     QPointer<SpectralViewerWindow> self(this);
-    aqua::ThemeManager::instance().addListener([self](aqua::Theme) { if (self) self->ApplySideThemeIcons(); });
+    aqua::ThemeManager::instance().addListener(this, [self](aqua::Theme) { if (self) self->ApplySideThemeIcons(); });
 
     ui_.verticalFrame->installEventFilter(this);
 
@@ -228,9 +220,6 @@ bool SpectralViewerWindow::eventFilter(QObject* obj, QEvent* event)
     return QDialog::eventFilter(obj, event);
 }
 
-// ---------------------------------------------------------------------------
-//  Добавление окон
-// ---------------------------------------------------------------------------
 
 void SpectralViewerWindow::AddWindow(ChartType window_type, QWidget* widget_ptr, ArkInterface* ark_ptr)
 {
@@ -262,10 +251,6 @@ void SpectralViewerWindow::ShowChart(ChartType type)
 {
     SwitchTo(type);
 }
-
-// ---------------------------------------------------------------------------
-//  FFT
-// ---------------------------------------------------------------------------
 
 void SpectralViewerWindow::SetMaxFFtOrder(int max_fft_order)
 {

@@ -24,7 +24,7 @@ PreviewLogoShower::PreviewLogoShower(QWidget* geometry_ref,
     , m_min_show_ms_(min_show_ms)
     , m_fade_ms_(fade_ms)
 {
-    setWindowFlags(Qt::SplashScreen | Qt::FramelessWindowHint /*| Qt::WindowStaysOnTopHint*/);
+    setWindowFlags(Qt::SplashScreen | Qt::FramelessWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_NoSystemBackground);
 
@@ -34,7 +34,6 @@ PreviewLogoShower::PreviewLogoShower(QWidget* geometry_ref,
     // transparent regardless of the active theme.
     setStyleSheet(QStringLiteral("PreviewLogoShower { background: transparent; border: none; }"));
 
-    // 1. Определяем размер сплэша
     QRect startRect;
     if (m_geometry_ref_) {
         startRect = m_geometry_ref_->rect();
@@ -47,10 +46,8 @@ PreviewLogoShower::PreviewLogoShower(QWidget* geometry_ref,
         startRect = QRect(0, 0, 1'000, 800);
     }
 
-    // 2. 🔥 Находим экран под курсором мыши
     QScreen* targetScreen = nullptr;
 
-    // Пытаемся найти экран, где сейчас находится курсор
     for (QScreen* screen : QGuiApplication::screens()) {
         if (screen->geometry().contains(QCursor::pos())) {
             targetScreen = screen;
@@ -63,7 +60,6 @@ PreviewLogoShower::PreviewLogoShower(QWidget* geometry_ref,
         targetScreen = QGuiApplication::primaryScreen();
     }
 
-    // 3. Центрируем сплэш на найденном экране
     if (targetScreen) {
         QRect screenGeom = targetScreen->availableGeometry();
         QPoint centerPos = screenGeom.center() - startRect.center();

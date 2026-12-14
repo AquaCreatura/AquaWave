@@ -130,7 +130,6 @@ bool FsHelper::IsFile32Float(const std::string & file_path)
 bool FsHelper::CopyPrecisedFile(const std::string & from, const std::string & to)
 
 {
-	// Получаем путь к директории назначения
 	size_t slashPos = to.find_last_of("\\/");
 	if (slashPos != std::string::npos)
 	{
@@ -145,13 +144,11 @@ bool FsHelper::CopyPrecisedFile(const std::string & from, const std::string & to
 
 	return true;
 }
-//=============================== FileWriter ======================================
 
 bool FileWriter::CaptureFile(const std::string& file_path, bool do_rewrite)
 {
 	if (IsCaptured())
 		return false;   // уже захвачен другой файл
-						// Извлечь директорию из пути
 	size_t pos = file_path.find_last_of("/\\");
 	if (pos != std::string::npos)
 	{
@@ -160,7 +157,6 @@ bool FileWriter::CaptureFile(const std::string& file_path, bool do_rewrite)
 			return false;
 	}
 
-	// Определяем режим открытия
 	std::ios::openmode mode = std::ios::out | std::ios::binary;
 	if (do_rewrite)
 		mode |= std::ios::trunc;
@@ -225,7 +221,6 @@ bool FileWriter::DeleteCurrentFile()
 	return success;
 }
 
-//============================= CheckFileConnection ================================
 
 namespace
 {

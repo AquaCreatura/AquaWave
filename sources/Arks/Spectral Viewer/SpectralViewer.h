@@ -46,6 +46,9 @@ namespace spectral_viewer {
 		// (on the worker thread) and the ready result is handed to the spectrum and
 		// waterfall elements, which then skip their own FFT (no duplicate compute).
 		pipes::SimplePipeLine						fft_pipe_line_;
+		// Inter-chart frequency-sync connections. Explicitly disconnected in the
+		// tear them down as sibling widgets are destroyed in arbitrary order.
+		QVector<QMetaObject::Connection>			freq_sync_connections_;
 	};
 }
 

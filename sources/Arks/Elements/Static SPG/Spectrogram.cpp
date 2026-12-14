@@ -7,10 +7,8 @@
 #include <ippvm.h>
 #include <qdebug.h>
 
-using namespace spg_core; // Используем пространство имён dpx_core
+using namespace spg_core;
 using namespace pipes;
-// Конструктор: Инициализирует компонент для отрисовки спектра.
-// parrent: Указатель на родительский QWidget.
 StaticSpg::StaticSpg(QWidget * parrent) : 
     spg_drawer_(new spg_core::ChartSPG()),
     requester_(spg_drawer_->GetTiler(), spg_drawer_->GetScaleInfo())
@@ -28,57 +26,44 @@ spg_core::StaticSpg::~StaticSpg()
 	requester_.Stop();
 }
 
-// Отправляет данные для обработки спектра и отображения.
-// data_info: Структура с входными данными и информацией о частоте.
 bool StaticSpg::SendData(aqua::DataInfo const & data_info)
 {
-    // Если входные данные пусты, выходим.
     if(data_info.data_vec.empty()) return true;
 
     // График мог быть уже уничтожен (например, во время закрытия).
     if(!spg_drawer_) return true;
 
-    // Ссылки на информацию о частоте и входные комплексные данные.
     auto &freq_info  = data_info.freq_info_;
-    auto &passed_data = (std::vector<Ipp32fc>&)data_info.data_vec; // Приведение типа.
+    auto &passed_data = (std::vector<Ipp32fc>&)data_info.data_vec;
 
 	pipe_line_.Process(passed_data);
     
-    // Определяем границы частотного диапазона для отображения.
     Limits<double> freq_bounds = {freq_info.carrier_hz - freq_info.samplerate_hz / 2.,
                                    freq_info.carrier_hz + freq_info.samplerate_hz / 2.};
     
-    // Отправляем вычисленные магнитуды и частотные границы в отрисовщик.
     draw_data draw_data;
     draw_data.freq_bounds = freq_bounds / freq_divider_;
     draw_data.time_pos    = data_info.time_point;
 	draw_data.data	      = pipe_line_.meta->float_data;
     spg_drawer_->PushData(draw_data);
     
-    return true; // Успех.
+    return true;
 }
 
-// Обрабатывает сообщения "Dove".
-// sent_dove: Умный указатель на сообщение Dove.
 bool StaticSpg::PostDove(aqua::DoveSptr const & sent_dove)
 {
-    // Если сообщение недействительно, выбрасываем исключение.
     if (!sent_dove) throw std::invalid_argument("Not created message sent!");
     
-    // Получаем целевое значение и "мысль" из сообщения.
     auto target_val = sent_dove->target_ark;
     auto base_thought = sent_dove->base_thought;
     
         
-    // Если "мысль" - запрос на диалог.
     if (base_thought & aqua::DoveParrent::DoveThought::kGetWindow)
     {
-        // Прикрепляем отрисовщик спектра к виджету сообщения.
         if (spg_drawer_)
             sent_dove->show_widget = spg_drawer_;
-        return true; // Запрос обработан.
+        return true;
     }
-    // Передаём сообщение базовому классу для дальнейшей обработки.
     if(base_thought & DoveParrent::DoveThought::kAddSource)
     {
         src_info_.ark = target_val;

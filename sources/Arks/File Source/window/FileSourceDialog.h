@@ -12,9 +12,8 @@ namespace file_source
     {
     Q_OBJECT
     public:
-        FileSourceDialog(); // Constructor
+        FileSourceDialog();
         ~FileSourceDialog();
-        // Returns selected file parameters
         const FileSourceDescription& GetFileInfo() const;
         const bool         InitFromFileName(const QString& file_name);
         // Restore persisted SDR-imitation configuration (independent of the file).
@@ -38,7 +37,7 @@ namespace file_source
     protected:
         Ui::FileSettingsDialog  ui_;			// UI components from .ui file
         FileSourceDescription               edit_file_info_;		// Current file parameters
-		FileSourceDescription				actual_file_info_;	//
+		FileSourceDescription				actual_file_info_;
         utility_aqua::DelayedCaller     path_edit_debouncer_{ 500, true, this }; // задержка обновления пути
     };
 };

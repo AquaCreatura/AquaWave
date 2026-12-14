@@ -17,7 +17,6 @@ namespace aqua
      * @brief Represents a numerical range with low and high values.
      * @tparam W Type of range values.
      */
-    // Структура для хранения границ диапазона
     template<typename W = double>
     struct Limits {
         const bool operator==(const Limits<W>& right) const
@@ -54,7 +53,6 @@ namespace aqua
 			return { low * value, high * value };
 		}
 
-		// Оператор деления на скаляр
 		Limits<W> operator/(const W& value) const
 		{
 			return { low / value, high / value };

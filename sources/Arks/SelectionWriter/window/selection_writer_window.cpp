@@ -135,7 +135,6 @@ void SelectionWriterWindow::OnStartButtonClicked()
 	const bool is_started = IsStarted();
 	ui_.start_record_button->setChecked(is_started);
 }
-//=========================================== FileSavedDialog ======================================
 FileSavedDialog::FileSavedDialog(const std::string& file_path,
 	const size_t file_size_bytes)
 {
@@ -154,7 +153,6 @@ FileSavedDialog::FileSavedDialog(const std::string& file_path,
 		ui_.file_size_mbyte_spinbox->setDecimals(decimals);
 		ui_.file_size_mbyte_spinbox->setValue(size_mb);
 	}
-	//ui_.file_size_mbyte_spinbox->setValue( static_cast<double>(file_size_bytes) / 1.e6);
 
 	QString path = QString::fromLocal8Bit(file_path.c_str());
 

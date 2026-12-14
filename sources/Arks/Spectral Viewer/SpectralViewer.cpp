@@ -20,15 +20,13 @@
 using namespace spectral_viewer;
 using namespace aqua_gui;
 
-// Конструктор: Инициализирует компонент для отрисовки спектра.
-// parrent: Указатель на родительский QWidget.
 SpectralViewer::SpectralViewer()
 {
 	selection_holder_ = std::make_shared<aqua_gui::SelectionHolder>();
     window_ = new SpectralViewerWindow;
 	{
-		spectrum_ = std::make_shared<dpx_core::SpectrumDpx>(dpx_core::kDpxChartType::kFFT); // Создание компонента для спектрального графика.
-		spg_ = std::make_shared<spg_core::StaticSpg>(); // Создание компонента для спектрограммы.
+		spectrum_ = std::make_shared<dpx_core::SpectrumDpx>(dpx_core::kDpxChartType::kFFT);
+		spg_ = std::make_shared<spg_core::StaticSpg>();
 		waterfall_ = std::make_shared<waterfall_core::WaterfallSpg>(); // Live waterfall for SDR sources.
 		ShipBuilder		ship_builder;
 		scoper_ = ship_builder.BuildNewShip(aqua::kScopeAnalyser).ark;
@@ -62,11 +60,17 @@ SpectralViewer::SpectralViewer()
 			QPointer<ChartInterface> dpx_chart = qobject_cast<ChartInterface*>(dpx_window.data());
 			QPointer<ChartInterface> spg_chart = qobject_cast<ChartInterface*>(spg_window.data());
 			QVector<QPointer<ChartInterface>> freq_charts{ dpx_chart, spg_chart, waterfall_chart };
+			// Tie each link to the SENDER's lifetime (context = a) and reach the
+			// target through a QPointer guard. Using the target `b` as the context
+			// made Qt remove the connection from `a`'s signal list while `a` could
+			// itself be mid-destruction (sibling charts die in arbitrary order) ->
+			// use-after-free / heap corruption at teardown. With context = a the link
+			// only ever touches a's own connection list, and a dead b is skipped.
 			for (auto& a : freq_charts)
 				for (auto& b : freq_charts)
 					if (a && b && a != b)
-						connect(a, &ChartInterface::FreqViewChanged, b,
-							[b](const Limits<double>& f) { b->SetFreqViewBoundsMhz(f); });
+						freq_sync_connections_.push_back(connect(a, &ChartInterface::FreqViewChanged, a,
+							[b](const Limits<double>& f) { if (b) b->SetFreqViewBoundsMhz(f); }));
 		}
 
 		for (const auto& window : { dpx_window, spg_window }) {
@@ -115,6 +119,11 @@ SpectralViewer::SpectralViewer()
 
 SpectralViewer::~SpectralViewer()
 {
+	// Tear down the inter-chart freq-sync links while the chart widgets are still
+	// alive, so their cleanup never races sibling-widget destruction.
+	for (const auto& c : freq_sync_connections_)
+		QObject::disconnect(c);
+	freq_sync_connections_.clear();
 	// Stop the data worker before tearing down the charts it feeds.
 	data_queue_.Stop();
 	// Останавливаем рабочий поток спектрограммы до того, как будет уничтожен
@@ -131,34 +140,25 @@ SpectralViewer::~SpectralViewer()
 }
 
 
-// Отправляет данные для обработки спектра и отображения.
-// data_info: Структура с входными данными и информацией о частоте.
 bool SpectralViewer::SendData(aqua::DataInfo const & data_info)
 {
-    // If input data is empty, exit.
     if(data_info.data_vec.empty()) return true;
 	// Hand off to the worker; the source reader thread is never blocked.
 	data_queue_.Submit(data_info);
-    return true; // Success.
+    return true;
 }
 
-// Обрабатывает сообщения "Dove".
-// sent_dove: Умный указатель на сообщение Dove.
 bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 {
-    // Если сообщение недействительно, выбрасываем исключение.
     if (!sent_dove) throw std::invalid_argument("Not created message sent!");
     
-    // Получаем целевое значение и "мысль" из сообщения.
     auto target_val = sent_dove->target_ark;
     auto base_thought = sent_dove->base_thought;
     
-    // Если "мысль" - запрос на диалог.
     if (base_thought & aqua::DoveParrent::DoveThought::kGetWindow)
     {
-        // Прикрепляем отрисовщик спектра к виджету сообщения.
         sent_dove->show_widget = window_;
-        return true; // Запрос обработан.
+        return true;
     }
     if(base_thought == aqua::DoveParrent::DoveThought::kAddSource)
     {
@@ -167,7 +167,6 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 		ShipBuilder::Bind_SrcSink(target_val, scoper_);
 		ShipBuilder::Bind_SrcSink(shared_from_this(), scoper_);
         src_info_.ark = target_val;
-		//Определяем командное соединение
 		{
 			aqua::DoveSptr req_dove = std::make_shared<aqua::DoveParrent>(aqua::DoveParrent::kAddSource);
 			req_dove->target_ark = target_val;
@@ -204,15 +203,13 @@ bool SpectralViewer::PostDove(aqua::DoveSptr const & sent_dove)
 				spectral_dove->selection_ratio = time_bounds;
 			}
 		}
-	}
+    }
 
-    //
     if(base_thought == aqua::DoveParrent::DoveThought::kReset)
     {
         return Reload();
     }
 
-    // Передаём сообщение базовому классу для дальнейшей обработки.
     return ArkBase::PostDove(sent_dove);
 }
 

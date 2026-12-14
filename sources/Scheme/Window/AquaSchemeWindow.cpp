@@ -39,7 +39,7 @@ namespace scheme
 		ApplyButtonIcons();
 
 		QPointer<AquaSchemeWindow> self(this);
-		aqua::ThemeManager::instance().addListener([self](aqua::Theme) {
+		aqua::ThemeManager::instance().addListener(this, [self](aqua::Theme) {
 			if (self)
 				self->ApplyButtonIcons();
 		});

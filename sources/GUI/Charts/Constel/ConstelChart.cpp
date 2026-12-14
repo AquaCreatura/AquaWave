@@ -11,8 +11,8 @@ ChartConstel::ChartConstel(QWidget * parrent):
 {
 	bg_image_.InitImage(":/AquaWave/sources/GUI/External/background/sym_sky.jpg");
 	// Tint the constellation backdrop per theme and keep it in sync live.
-	QPointer<ChartConstel> self(this);
-	aqua::ThemeManager::instance().addListener([self](aqua::Theme t) { if (self) self->bg_image_.EnableDarkMode(t == aqua::Theme::Dark); });
+	// ThemeManager auto-removes the listener when this widget is destroyed.
+	aqua::ThemeManager::instance().addListener(this, [this](aqua::Theme t) { bg_image_.EnableDarkMode(t == aqua::Theme::Dark); });
 	bg_image_.EnableDarkMode(aqua::ThemeManager::instance().isDark());
 	setMaximumWidth(257 * 5);
 	setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
@@ -62,12 +62,10 @@ void ChartConstel::paintEvent(QPaintEvent* paint_event)
     QPainter new_frame_painter(this);
     new_frame_painter.setRenderHint(QPainter::Antialiasing, true);
 
-    // Вычисляем смещение и размер квадрата
     auto chart_size = scale_info_.pix_info_.chart_size_px;
     int offset_x = (this->width() - chart_size.hor) / 2;
     int offset_y = (this->height() - chart_size.vert) / 2;
 
-    // Сохраняем состояние и применяем трансформацию
     new_frame_painter.save();
     new_frame_painter.translate(offset_x, offset_y);
 
@@ -82,7 +80,6 @@ void ChartConstel::paintEvent(QPaintEvent* paint_event)
 
 
 
-    // Рисуем фон (относительно смещённой системы координат)
     bg_image_.DrawImage(new_frame_painter);
 
     {
@@ -100,7 +97,6 @@ void ChartConstel::resizeEvent(QResizeEvent* event)
 
     if (pix_info.widget_size_px == cur_size) return;
 
-    // Сохраняем реальный размер виджета
     pix_info.widget_size_px = cur_size;
 
     // chart_size_px — квадрат минимального размера

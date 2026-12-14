@@ -36,20 +36,17 @@ void file_source::ConvertBlockToCplex(const FileSourceDescription& params,
     }
 }
 
-//=================================== FileDataManager Implementation =============================
 
-// Конструктор: инициализирует параметры файла
 file_source::FileDataManager::FileDataManager(const FileSourceDescription& params) : 
-    params_(params)  // Инициализация константной ссылки на параметры
+    params_(params)
 {
 }
 
-// Инициализация слушателя для конкретного ARK
 void file_source::FileDataManager::InitReader(const aqua::ArkWptr& reader, InitParams &setup)
 {
 	auto& listener = listeners_.try_emplace(reader, reader, params_).first->second; // Создает или получает существующий listener
     listener.WaitProcess();             // Останавливает текущий процесс (если работает)
-    listener.SetBaseParams(setup);		// Настраивает базовые параметры
+    listener.SetBaseParams(setup);
 }
 
 void file_source::FileDataManager::UpdateChunkSize(const aqua::ArkWptr & reader, const int chunk_size)
@@ -61,7 +58,6 @@ void file_source::FileDataManager::UpdateChunkSize(const aqua::ArkWptr & reader,
 void file_source::FileDataManager::StartReading(const aqua::ArkWptr & reader, Limits<double> time_bounds, const ReadKind read_kind)
 {
 	auto& listener = listeners_.try_emplace(reader, reader, params_).first->second;  // Получает listener (должен быть инициализирован)
-	// Асинхронный запуск чтения
 	switch (read_kind)
 	{
 	case ReadKind::kAround: // Запуск чтения вокруг позиции 
@@ -87,13 +83,12 @@ void file_source::FileDataManager::StartSdrStream(const aqua::ArkWptr& reader, c
 
 
 
-// Удаление слушателя для указанного ARK
 void file_source::FileDataManager::DeleteReader(const aqua::ArkWptr& reader)
 {
     auto it = listeners_.find(reader);
     if(it == listeners_.end()) return;   // Выход, если listener не найден
     it->second.WaitProcessLocked();           // Остановка процесса перед удалением
-    listeners_.erase(it);                // Удаление из map
+    listeners_.erase(it);
 }
 
 void file_source::FileDataManager::StopAllReaders()
@@ -103,22 +98,19 @@ void file_source::FileDataManager::StopAllReaders()
 	};
 }
 
-//=================================== FileDataListener Implementation ============================
 
-// Конструктор: инициализирует weak_ptr на ARK и параметры файла
 file_source::FileDataListener::FileDataListener(const aqua::ArkWptr& weak_ptr, const FileSourceDescription& params):
-    target_ark_(weak_ptr),  // Инициализация ссылки на weak_ptr
-    file_params_(params)         // Инициализация константной ссылки на параметры
+    target_ark_(weak_ptr),
+    file_params_(params)
 {
 	
 }
 
-// Установка базовых параметров (частота, sample rate)
 void file_source::FileDataListener::SetBaseParams(InitParams &setup)
 {
 	tbb::spin_mutex::scoped_lock scoped_locker(init_mutex_);
-    data_info_.freq_info_.carrier_hz = setup.carrier_hz;      // Установка несущей частоты
-    data_info_.freq_info_.samplerate_hz = setup.samplerate_hz; // Установка частоты дискретизации
+    data_info_.freq_info_.carrier_hz = setup.carrier_hz;
+    data_info_.freq_info_.samplerate_hz = setup.samplerate_hz;
 
 	resampler_.SetBaseParams(file_params_.carrier_hz, file_params_.samplerate_hz);
 	resampler_.SetTargetParams(setup.carrier_hz, setup.samplerate_hz, setup.banwidth_hz);
@@ -139,7 +131,6 @@ void file_source::FileDataListener::SetChunkSize(const int chunk_size)
 	}
 }
 
-// Остановка текущего асинхронного процесса
 void file_source::FileDataListener::WaitProcess()
 {
 	state_ = kNeedStop;
@@ -154,7 +145,6 @@ void file_source::FileDataListener::WaitProcessLocked()
 
 }
 
-// Асинхронный запуск чтения вокруг позиции
 bool file_source::FileDataListener::StartSingleAround(const double pos_ratio)
 {  
 	tbb::spin_mutex::scoped_lock scoped_locker(init_mutex_);
@@ -202,16 +192,14 @@ bool file_source::FileDataListener::StartSdrStream(const InitParams& setup, bool
 	return true;
 }
 
-// Отправка подготовленных данных в ARK
 void file_source::FileDataListener::SendPreparedData()
 {
     auto locked_ark = target_ark_.lock();  // Попытка получить shared_ptr из weak_ptr
     if (!locked_ark)
         throw std::exception("ark doesn't exist - can not send data!");
-    locked_ark->SendData(data_info_);  // Отправка данных
+    locked_ark->SendData(data_info_);
 }
 
-// Получение текущего состояния слушателя
 const file_source::FileDataListener::ListenerState file_source::FileDataListener::GetState() const
 {
     return state_;
@@ -222,7 +210,7 @@ void file_source::FileDataListener::ReadChunksInRangeProcess(const Limits<double
 	const auto chunk_size = send_block_size_;
 	const auto read_chunk_size  = read_block_size_;
 	StreamReader reader;
-	if (!reader.SetFileParams(file_params_))  // Настройка файлового читателя
+	if (!reader.SetFileParams(file_params_))
 	{
 		state_ = kProcessStopped;  // Ошибка чтения
 		return;
@@ -274,14 +262,12 @@ void file_source::FileDataListener::ReadChunksInRangeProcess(const Limits<double
 
 void file_source::FileDataListener::LoopReadInRangeProcess(const Limits<double>& time_bounds)
 {
-	// Проверка на пустой диапазон
 	if (time_bounds.delta() <= 0 || (send_block_size_ < 0))
 	{
 		state_ = kProcessStopped;
 		return;
 	}
 	StreamReader reader;
-	// Однократная настройка файлового читателя
 	if (!reader.SetFileParams(file_params_))
 	{
 		state_ = kProcessStopped;
@@ -316,7 +302,6 @@ void file_source::FileDataListener::LoopReadInRangeProcess(const Limits<double>&
 
 			reader.InitStartEndRatio(time_bounds);
 		}
-		// Пытаемся прочитать очередной блок из файла
 		if (!reader.ReadStream(read_data, read_chunk_size))
 		{
 			// Достигнут конец диапазона — переинициализируем читатель для нового прохода
@@ -332,11 +317,9 @@ void file_source::FileDataListener::LoopReadInRangeProcess(const Limits<double>&
 		// Convert the raw block to complex float (shared with every read path).
 		ConvertBlockToCplex(file_params_, read_data, casted_vec);
 
-		// Ресемплинг блока
 		resampler_.ProcessBlock(casted_vec.data(), casted_vec.size());
 		const auto& processed_data = resampler_.GetProcessedData();
 
-		// Копируем обработанные отсчёты в выходной чанк
 		size_t processed_idx = 0;
 		while (processed_idx < processed_data.size())
 		{
@@ -351,16 +334,13 @@ void file_source::FileDataListener::LoopReadInRangeProcess(const Limits<double>&
 			processed_idx += to_copy;
 			samples_processed += to_copy;
 
-			// Если выходной чанк заполнен — отправляем
 			if (chunk_pos == send_chunk_size)
 			{
-				// Вычисляем временную метку для отправляемого блока
 				data_info_.time_point = (samples_processed - send_chunk_size / 2) / supposed_samples;
 
 				data_info_.data_vec.swap((std::vector<uint8_t>&)(chunk_to_send));
 				SendPreparedData();
 
-				// Подготавливаем новый чанк
 				chunk_to_send.resize(send_chunk_size);
 				chunk_pos = 0;
 			}
@@ -370,16 +350,14 @@ void file_source::FileDataListener::LoopReadInRangeProcess(const Limits<double>&
 	state_ = kNoProcess;
 }
 
-// Основной процесс чтения данных вокруг позиции
 void file_source::FileDataListener::ReadAroundProcess(double pos_ratio, const int64_t chunk_size)
 {
 
-    if(!file_reader_.SetFileParams(file_params_) || (chunk_size <= 0) || pos_ratio > 1. || pos_ratio < 0.)  // Настройка файлового читателя
+    if(!file_reader_.SetFileParams(file_params_) || (chunk_size <= 0) || pos_ratio > 1. || pos_ratio < 0.)
     {
 		state_ = kProcessStopped;  // Ошибка чтения
         return;
     }
-    // Чтение данных вокруг позиции
     if(!file_reader_.GetDataAround(pos_ratio, chunk_size, data_info_.data_vec) ||
 		(data_info_.data_vec.size() != chunk_size * GetSampleSize(file_params_.data_type_) ))
     {
@@ -398,7 +376,7 @@ void file_source::FileDataListener::ReadAroundProcess(double pos_ratio, const in
 
 void file_source::FileDataListener::LoopReadPointsProcess()
 {
-	if (!file_reader_.SetFileParams(file_params_))  // Настройка файлового читателя
+	if (!file_reader_.SetFileParams(file_params_))
 	{
 		state_ = kProcessStopped;  // Ошибка чтения
 		return;
@@ -410,7 +388,6 @@ void file_source::FileDataListener::LoopReadPointsProcess()
 		if (chunk_size < 0)
 			break;
 		double pos_ratio = 0.;
-		// Чтение данных вокруг позиции
 		if (!file_reader_.GetDataAround(pos_ratio, chunk_size, data_info_.data_vec) ||
 			(data_info_.data_vec.size() != chunk_size * GetSampleSize(file_params_.data_type_)))
 		{

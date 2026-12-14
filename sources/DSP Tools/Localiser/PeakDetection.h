@@ -14,19 +14,15 @@ namespace peak_detection{
 	//При этом минимальное расстояние между пиками = min_dist_ratio. Может выдать и ничего, если пиков нет.
 	std::vector<size_t> FindPeaksToAvg(const Ipp32f* data, size_t count_of_samples, int count_of_peaks, double check_area_ratio = 0.1, double min_dist_ratio = 0.1, double threshold = 2.0);
 
-	//Сам класс
 	class PeakDetector {
 	public:
 		PeakDetector();
 		~PeakDetector() = default;
 
-		// Инициализация: тип данных и частота дискретизации (Гц)
 		void Init(kDpxChartType data_type, int n_fft, double sample_rate_hz, double carrier_hz = 0);
 
-		// Полный сброс состояния
 		void Reset();
 
-		// Обработка нового кадра данных
 		void Process(const Ipp32f* data, size_t count_of_samples);
 
 		// Возвращает текущую оценку пика:

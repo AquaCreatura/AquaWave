@@ -23,7 +23,6 @@ public:
 	bool hasHeightForWidth() const override { return true; }
 	int heightForWidth(int w) const override { return w; }
 public: //Override
-	// Handle widget repaint requests
 	virtual void paintEvent(QPaintEvent* paint_event) override;
 	void resizeEvent(QResizeEvent* event);
 protected:
@@ -32,10 +31,9 @@ protected:
 protected:
 	QPixmap             cached_pixmap_;
 	ConstelCore			core_;
-	aqua_gui::ChartScaleInfo scale_info_; // Chart scaling information
-										  // Timer for periodic redraws
+	aqua_gui::ChartScaleInfo scale_info_;
 	QTimer redraw_timer_;
-	aqua_gui::ImageBG bg_image_; // Background image for chart
+	aqua_gui::ImageBG bg_image_;
 
 	QElapsedTimer time_after_image_;
 };

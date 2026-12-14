@@ -4,6 +4,7 @@
 #include "Utilities/ThemeManager.h"
 
 #include <QPointer>
+#include <QDebug>
 #include <cmath>
 
 ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder> selection_holder, ChartDomainType passed_domain) :
@@ -12,9 +13,7 @@ ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder>
 { 
 	power_man_.EnableAdaptiveMode(true);
 	selection_drawer_.SetHolder(selection_holder);
-    // Our widget params
     this->setMouseTracking(true);
-    // Set min max values for our chart
     SetHorizontalMinMaxBounds({0, 1});
     SetHorizontalSuffix("counts");
 	SetVerticalSuffix("power");
@@ -23,15 +22,21 @@ ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder>
     // Single base artwork; ImageBG tints it lighter (light theme) / darker (dark theme).
     SetBackgroundImage(":/AquaWave/sources/GUI/External/background/cutted_clouds.jpg");
 
-	// Follow the active theme and update live on switch.
-	QPointer<ChartInterface> self(this);
-	aqua::ThemeManager::instance().addListener([self](aqua::Theme t) { if (self) self->EnableDarkMode(t == aqua::Theme::Dark); });
+	// Follow the active theme and update live on switch. ThemeManager removes the
+	// listener automatically when this widget is destroyed (owner = this).
+	aqua::ThemeManager::instance().addListener(this, [this](aqua::Theme t) { EnableDarkMode(t == aqua::Theme::Dark); });
 	EnableDarkMode(aqua::ThemeManager::instance().isDark());
 	layout_ = new QVBoxLayout(this);
 }
 
 ChartInterface::~ChartInterface()
 {
+	// Drop our observer from the shared SelectionHolder. The holder outlives
+	// individual charts (shared by the Spectral Viewer and its sibling charts), so
+	// a stale observer left behind references a destroyed widget -> heap corruption
+	// at teardown. Same lifetime rule as the ThemeManager listener.
+	if (sel_holder_ && sel_observer_id_ >= 0)
+		sel_holder_->RemoveObserver(sel_observer_id_);
 }
 
 bool ChartInterface::SetBackgroundImage(const QString & image_path)
@@ -48,7 +53,6 @@ void ChartInterface::SetBackgroundImages(const QString& dark_path, const QString
 void ChartInterface::SetVerticalMinMaxBounds(const Limits<double>& vertical_bounds)
 {
     auto& cur_min_max = scale_info_.val_info_.min_max_bounds.vert;
-    // Если ничего не изменилось — выходим
     if (cur_min_max == vertical_bounds) return;
 
     cur_min_max = vertical_bounds;
@@ -56,11 +60,9 @@ void ChartInterface::SetVerticalMinMaxBounds(const Limits<double>& vertical_boun
     bound_history_.clear(); // outer range changed: drop any Enter boundaries
 }
 
-// Установка границ по горизонтали
 void ChartInterface::SetHorizontalMinMaxBounds(const Limits<double>& hor_bounds)
 {
     auto& cur_val_info = scale_info_.val_info_.min_max_bounds.hor;
-    // Если ничего не изменилось — выходим
     if (cur_val_info == hor_bounds) return;
 
     cur_val_info = hor_bounds;
@@ -140,7 +142,6 @@ void ChartInterface::mousePressEvent(QMouseEvent* mouse_event)
 	selection_drawer_.EditableEvent(mouse_event->pos(), type);
 	mouse_man_.MouseEvent(mouse_event->pos(), type);
 
-	// Обновляем курсор после обработки (может стать ClosedHandCursor)
 	setCursor(mouse_man_.GetCursor());
 }
 
@@ -155,7 +156,6 @@ void ChartInterface::mouseMoveEvent(QMouseEvent* mouse_event)
 	selection_drawer_.EditableEvent(mouse_event->pos(), mouse_event_type::kMove);
 	mouse_man_.MouseEvent(mouse_event->pos(), mouse_event_type::kMove);
 
-	// Обновляем курсор в зависимости от состояния панорамирования
 	setCursor(mouse_man_.GetCursor());
 
 	if (!syncing_freq_)
@@ -245,8 +245,6 @@ void ChartInterface::resizeEvent(QResizeEvent * resize_event)
 {   
 	UpdateWidgetSizeInfo();
 	UpdateControlButtonPositions();
-    //resize_event->
-    //this->setFixedSize(resize_event->size());
 }
 
 void ChartInterface::paintEvent(QPaintEvent * paint_event)
@@ -274,7 +272,6 @@ void ChartInterface::paintEvent(QPaintEvent * paint_event)
 
     //Background Image
     {
-        //Draw our background
         bg_image_.DrawImage(new_frame_painter);
     }
     //Axis + Grid
@@ -300,7 +297,7 @@ void ChartInterface::paintEvent(QPaintEvent * paint_event)
 
 void ChartInterface::leaveEvent(QEvent * event)
 {
-	QWidget::leaveEvent(event); // вызов базового метода
+	QWidget::leaveEvent(event);
 	setCursor(Qt::ArrowCursor);
 	mouse_man_.SetWidgetInsideState(false);
 }
@@ -454,7 +451,6 @@ void ChartInterface::UpdateControlButtonPositions()
 	ctrl_frame_->move((width()/ 2) * 0, (scale_info_.pix_info_.chart_size_px.vert - ctrl_frame_->height())*1);
 	ctrl_frame_->adjustSize();
 	ctrl_frame_->setVisible(scale_info_.pix_info_.chart_size_px.vert > 100);
-	//ctrl_frame_->move(0,0);
 }
 
 void ChartInterface::EnableDarkMode(const bool is_dark)

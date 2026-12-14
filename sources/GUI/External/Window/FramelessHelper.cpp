@@ -6,7 +6,6 @@
 #include <QMouseEvent>
 #include <QPushButton>
 
-// ─── Конструктор ────────────────────────────────────────
 FramelessHelper::FramelessHelper(QMainWindow* window)
 	: QObject(window), m_window(window)
 {
@@ -21,18 +20,17 @@ void FramelessHelper::setTitleBar(QWidget* titleBar)
 {
 	m_titleBar = titleBar;
 	m_titleBar->setMouseTracking(true);
-	m_titleBar->setAttribute(Qt::WA_Hover, true); // Добавь это
+	m_titleBar->setAttribute(Qt::WA_Hover, true);
 	m_titleBar->installEventFilter(this);
 
 	// Включаем слежение для всего окна и его детей
-	enableHoverTracking(m_window); // Добавь это
+	enableHoverTracking(m_window);
 
 	setupButtons();
 }
 void FramelessHelper::setResizeBorderWidth(int px) { m_borderWidth = px; }
 void FramelessHelper::setDragEnabled(bool enabled) { m_dragEnabled = enabled; }
 
-// ─── Кнопки ─────────────────────────────────────────────
 void FramelessHelper::setupButtons()
 {
 	QHBoxLayout* lay = qobject_cast<QHBoxLayout*>(m_titleBar->layout());
@@ -76,7 +74,6 @@ void FramelessHelper::setupButtons()
 	connect(m_closeBtn, &QPushButton::clicked, m_window, &QMainWindow::close);
 }
 
-// ─── Event Filter ───────────────────────────────────────
 bool FramelessHelper::eventFilter(QObject* obj, QEvent* ev)
 {
 	const bool isWindow = (obj == m_window);
@@ -99,7 +96,6 @@ bool FramelessHelper::eventFilter(QObject* obj, QEvent* ev)
 	return false;
 }
 
-// ─── Title bar: drag + dblclick ─────────────────────────
 bool FramelessHelper::handleTitleBarEvent(QEvent* ev)
 {
 	switch (ev->type())
@@ -154,7 +150,6 @@ void FramelessHelper::handleDragRelease()
 	m_dragging = false;
 }
 
-// ─── Window: resize + cursor ────────────────────────────
 bool FramelessHelper::handleWindowEvent(QObject* obj, QEvent* ev)
 {
 	switch (ev->type())
@@ -174,12 +169,11 @@ bool FramelessHelper::handleWindowEvent(QObject* obj, QEvent* ev)
 		if (!m_resizing && !m_dragging)
 			m_window->unsetCursor();
 		return false;
-	case QEvent::HoverMove: // <-- ДОБАВЬ ЭТО
+	case QEvent::HoverMove:
 	{
 		// Приводим к QHoverEvent, а не к QMouseEvent
 		auto* he = static_cast<QHoverEvent*>(ev);
 		if (!m_resizing && !m_dragging && !m_window->isMaximized()) {
-			// Используем mapToWindow, который у тебя уже есть
 			updateCursor(edgesAt(mapToWindow(obj, he->pos())));
 		}
 		return false; // Не перехватываем, пусть событие идёт дальше
@@ -204,7 +198,7 @@ bool FramelessHelper::handleResizePress(QObject* obj, QMouseEvent* me)
 	m_resizeOrigin = me->globalPos();
 	m_resizeGeometry = m_window->frameGeometry();
 
-	m_window->setCursor(cursorForEdges(edges));   // зафиксировали курсор
+	m_window->setCursor(cursorForEdges(edges));
 	return true;
 }
 
@@ -250,7 +244,6 @@ void FramelessHelper::handleResizeRelease()
 	m_window->unsetCursor();
 }
 
-// ─── Edges / курсор ─────────────────────────────────────
 QPoint FramelessHelper::mapToWindow(QObject* obj, const QPoint& pos) const
 {
 	if (obj == m_window) return pos;
@@ -306,7 +299,6 @@ void FramelessHelper::enableHoverTracking(QWidget* root)
 	}
 }
 
-// ─── Стили кнопок ───────────────────────────────────────
 void FramelessHelper::applyButtonStyle()
 {
 	const QString base = R"(

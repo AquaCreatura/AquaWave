@@ -17,26 +17,26 @@ PowerLimitMan::PowerLimitMan()
 }
 
 void PowerLimitMan::SetNewViewBounds(const Limits<double>& x_bounds) {
-    view_bounds_ = x_bounds;               // Установка новых границ видимой области
+    view_bounds_ = x_bounds;
 }
 
 void PowerLimitMan::SetPowerBounds(const Limits<double>& power_bounds) {
 	need_reset_bounds_ = false;
-    power_bounds_ = power_bounds;          // Установка границ мощности вручную
+    power_bounds_ = power_bounds;
 }
 
 void aqua_gui::PowerLimitMan::SetPowerMargins(const Limits<double>& power_margins)
 {
-    power_margins_ = power_margins;        // Установка долей для расширения границ мощности
+    power_margins_ = power_margins;
 }
 
 Limits<double> PowerLimitMan::GetPowerBounds() const {
-    return power_bounds_.load();           // Получение текущих границ мощности
+    return power_bounds_.load();
 }
 
 void PowerLimitMan::Process(const std::vector<float>& data, const Limits<double>& data_bounds) {
     if (!IsAdaptiveMode() || data.empty()) {
-        return;                            // Выход, если режим не адаптивный или данные пусты
+        return;
     }
 
     // Пересечение видимых границ и границ данных
@@ -45,13 +45,12 @@ void PowerLimitMan::Process(const std::vector<float>& data, const Limits<double>
     double intersect_high	= std::min(data_bounds.high, view.high);
     
     if (intersect_low >= intersect_high) {
-        return;                            // Нет пересечения
+        return;
     }
 
-    // Вычисление индексов вектора данных, соответствующих границам пересечения
     double data_range = data_bounds.delta();
     if (data_range <= 0.0) {
-        return;                            // Некорректный диапазон данных
+        return;
     }
 
     size_t data_size = data.size();
@@ -59,7 +58,7 @@ void PowerLimitMan::Process(const std::vector<float>& data, const Limits<double>
     size_t end_idx = static_cast<size_t>((intersect_high - data_bounds.low) * (data_size - 1) / data_range);
     
     if (start_idx >= end_idx || end_idx >= data_size) {
-        return;                            // Некорректные индексы
+        return;
     }
 
     // Применение 5% отступа от краёв диапазона
@@ -73,17 +72,16 @@ void PowerLimitMan::Process(const std::vector<float>& data, const Limits<double>
     
 	IppStatus status = ippsMax_32f(&data[start_idx], static_cast<int>(end_idx - start_idx), &max_val);
     if (status != ippStsNoErr) {
-        return;                            // Ошибка при расчёте максимума
+        return;
     }
 
 
 
 
-    // Формирование новых границ с учётом запасов
     Limits<double> new_bounds{static_cast<double>(mean_val), static_cast<double>(max_val)};
     double delta = new_bounds.delta();
-    new_bounds.low  -= delta * power_margins_.low;   // Снижение нижней границы
-    new_bounds.high += delta * power_margins_.high; // Повышение верхней границы
+    new_bounds.low  -= delta * power_margins_.low;
+    new_bounds.high += delta * power_margins_.high;
 
     // Объединение с текущими границами: расширение только наружу
     Limits<double> current_bounds = power_bounds_.load();
@@ -91,7 +89,6 @@ void PowerLimitMan::Process(const std::vector<float>& data, const Limits<double>
 		new_bounds.low	= std::min(current_bounds.low, new_bounds.low);
 		new_bounds.high = std::max(new_bounds.high, current_bounds.high);
 	}	
-    // Превышение границ мощности
 	if (max_val > current_bounds.high) 
 		need_external_update_max_ = true;
 	else 
@@ -103,12 +100,12 @@ void PowerLimitMan::Process(const std::vector<float>& data, const Limits<double>
 }
 
 bool PowerLimitMan::IsAdaptiveMode() const {
-    return is_adaptive_mode_.load();       // Проверка режима адаптивности
+    return is_adaptive_mode_.load();
 }
 
 void PowerLimitMan::EnableAdaptiveMode(const bool is_true)
 {
-    is_adaptive_mode_ = is_true;           // Включение/отключение адаптивного режима
+    is_adaptive_mode_ = is_true;
 }
 
 void aqua_gui::PowerLimitMan::ResetBounds()

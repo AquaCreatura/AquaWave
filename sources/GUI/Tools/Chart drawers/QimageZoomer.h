@@ -11,7 +11,6 @@ namespace aqua_gui
 class QimageZoomer
 {
 public:
-	//To avoid skiping th
 	void EnableMaxPoolingMode(bool do_enable);
     /**
      * @brief Sets a new base QImage. Does not take ownership.
@@ -66,7 +65,7 @@ private:
         const HV_Info<Limits<double>>& full_val_bounds,
         const HV_Info<Limits<double>>& target_val_bounds) const;
     QImage *base_image_ = nullptr;      // Pointer to the base image (not owned)
-    QPixmap cached_pixmap_;             // The cached result QPixmap
+    QPixmap cached_pixmap_;
     
     // Parameters from the last PrecisedPartSaver call, for redraw checks
     HV_Info<Limits<double>> last_min_max_value_bounds_ = {{0.0, 0.0}, {0.0, 0.0}};
@@ -80,7 +79,7 @@ private:
     bool is_rendered_high_quality_	= false;
     bool need_update_           = false;
 	mutable bool need_high_quality_ = false;
-	mutable QElapsedTimer good_quality_timer_; //
+	mutable QElapsedTimer good_quality_timer_;
 	bool need_max_pooling_ = false;
 };
 

@@ -15,38 +15,15 @@ class ChartInterface : public QWidget
 {
     Q_OBJECT
 public: 
-    //We pass 
     ChartInterface(QWidget* parrent, std::shared_ptr<SelectionHolder> selection_holder, ChartDomainType passed_domain = ChartDomainType::kFreqDomain);
     ~ChartInterface();
-    /*
-        Set an image from the precised path on background
-    */
     bool                            SetBackgroundImage  (const QString& image_path);
-    /*
-        Set start and end values for verical
-    
-    */
     virtual void                    SetVerticalMinMaxBounds(const Limits<double>& vertical_bounds);
 
-    /*
-        Set start and end values for hor axis 
-    */
     virtual void                    SetHorizontalMinMaxBounds (const Limits<double>& hor_bounds);
-    /*
-        Set hor axis suffix
-    */
     virtual void                    SetHorizontalSuffix (const QString& suffix);
-    /*
-        Set hor axis suffix
-    */
     virtual void                    SetVerticalSuffix   (const QString& suffix);
-    /*
-        Pushing new portion of data
-    */
     virtual void                    PushData            (const draw_data& draw_data ) = 0 ;
-    /*
-        Draw values
-    */
     virtual void                    DrawData            (QPainter& painter, const bool need_fast = false) = 0;
 
     /*
@@ -75,28 +52,14 @@ signals:
 	// Emitted after a user zoom that changed the frequency axis.
 	void					FreqViewChanged(const Limits<double>& freq_mhz);
 protected slots:
-    /*
-        Reaction on mouse clicking. 
-    */
     virtual void mousePressEvent    (QMouseEvent* mouse_event) override;
 
-    /*
-        Reaction on mouse moving. 
-    */
     virtual void mouseMoveEvent     (QMouseEvent* mouse_event) override;
-    /*
-        Reaction on mouse release. 
-    */
     virtual void mouseReleaseEvent  (QMouseEvent* mouse_event) override;
-    // Handle mouse wheel events for zooming or scrolling
     virtual void wheelEvent(QWheelEvent* wheel_event) override;
 
-    /*
-        Handle widget resize events
-    */
     virtual void resizeEvent(QResizeEvent *event) override;
 
-    // Handle widget repaint requests
     virtual void paintEvent(QPaintEvent* paint_event) override;
 
 	void leaveEvent(QEvent *event) override;
@@ -113,37 +76,29 @@ protected slots:
 
 	void keyPressEvent(QKeyEvent* e) override;
 protected:
-    // Update widget size information
     void UpdateWidgetSizeInfo();
     bool CheckChartValidation(QPainter& painter);
-    // Redraw widget on timer timeout
     virtual void OnTimeoutRedraw();
     
     // Toggle dark/light mode for all chart components
     void EnableDarkMode(const bool is_dark);
     
-    // Set background images for dark and light modes
     void SetBackgroundImages(const QString& dark_path, const QString& light_path);
 protected: 
 	void UpdateControlButtonPositions();
 protected:
-    // Chart scaling information
     aqua_gui::ChartScaleInfo scale_info_;
     
-    // Manages axis rendering
     aqua_gui::AxisManager axis_man_;
     
     
-    // Background image for chart
     aqua_gui::ImageBG bg_image_;
     
     // Current mouse position
 	MouseDrawer mouse_man_;
     
-    // Timer for periodic redraws
     QTimer redraw_timer_;
     
-    // Manages power limits for chart
     PowerLimitMan power_man_;
 	
 	// Manages selections ot the kBaseSpectrum

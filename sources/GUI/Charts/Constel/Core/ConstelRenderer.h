@@ -9,7 +9,7 @@ namespace constel {
 class ConstellRenderer {
 public:
 	ConstellRenderer(constellation_data &constel_struct);
-	QPixmap& DrawData(const int side_size_px); //отрисовка 
+	QPixmap& DrawData(const int side_size_px);
 protected:
 	void UpdatePixmap(const int side_size_px);
 	argb_t GetRgbFromDensity(double density);

@@ -41,7 +41,6 @@ ScopeAnalyzerWindow::ScopeAnalyzerWindow()
 	RefreshValueDisplays();
 
 	fft_delayed_ = std::make_unique<utility_aqua::DelayedCaller>(500);
-	//Определяем Combobox для FFT
 	{
 		connect(ui_.fft_order_combobox, QOverload<int>::of(&QComboBox::currentIndexChanged), [this](int index) {
 			fft_delayed_->Call([&]() {
@@ -99,7 +98,6 @@ void ScopeAnalyzerWindow::ActivateWindow(analz_chart_type passed_chart_type)
 
 
 	if (charts_.count(passed_chart_type) == 0) return;
-	//Выставляем нажатие
 	{
 		analz_chart_type radio_box_type = passed_chart_type;
 		if (passed_chart_type == analz_chart_type::kPhasorSpectrum || passed_chart_type == analz_chart_type::kEnvelopeSpectrum)

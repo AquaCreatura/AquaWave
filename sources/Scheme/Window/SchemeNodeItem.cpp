@@ -64,7 +64,7 @@ namespace scheme
 
 		// Re-theme the palette icons live when the app theme switches.
 		QPointer<SchemePalette> self(this);
-		aqua::ThemeManager::instance().addListener([self](aqua::Theme) {
+		aqua::ThemeManager::instance().addListener(this, [self](aqua::Theme) {
 			if (self)
 				self->RefreshIcons();
 		});

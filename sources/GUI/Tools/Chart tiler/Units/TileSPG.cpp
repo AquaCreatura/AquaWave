@@ -97,13 +97,12 @@ void TileSPG::UpdateQimage(dynamic_qimage & dyn_qimage, const Limits<double> &po
 			const int base_x_freq = passed_height - passed_y;
 			const int base_y_time = passed_x;
 			const double idx_power = src_data[base_y_time * src_width + base_x_freq];
-			float density = idx_power / 100.; //(idx_power - power_bounds.low) / power_bounds.delta();
+			float density = idx_power / 100.;
 			if (pos_vec_[base_y_time] >= 0.f) last_good_density = density;
 			else density = last_good_density;
 			argb_t color = GetNormColor(density);
 
 			*(qimage_ptr++) = color;
-			//Собираем статистические данные
 			if (density > 0.)
 			{
 				max_density = std::max(max_density, density);
@@ -130,7 +129,6 @@ void TileSPG::SetDataToRow(const float * passed_data, int data_size, const Limit
 	const double pos_ratio = val_bounds_.vert.pos(time_pos);
 	const int res_idx = std::floor(pos_ratio * data_size_.vert);
 
-	// Проверка попадания в row и флаг актуальности
 	if (!val_bounds_.vert.has_inside(time_pos) || res_idx < 0 || relevant_vec_[res_idx])
 		return;
 
@@ -158,7 +156,6 @@ void TileSPG::Reset()
 	data_.clear();
 	data_.resize(data_size_.hor * data_size_.vert, 0);
 	relevant_vec_.assign(data_size_.vert, false);
-	//pos_vec_.resize(data_size_.vert);
 	pos_vec_.assign(data_size_.vert, -1.);
 }
 

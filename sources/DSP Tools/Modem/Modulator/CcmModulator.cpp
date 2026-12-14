@@ -14,7 +14,6 @@ namespace
 namespace aq_mod
 {
 
-	// ===== FirStage =====
 
 	bool CcmModulator::FirStage::Init(const std::vector<Ipp32fc>& taps)
 	{
@@ -78,7 +77,6 @@ namespace aq_mod
 		return ippsFIRSR_32fc(src, dst, count, spec, delay.data(), delay.data(), buf) == ippStsNoErr;
 	}
 
-	// ===== CcmModulator =====
 
 	CcmModulator::CcmModulator()
 	{

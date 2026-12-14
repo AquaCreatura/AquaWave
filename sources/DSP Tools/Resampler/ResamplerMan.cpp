@@ -100,12 +100,10 @@ std::vector<Ipp32fc>& ResamplerManager::GetProcessedData() {
 
 void ResamplerManager::FreeResources() {
 	
-	//Чистим наших работников
 	mr_resampler_->Clear();	
 	precise_resampler_->Clear();	
 	freq_shifter_.Clear();
 
-	//Очищаем буфферы
 	processed_data_.clear();
 	shifted_data_.clear();
 }

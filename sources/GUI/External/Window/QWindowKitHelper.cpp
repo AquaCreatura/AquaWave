@@ -13,16 +13,14 @@ QWindowKitHelper::QWindowKitHelper(QMainWindow* window)
 
 void QWindowKitHelper::setupTitleBar(QWidget* passed_bar)
 {
-    // 1. Создаем контейнер для TitleBar
     auto* titleBar = new QWidget(m_window);
     titleBar->setFixedHeight(40);
 
-    // 2. Создаем элементы управления
     auto* iconButton = new QPushButton((""), m_window);
     QIcon top_left_logo(":/buttons/button_images/AquaWave.png");
     iconButton->setIcon(top_left_logo);
     iconButton->setIconSize(QSize(25, 25));
-    iconButton->setFixedSize(35, 35); // Фиксированный размер кнопки
+    iconButton->setFixedSize(35, 35);
 
 
     auto* titleLabel = new QLabel(m_window->windowTitle(), m_window);
@@ -39,7 +37,6 @@ void QWindowKitHelper::setupTitleBar(QWidget* passed_bar)
     m_maxButton = makeBtn(QStringLiteral("O"));
     m_closeButton = makeBtn(QStringLiteral("X"));
 
-    // 3. Настраиваем layout
     auto* layout = new QHBoxLayout(titleBar);
     layout->setContentsMargins(8, 0, 0, 0);
     layout->setSpacing(0);
@@ -50,10 +47,8 @@ void QWindowKitHelper::setupTitleBar(QWidget* passed_bar)
     layout->addWidget(m_maxButton);
     layout->addWidget(m_closeButton);
 
-    // 4. Устанавливаем кастомный виджет меню в главное окно
     m_window->setMenuWidget(titleBar);
 
-    // 5. Настраиваем QWindowKit Agent
     m_windowAgent->setTitleBar(titleBar);
     m_windowAgent->setSystemButton(QWK::WindowAgentBase::WindowIcon, iconButton);
     m_windowAgent->setSystemButton(QWK::WindowAgentBase::Minimize, m_minButton);
@@ -63,7 +58,6 @@ void QWindowKitHelper::setupTitleBar(QWidget* passed_bar)
     // Разрешаем клики и перетаскивание через менюбар
     m_windowAgent->setHitTestVisible(passed_bar, true);
 
-    // 6. Подключаем сигналы кнопок к слотам окна
     connect(m_minButton, &QPushButton::clicked, m_window, &QWidget::showMinimized);
 
     connect(m_maxButton, &QPushButton::clicked, m_window, [this]() {

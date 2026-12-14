@@ -4,7 +4,7 @@
 
 #include <thread>
 
-using namespace spg_core; // Используем пространство имён dpx_core
+using namespace spg_core;
 
 spg_core::SpgRequester::SpgRequester(const ChartTiler& tiler, const ChartScaleInfo& scale_info) :
     tiler_(tiler), scale_info_(scale_info)
@@ -106,10 +106,13 @@ bool spg_core::SpgRequester::SendRequestDove(const request_params & req_info)
 }
 
 SpgRequester::request_params SpgRequester::GetRequestParams() {
-    request_params req_info; // Initialize request parameters structure
+    request_params req_info;
 
 	// The tiler lives on the GUI thread; it may already be gone (or its tile may
 	// be recreated) while the worker is finishing, so validate before using it.
+	// Hold the tiler's data lock for the whole read: the GUI thread recreates
+	// tiles_ under the same lock, so without it we could follow a freed tile.
+	tbb::spin_mutex::scoped_lock tiler_lock(tiler_.DataMutex());
 	const auto &cur_tile = tiler_.SpgGetTile();
 	if (!cur_tile)
 		return req_info;
@@ -117,13 +120,12 @@ SpgRequester::request_params SpgRequester::GetRequestParams() {
 	// GetValBounds() returns by value, so it must be stored (binding a reference
 	// to a member of the temporary used to dangle).
 	const HorVerLim<double> tile_bounds = cur_tile->GetValBounds();
-	const Limits<double> &hor_bounds = tile_bounds.hor; // Horizontal value bounds
+	const Limits<double> &hor_bounds = tile_bounds.hor;
     const Limits<double> &src_bounds = scale_info_.val_info_.min_max_bounds.hor; // Source time bounds
 
     if (src_bounds.delta() <= 0.)
         return req_info;
 
-    // Calculate normalized request bounds relative to source time bounds
     const Limits<double> req_bounds = {
         (hor_bounds.low		- src_bounds.low) / src_bounds.delta(),
         (hor_bounds.high	- src_bounds.low) / src_bounds.delta()
@@ -132,8 +134,8 @@ SpgRequester::request_params SpgRequester::GetRequestParams() {
 
 	req_info.data_size = scale_info_.n_fft_;
 	
-    const int hor_size = static_cast<int>(cur_tile->GetImageSize().hor); // Horizontal data size
-    const auto &relevant_vec = cur_tile->relevant_vec_; // Vector indicating relevant data points
+    const int hor_size = static_cast<int>(cur_tile->GetImageSize().hor);
+    const auto &relevant_vec = cur_tile->relevant_vec_;
 
     if (hor_size <= 0 || static_cast<int>(relevant_vec.size()) < hor_size)
         return req_info;
@@ -143,7 +145,7 @@ SpgRequester::request_params SpgRequester::GetRequestParams() {
         base_draw_locations_ = GetAssimLocationsVec(hor_size);
     }
 
-    int res_draw_location = -1; // Initialize result pixel location as not defined
+    int res_draw_location = -1;
 
 	auto IsLocationUsed = [&](int location) -> bool {
 		for (auto it : last_sent_positions_)
@@ -170,11 +172,10 @@ SpgRequester::request_params SpgRequester::GetRequestParams() {
         return req_info;
     }
 
-    // Calculate time point for request based on pixel position
     const double draw_pos_ratio = static_cast<double>(res_draw_location + 0.5) / hor_size;
-	req_info.time_point = (req_bounds.low + draw_pos_ratio * req_bounds.delta()); // src_bounds.delta();
+	req_info.time_point = (req_bounds.low + draw_pos_ratio * req_bounds.delta());
 
 	req_info.need_request = true;
-    return req_info; // Return completed request parameters
+    return req_info;
 }
 

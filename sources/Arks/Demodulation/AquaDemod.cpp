@@ -105,7 +105,6 @@ bool demodulator::AquaDemod::SendData(aqua::DataInfo const & data_info)
 
 bool demodulator::AquaDemod::PostDove(aqua::DoveSptr const & sent_dove)
 {
-	// Получаем целевое значение и "мысль" из сообщения.
 	if (!sent_dove) throw std::invalid_argument("Not created message sent!");
 	auto target_val = sent_dove->target_ark;
 	auto base_thought = sent_dove->base_thought;
@@ -113,7 +112,7 @@ bool demodulator::AquaDemod::PostDove(aqua::DoveSptr const & sent_dove)
 	if (base_thought & aqua::DoveParrent::DoveThought::kGetWindow)
 	{
 		sent_dove->show_widget = window_;
-		return true; // Запрос обработан.
+		return true;
 	}
 	if (base_thought & aqua::DoveParrent::DoveThought::kAddSource)
 	{
@@ -143,7 +142,6 @@ bool demodulator::AquaDemod::PostDove(aqua::DoveSptr const & sent_dove)
 			}
 		};
 	}
-	// Передаём сообщение базовому классу для дальнейшей обработки.
 	return ArkBase::PostDove(sent_dove);
 }
 

@@ -10,10 +10,13 @@
 #include <QApplication>
 #include <QFile>
 #include <QIcon>
+#include <QObject>
 #include <QSettings>
 #include <QString>
 
+#include <algorithm>
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace aqua
@@ -52,8 +55,13 @@ namespace aqua
 			QSettings().setValue(QStringLiteral("ui/theme"),
 				theme == Theme::Dark ? QStringLiteral("dark") : QStringLiteral("light"));
 
-			for (const auto& listener : listeners_)
-				listener(theme);
+			// Iterate a snapshot: a listener may add/remove listeners (or a widget
+			// may be destroyed) during notification, which would invalidate
+			// iterators into listeners_.
+			const auto snapshot = listeners_;
+			for (const auto& entry : snapshot)
+				if (entry.second)
+					entry.second(theme);
 		}
 
 		// Apply the persisted theme (defaults to Light on first run).
@@ -83,20 +91,45 @@ namespace aqua
 			return QFile::exists(candidate) ? candidate : baseResourcePath;
 		}
 
-		// Returns a QIcon resolved for the current theme.
 		QIcon themedIconSet(const QString& baseResourcePath) const
 		{
 			return QIcon(themedIcon(baseResourcePath));
 		}
 
-		void addListener(std::function<void(Theme)> listener)
+		// Register a theme-change listener owned by a QObject (usually a widget).
+		// The manager is a process-wide singleton that OUTLIVES widgets, so it must
+		// not keep a callback whose captured owner has died. Passing the owner lets
+		// the manager auto-remove the listener on the owner's destroyed() signal -
+		// callers never manage handles or clean up in their destructors.
+		// The owner may be null for a genuinely process-lifetime listener.
+		using ListenerId = int;
+		ListenerId addListener(QObject* owner, std::function<void(Theme)> listener)
 		{
-			listeners_.push_back(std::move(listener));
+			const ListenerId id = next_listener_id_++;
+			listeners_.emplace_back(id, std::move(listener));
+			if (owner)
+			{
+				// Connection lives on `owner`; when it is destroyed the slot runs
+				// (removing this listener) and the connection is torn down.
+				QObject::connect(owner, &QObject::destroyed, [this, id]() {
+					removeListener(id);
+				});
+			}
+			return id;
+		}
+
+		void removeListener(ListenerId id)
+		{
+			listeners_.erase(
+				std::remove_if(listeners_.begin(), listeners_.end(),
+					[id](const std::pair<ListenerId, std::function<void(Theme)>>& e) { return e.first == id; }),
+				listeners_.end());
 		}
 
 	private:
 		ThemeManager() = default;
 		Theme current_ = Theme::Light;
-		std::vector<std::function<void(Theme)>> listeners_;
+		std::vector<std::pair<ListenerId, std::function<void(Theme)>>> listeners_;
+		ListenerId next_listener_id_ = 0;
 	};
 }

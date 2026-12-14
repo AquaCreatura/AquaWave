@@ -22,6 +22,13 @@ public:
 	void			UpdateBounds		();
 	TileInterface::uptr const & SpgGetTile() const;
 
+	// The SpgRequester worker reads the current tile (bounds / relevant_vec /
+	// image size) while the GUI thread may recreate tiles_ (UpdateTileBase /
+	// UpdateTileView). Those mutations hold data_mutex_, so the reader must take
+	// it too, else it can follow a freed tile -> use-after-free / heap corruption.
+	// Callers wrap a scoped lock around every SpgGetTile() use.
+	tbb::spin_mutex& DataMutex() const { return data_mutex_; }
+
 	// Waterfall-specific tuning (duration window + scroll direction). Stored here
 	// so it survives tile recreation on zoom.
 	void			ConfigureWaterfall	(double duration_sec, bool newest_at_top);
@@ -45,8 +52,8 @@ protected:
 
 	TileKind						tile_kind_{ TileKind::kDpx };
 	QElapsedTimer					image_update_timer_;
-	tbb::spin_mutex					data_mutex_; //обновлять данные можем из разных потоков
-	tbb::spin_mutex					bounds_mutex_; //обновлять границы можем из разных потоков...
+	mutable tbb::spin_mutex			data_mutex_; //обновлять данные можем из разных потоков
+	mutable tbb::spin_mutex			bounds_mutex_; //обновлять границы можем из разных потоков...
 	double							fps_default_ = 10;
 	double							fps_optimization_ = 1;
 	double							life_time_sec_;

@@ -61,7 +61,6 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
         return true; // Запрошено 0 сэмплов, считаем успешным
     }
 
-    // Вычисляем фактическое количество сэмплов, которое можно прочитать
     size_t actual_read_samples = 0;
     if (start_sample >= file_size_samples_) {
         AQUA_LOG_WARN(file) << "Warning: Start sample " << start_sample << " is beyond file size " << file_size_samples_ << "." ;
@@ -87,7 +86,6 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
 
     ifstream_.read(reinterpret_cast<char*>(read_data.data()), bytes_to_read);
 
-    // Проверяем, сколько байт было фактически прочитано
     std::streamsize bytes_gcount = ifstream_.gcount();
     if (bytes_gcount != static_cast<std::streamsize>(bytes_to_read)) {
         AQUA_LOG_WARN(file) << "Warning: Expected to read " << bytes_to_read << " bytes, but read " << bytes_gcount << " bytes." ;
@@ -96,7 +94,7 @@ bool FileReader::ReadDataFrom(const size_t start_sample, const size_t count_of_s
         return false; // Частичное чтение или ошибка чтения
     }
 
-    return true; // Прочитано успешно
+    return true;
 }
 
 bool FileReader::IsFileReady() const {
@@ -111,7 +109,6 @@ void FileReader::CalculateReadInfo(double ratio_point, size_t requested_data_siz
     // Clamp ratio_point to [0, 1]
     double clamped_ratio = std::max(0.0, std::min(ratio_point, 1.0));
 
-    // Calculate the desired center sample based on ratio_point
     int64_t desired_center_sample = static_cast<int64_t>(clamped_ratio * file_size_samples_);
 
     // Determine the ideal start sample for the requested block, aiming to center it
@@ -157,7 +154,6 @@ bool FileReader::GetDataAround(const double ratio_point, const size_t data_size,
     size_t actual_start_sample;
     size_t actual_count_samples;
 
-    // Calculate the actual start sample and count of samples to read,
     // ensuring no padding is needed.
     CalculateReadInfo(ratio_point, data_size,
                       actual_start_sample,
@@ -179,7 +175,6 @@ bool FileReader::GetDataAround(const double ratio_point, const size_t data_size,
     return read_ok;
 }
 
-//=======================================  StreamReader ============================================
 
 bool StreamReader::Init(const size_t start_sample, const size_t total_samples) {
     if (!ifstream_.is_open()) {
@@ -227,7 +222,6 @@ bool StreamReader::InitStartEndRatio(const Limits<double>& time_bounds) {
     if (end_pos > file_size_samples) end_pos = file_size_samples;
     if (end_pos < start_pos) end_pos = start_pos; // Ensure end_pos is not before start_pos
 
-    // Call the main Init with calculated absolute positions
     return Init(start_pos, end_pos - start_pos);
 }
 

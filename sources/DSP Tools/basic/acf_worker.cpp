@@ -10,10 +10,6 @@ bool AcfWorker::UpdateBufferSize(int src_len, int dst_len, IppEnum acf_flags)
 	return true;
 }
 
-// =======================================================
-// Pointer interface
-// =======================================================
-
 bool AcfWorker::Process32fc(const Ipp32fc* src, std::size_t size, Ipp32fc* dst, IppEnum acf_flags)
 {
 	if (!src || !dst || size == 0)
@@ -38,10 +34,6 @@ bool AcfWorker::AbsProcess32fc(const Ipp32fc* src, std::size_t size, Ipp32f* dst
 	ippsPowerSpectr_32fc(calc_buff_.data(), dst, static_cast<int>(size));
 	return true;
 }
-
-// =======================================================
-// std::vector interface
-// =======================================================
 
 bool AcfWorker::Process32fc(const std::vector<Ipp32fc>& src, std::vector<Ipp32fc>& dst, IppEnum acf_flags)
 {

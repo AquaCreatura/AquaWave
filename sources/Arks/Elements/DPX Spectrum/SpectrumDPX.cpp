@@ -7,10 +7,8 @@
 #include <qdebug.h>
 
 using namespace spectral_viewer;
-using namespace dpx_core; // Используем пространство имён dpx_core
+using namespace dpx_core;
 using namespace pipes; 
-// Конструктор: Инициализирует компонент для отрисовки спектра.
-// parrent: Указатель на родительский QWidget.
 dpx_core::SpectrumDpx::SpectrumDpx(kDpxChartType chart_type)
 {
 	chart_type_ = chart_type;
@@ -18,7 +16,7 @@ dpx_core::SpectrumDpx::SpectrumDpx(kDpxChartType chart_type)
 	{
 		const bool is_analyze_chart = (chart_type != kDpxChartType::kFFT);
 		const auto chart_domain = is_analyze_chart ? aqua_gui::ChartDomainType::kAnalyzeDomain : aqua_gui::ChartDomainType::kFreqDomain;
-		dpx_drawer_ = new ChartDPX(nullptr, chart_domain); // Создаём указатель на объект DpxChart для отрисовки.
+		dpx_drawer_ = new ChartDPX(nullptr, chart_domain);
 	}
 	switch (chart_type)
 	{
@@ -65,11 +63,9 @@ dpx_core::SpectrumDpx::~SpectrumDpx()
 	AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
-// Отправляет данные для обработки спектра и отображения.
-// data_info: Структура с входными данными и информацией о частоте.
 bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
 {
-    if(data_info.data_vec.empty()) return true; // Если входные данные пусты, выходим.
+    if(data_info.data_vec.empty()) return true;
     auto &freq_info  = data_info.freq_info_;
 
     // Ready spectrum from the viewer's shared pipeline: draw it directly, no
@@ -92,7 +88,7 @@ bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
         return true;
     }
 
-    auto &passed_data = (std::vector<Ipp32fc>&)data_info.data_vec; // Приведение типа.
+    auto &passed_data = (std::vector<Ipp32fc>&)data_info.data_vec;
 	if (n_fft_ != passed_data.size()) return false;
 
 	pipe_line_.Process(passed_data);
@@ -115,23 +111,17 @@ bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
     return true; 
 }
 
-// Обрабатывает сообщения "Dove".
-// sent_dove: Умный указатель на сообщение Dove.
 bool dpx_core::SpectrumDpx::PostDove(aqua::DoveSptr const & sent_dove)
 {
-    // Если сообщение недействительно, выбрасываем исключение.
     if (!sent_dove) throw std::invalid_argument("Not created message sent!");
     
-    // Получаем целевое значение и "мысль" из сообщения.
     auto target_val = sent_dove->target_ark;
     auto base_thought = sent_dove->base_thought;
     
-    // Если "мысль" - запрос на диалог.
     if (base_thought & aqua::DoveParrent::DoveThought::kGetWindow)
     {
-        // Прикрепляем отрисовщик спектра к виджету сообщения.
         sent_dove->show_widget = dpx_drawer_;
-        return true; // Запрос обработан.
+        return true;
     }
     if(base_thought & aqua::DoveParrent::DoveThought::kAddSource)
     {
@@ -169,11 +159,9 @@ bool dpx_core::SpectrumDpx::PostDove(aqua::DoveSptr const & sent_dove)
 					analyze_dove->peaks = detector_.CalculatePeak();
 				else
 					analyze_dove->peaks.reset();
-				//SetNewFftOrder(*spectral_dove->fft_order_);
 			}
 		};
 	}
-    // Передаём сообщение базовому классу для дальнейшей обработки.
     return ArkBase::PostDove(sent_dove);
 }
 

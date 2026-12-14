@@ -40,7 +40,6 @@ constel::ConstelCore::ConstelCore():
 }
 void constel::ConstelCore::AddData(const std::vector<Ipp32fc> &passed_data)
 {
-	//Emplace();
 	if (constel_.data.empty()) Emplace();
 	// Если заданы пивоты, масштаб берётся по ним и максимум по входящим
 	// данным не пересчитывается (экономия на каждой порции данных).

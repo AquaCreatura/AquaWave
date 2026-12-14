@@ -14,14 +14,14 @@
 
 using namespace file_source;
 using namespace aqua;
-// ========================================== FileSourceArk =================================
+
 constexpr double bw_filter_koeff_c_expr = 0.9;
 
 file_source::FileSourceArk::FileSourceArk(QWidget * main_window) :
-	listener_man_(descr_),  // Инициализация менеджера с параметрами файла
+	listener_man_(descr_),
 	qmain_window_(main_window)
 {
-	dialog_ = new FileSourceDialog;  // Создание диалогового окна
+	dialog_ = new FileSourceDialog;
     dialog_->setStyleSheet(qmain_window_->styleSheet());
 
 	// A brand new source starts from the last file the user opened successfully,
@@ -40,7 +40,6 @@ file_source::FileSourceArk::~FileSourceArk()
     AQUA_LOG_DEBUG(ark) << " destroyed! \n";
 }
 
-// Обработчик сообщений (Dove - "голубь" как сообщение)
 bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
 {
     if (!sent_dove)
@@ -48,7 +47,6 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
     const auto &target_ark = sent_dove->target_ark ? sent_dove->target_ark: sent_dove->sender;
     const auto parrent_type = sent_dove->base_thought;
     
-    // Обработка базовых команд
     if (parrent_type & aqua::DoveParrent::kAddSink)
     {
         aqua::DoveSptr message   = std::make_shared<aqua::DoveParrent>();
@@ -69,10 +67,9 @@ bool file_source::FileSourceArk::PostDove(aqua::DoveSptr const& sent_dove)
         return ArkBase::PostDove(sent_dove);
     }
 
-    // Запрос диалогового окна
     if (parrent_type & aqua::DoveParrent::kGetWindow)
     {
-        sent_dove->show_widget = dialog_;  // Возвращаем указатель на диалог
+        sent_dove->show_widget = dialog_;
     }
     
 	if (parrent_type & DoveParrent::kGetDescription)
@@ -346,7 +343,7 @@ void file_source::FileSourceArk::SetSettings(const QJsonObject& settings)
 void file_source::FileSourceArk::UpdateSource()
 {
 	listener_man_.StopAllReaders();
-    this->descr_ = dialog_->GetFileInfo(); //Update descr, according ui
+    this->descr_ = dialog_->GetFileInfo();
 	descr_.bw_ratio_ = bw_filter_koeff_c_expr;
 
 	// The dialog is the single source of truth for the SDR identity: adopting it
@@ -366,8 +363,6 @@ void file_source::FileSourceArk::UpdateSource()
 	if (!descr_.file_name_.isEmpty() && descr_.count_of_samples > 0)
 		aqua::AquaDatabase::Instance().SetLastSuccessFilePath(descr_.file_name_);
 
-	//if (qmain_window_) qmain_window_->setWindowTitle(tr("[AquaWave v.2.3]   %1").arg(descr_.file_name_));
-    //Reset out arks
     {
         auto out_fleet   = GetSinkArks();
         aqua::DoveSptr message   = std::make_shared<aqua::DoveParrent>();
@@ -376,7 +371,6 @@ void file_source::FileSourceArk::UpdateSource()
     }
 }
 
-// Отправка данных (не реализована)
 bool file_source::FileSourceArk::SendData(aqua::DataInfo const& data_info)
 {
     return false;

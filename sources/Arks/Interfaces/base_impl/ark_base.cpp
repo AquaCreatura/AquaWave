@@ -10,7 +10,6 @@ bool aqua::ArkBase::PostDove(DoveSptr const & sent_dove)
     auto base_thought = sent_dove->base_thought;
     if      (base_thought == DoveParrent::DoveThought::kNothing)
         return true;
-    //connect input connection
     else if (base_thought & DoveParrent::DoveThought::kAddSource)
     {
         AddElemToTheFleet(true, source_fleet_, target_val);
@@ -72,7 +71,6 @@ StrongFleet aqua::ArkBase::WeakToStrongFleet(WeakFleet& weak_fleet)
     //Can not be this situation - exception!
     if (false)
     {
-        //Remove expired
         weak_fleet.remove_if([](const aqua::ArkWptr& passed_param)
             {
                 return passed_param.expired();
@@ -100,7 +98,6 @@ bool aqua::ArkBase::AddElemToTheFleet(bool do_add, WeakFleet& fleet, const ArkSp
 
     if (do_add)
     {
-        // Проверяем, нет ли уже такого элемента
         auto found_elem = std::find_if(fleet.begin(), fleet.end(),
             [&](const aqua::ArkWptr& elem) {
                 auto locked = elem.lock();
@@ -114,7 +111,6 @@ bool aqua::ArkBase::AddElemToTheFleet(bool do_add, WeakFleet& fleet, const ArkSp
     }
     else
     {
-        // Удаляем элемент
         auto found_elem = std::find_if(fleet.begin(), fleet.end(),
             [&](const aqua::ArkWptr& elem) {
                 auto locked = elem.lock();

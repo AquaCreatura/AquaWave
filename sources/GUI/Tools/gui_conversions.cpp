@@ -62,9 +62,9 @@ LUT_HSV_Instance::LUT_HSV_Core::LUT_HSV_Core()
 		uint8_t* cur_color = (uint8_t*)&palette[i];
 
 		// Формат Little Endian (BGRA в памяти)
-		cur_color[0] = b; // Синий
-		cur_color[1] = g; // Зелёный
-		cur_color[2] = r; // Красный
+		cur_color[0] = b;
+		cur_color[1] = g;
+		cur_color[2] = r;
 		cur_color[3] = (i == 0) ? 0 : 255; // Непрозрачность (полностью прозрачный для абсолютного нуля)
 	}
 
@@ -103,10 +103,8 @@ argb_t aqua_gui::LUT_HSV_Instance::DensityToRGB(double density)
 	if (density <= 0)
 		return 0; //Полностью прозрачный
 	argb_t* color_palette = LUT_HSV_Instance::get_table_ptr();
-	// Calculate palette index and clamp within valid range
 	int color_index = static_cast<int>(density * (hsv_table_size_c - 1));
 	color_index = qBound(0, color_index + 1, hsv_table_size_c - 1);
-	// Return RGBA color from palette 
 	return color_palette[color_index];
 }
 

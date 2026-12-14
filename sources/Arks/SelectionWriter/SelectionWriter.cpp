@@ -42,7 +42,6 @@ file_writer::SelectionWriter::~SelectionWriter()
 
 bool file_writer::SelectionWriter::SendData(aqua::DataInfo const & data_info) //Вызывается асинхронно не в потоке GUI
 {
-	//Закидываем данные
 	{
 		std::vector<Ipp32fc>& passed_32fc = (std::vector<Ipp32fc>&)data_info.data_vec;
 		casted_16sc_.resize(passed_32fc.size());
@@ -53,7 +52,6 @@ bool file_writer::SelectionWriter::SendData(aqua::DataInfo const & data_info) //
 			return false;
 		}
 	}
-	//Обновляем статус
 	if (status_update_timer_.elapsed() > 0) {
 		// In SDR mode the stream is open-ended: there is no file-relative
 		// progress to show, only the bytes written so far.
@@ -71,7 +69,6 @@ bool file_writer::SelectionWriter::SendData(aqua::DataInfo const & data_info) //
 
 bool file_writer::SelectionWriter::PostDove(aqua::DoveSptr const & sent_dove)
 {
-	// Получаем целевое значение и "мысль" из сообщения.
 	auto target_val = sent_dove->target_ark;
 	auto base_thought = sent_dove->base_thought;
 
@@ -99,7 +96,6 @@ bool file_writer::SelectionWriter::PostDove(aqua::DoveSptr const & sent_dove)
 			}
 		};
 	}
-	// Передаём сообщение базовому классу для дальнейшей обработки.
 	return ArkBase::PostDove(sent_dove);
 }
 

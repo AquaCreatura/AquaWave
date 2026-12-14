@@ -14,6 +14,11 @@ enum class TileKind { kDpx, kSpg, kWaterfall };
 class TileInterface {
 public:
 	using uptr = std::unique_ptr<TileInterface>;
+	// Polymorphic base stored/destroyed through std::unique_ptr<TileInterface>
+	// (ChartTiler::tiles_, RecreateWithBounds). Without a virtual destructor the
+	// derived tile's destructor is never run and delete uses the base size ->
+	// undefined behaviour / heap corruption at teardown.
+	virtual ~TileInterface() = default;
 	void					SetValBounds			( HorVerLim<double> bounds );
 	HorVerLim<double>		GetValBounds			() const;
 	void					SetImageSize			(const HV_Info<size_t> size);

@@ -38,8 +38,9 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     m_menuHelper = new QMainMenuHelper(this);
     m_menuHelper->createMenuBar(this);
 
-    // Global theme (persisted user choice) is owned by ThemeManager.
-    aqua::ThemeManager::instance().addListener([this](aqua::Theme) { RefreshTabIcons(); });
+    // Global theme (persisted user choice) is owned by ThemeManager. Passing
+    // `this` makes ThemeManager drop the listener when this window is destroyed.
+    aqua::ThemeManager::instance().addListener(this, [this](aqua::Theme) { RefreshTabIcons(); });
     aqua::ThemeManager::instance().applySaved();
 
     connect(ui.main_tab_widget, &QTabWidget::currentChanged, this, [this](int) {

@@ -11,12 +11,10 @@ public:
 	AcfWorker() = default;
 	~AcfWorker() = default;
 
-	// ===== Pointer interface =====
 	bool Process32fc(const Ipp32fc* src, std::size_t size, Ipp32fc* dst, IppEnum acf_flags = ippAlgAuto | ippsNormA);
 
 	bool AbsProcess32fc(const Ipp32fc* src, std::size_t size, Ipp32f* dst, IppEnum acf_flags = ippAlgAuto | ippsNormA);
 
-	// ===== std::vector interface =====
 	bool Process32fc(const std::vector<Ipp32fc>& src, std::vector<Ipp32fc>& dst, IppEnum acf_flags = ippAlgAuto | ippsNormA);
 
 	bool AbsProcess32fc(const std::vector<Ipp32fc>& src, std::vector<Ipp32f>& dst, IppEnum acf_flags = ippAlgAuto | ippsNormA);

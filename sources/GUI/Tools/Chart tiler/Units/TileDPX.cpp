@@ -3,7 +3,6 @@
 #include "GUI/Tools/gui_conversions.h"
 #include "GUI/Tools/gui_worker.h"
 constexpr int c_expr_trans_new_data_weight_ = 10; //Вес новых данных
-// Конструктор
 TileDPX::TileDPX(const bool need_decay)
 {
 	tile_kind_ = TileKind::kDpx;
@@ -12,9 +11,7 @@ TileDPX::TileDPX(const bool need_decay)
 	UpdateDecayInfo();
 }
 
-// ------------------------------------------------------------------
 // SetData – добавление новых данных (без немедленного затухания)
-// ------------------------------------------------------------------
 void TileDPX::SetData(const draw_data& passed_info)
 {
 	if (passed_info.data.empty() || data_size_.hor == 0) return;
@@ -40,9 +37,7 @@ void TileDPX::SetData(const draw_data& passed_info)
 	drawn_samples_per_column_ += std::max(1.0, samples_per_pixel);
 }
 
-// ------------------------------------------------------------------
 // UpdateFromTile – заполнение пустых колонок из вышестоящего тайла
-// ------------------------------------------------------------------
 void TileDPX::UpdateFromTile(const TileInterface* passed_data)
 {
 	auto* casted_past = dynamic_cast<const TileDPX*>(passed_data);
@@ -62,7 +57,7 @@ void TileDPX::UpdateFromTile(const TileInterface* passed_data)
 	for (auto it : casted_past->column_weight_vec_)
 		max_col_size = std::max(it, max_col_size);
 
-	const double trans_column_size = std::min<size_t>(max_col_size, 1'000 * c_expr_trans_new_data_weight_); // 
+	const double trans_column_size = std::min<size_t>(max_col_size, 1'000 * c_expr_trans_new_data_weight_);
 
 	int64_t new_max_trans_density = 0;
 
@@ -125,9 +120,7 @@ void TileDPX::UpdateFromTile(const TileInterface* passed_data)
 	timer_after_start_decaying_.restart();
 }
 
-// ------------------------------------------------------------------
 // UpdateQimage – отрисовка кадра с предварительным затуханием
-// ------------------------------------------------------------------
 void TileDPX::UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double>& power_bounds)
 {
 	// 1. Применяем затухание к данным перед отрисовкой
@@ -159,9 +152,6 @@ void TileDPX::UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double>& pow
 	}
 }
 
-// ------------------------------------------------------------------
-// Reset – полная очистка
-// ------------------------------------------------------------------
 void TileDPX::Reset()
 {
 	data_.clear();
@@ -179,7 +169,6 @@ void TileDPX::UpdateDecayInfo()
 	const double update_time_sec = update_elapsed_timer_.restart() / 1000.;
 
 	const double min_time_for_good_image_sec = 1000 * (update_time_sec / drawn_samples_per_column_);
-	//Определяем время затухания при зумминге
 	{
 		double merged_data_decay_time = std::max<double>(min_time_for_good_image_sec, 1.);
 		trans_decay_rate_ = std::exp(-1.0 * update_time_sec / merged_data_decay_time);
@@ -211,9 +200,6 @@ void TileDPX::UpdateDecayInfo()
 
 	
 }
-// ------------------------------------------------------------------
-// Вспомогательные методы рисования (без изменений, но с уточнениями)
-// ------------------------------------------------------------------
 void TileDPX::DrawOnlyPoints(const std::vector<float>& data, const Limits<double>& src_freq)
 {
 	const size_t width = static_cast<size_t>(data_size_.hor);
@@ -280,9 +266,6 @@ void TileDPX::DrawInterpolated(const std::vector<float>& values, const Limits<do
 	}
 }
 
-// ------------------------------------------------------------------
-// GetNormColor – без изменений
-// ------------------------------------------------------------------
 argb_t TileDPX::GetNormColor(double relative_density) const
 {
 	const double normalized_density = qBound(0.0, (relative_density / max_density_) * 0.3, 1.0);
@@ -317,9 +300,7 @@ void TileDPX::ApplyDecay()
 	decay_factor_ = decay_factor;
 	is_data_updated_ = true;
 }
-// ------------------------------------------------------------------
 // UpdateDensityPivot – пересчёт максимума и средней плотности
-// ------------------------------------------------------------------
 void TileDPX::UpdateDensityPivot()
 {
 	last_average_density_ = 0.05;	

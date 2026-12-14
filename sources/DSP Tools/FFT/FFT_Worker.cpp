@@ -3,17 +3,12 @@
 #include <cmath>
 #include <stdexcept>
 
-// Реализация вспомогательных функций SwapHalfes
-// ---------------------------------------------
-
 void SwapHalfes(const Ipp32fc* input_data, Ipp32fc* output_data, int data_size) {
     if (!input_data || !output_data || data_size <= 0) {
         throw std::invalid_argument("SwapHalfes: Invalid input parameters (null pointers or data_size <= 0).");
     }
     int half_size = data_size / 2;
-    // Копируем вторую половину в начало выходного буфера
     ippsCopy_32fc(input_data + half_size, output_data, half_size);
-    // Копируем первую половину во вторую половину выходного буфера
     ippsCopy_32fc(input_data, output_data + half_size, half_size);
 }
 
@@ -38,15 +33,11 @@ void SwapHalfes_I(std::vector<Ipp32fc>& input_data) {
     ippsCopy_32fc(temp_buffer.data(), input_data.data(), half_size);
 }
 
-// Реализация методов класса FFT_Worker
-// ------------------------------------
-
 FFT_Worker::FFT_Worker() 
     : fft_size_(0), 
       fft_order_(0), 
       swap_output_on_forward_(false),
       pFFTSpec_(nullptr) {
-    // Векторы инициализируются по умолчанию пустыми
 }
 
 FFT_Worker::~FFT_Worker() {
@@ -82,7 +73,6 @@ bool FFT_Worker::Init(int initial_data_size, const bool swap_output_on_forward) 
     int p_fft_spec_buf_size = 0;
     int fft_external_buf_size = 0;
 
-    // Получаем размеры буферов, необходимых для IPP FFT
     IppStatus status = ippsFFTGetSize_C_32fc(
         fft_order_,         // Порядок БПФ (log2(N))
         fft_div_mode,
@@ -97,8 +87,7 @@ bool FFT_Worker::Init(int initial_data_size, const bool swap_output_on_forward) 
         return false;
     }
 
-    // Изменяем размер внутренних буферов std::vector, если они меньше требуемого.
-    // resize() гарантирует, что ёмкость будет достаточной.
+    // Увеличиваем буферы только если текущий размер меньше требуемого.
     if (fft_work_buf_.size() < static_cast<size_t>(fft_external_buf_size)) {
         fft_work_buf_.resize(fft_external_buf_size);
     }
@@ -141,7 +130,6 @@ bool FFT_Worker::EnableSwapOnForward(const bool do_enable)
     if (swap_output_on_forward_) {
         temp_swap_buffer_.resize(fft_size_);
     } else {
-        // Если обмен не нужен, освобождаем память буфера
         temp_swap_buffer_.clear();
         temp_swap_buffer_.shrink_to_fit();
     }
@@ -149,7 +137,6 @@ bool FFT_Worker::EnableSwapOnForward(const bool do_enable)
 }
 
 void FFT_Worker::Reset() {
-    // Очистка векторов и освобождение их памяти
     p_fft_spec_mem_.clear();
     p_fft_spec_mem_.shrink_to_fit(); 
 
@@ -184,9 +171,7 @@ bool FFT_Worker::ForwardFFT(const std::vector<Ipp32fc>& input_data, std::vector<
 }
 
 bool FFT_Worker::ForwardFFT(const Ipp32fc* input_data, int input_data_size, Ipp32fc* output_data, int output_data_size) {
-    // Проверки на корректность состояния и размеров
     if (!pFFTSpec_ || input_data_size < fft_size_ || output_data_size < fft_size_) {
-        // FFT не инициализирован или размеры буферов недостаточны
         return false;
     }
     if (!input_data || !output_data) {
@@ -195,7 +180,6 @@ bool FFT_Worker::ForwardFFT(const Ipp32fc* input_data, int input_data_size, Ipp3
 
     IppStatus status;
     if (swap_output_on_forward_) {
-        // Выполняем прямое БПФ во временный буфер
         status = ippsFFTFwd_CToC_32fc(input_data, temp_swap_buffer_.data(), pFFTSpec_, fft_work_buf_.data());
         if (status != ippStsNoErr) {
             return false;
@@ -203,7 +187,6 @@ bool FFT_Worker::ForwardFFT(const Ipp32fc* input_data, int input_data_size, Ipp3
         // После БПФ обмениваем половины из временного буфера в выходной
         SwapHalfes(temp_swap_buffer_.data(), output_data, fft_size_);
     } else {
-        // Если обмен не требуется, выполняем БПФ напрямую
         status = ippsFFTFwd_CToC_32fc(input_data, output_data, pFFTSpec_, fft_work_buf_.data());
     }
     
@@ -216,9 +199,7 @@ bool FFT_Worker::InverseFFT(const std::vector<Ipp32fc>& input_data, std::vector<
 }
 
 bool FFT_Worker::InverseFFT(const Ipp32fc* input_data, int input_data_size, Ipp32fc* output_data, int output_data_size) {
-    // Проверки на корректность состояния и размеров
     if (!pFFTSpec_ || input_data_size < fft_size_ || output_data_size < fft_size_) {
-        // FFT не инициализирован или размеры буферов недостаточны
         return false;
     }
     if (!input_data || !output_data) {

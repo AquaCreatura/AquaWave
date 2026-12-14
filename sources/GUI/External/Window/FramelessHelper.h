@@ -25,25 +25,20 @@ protected:
 	bool eventFilter(QObject* obj, QEvent* ev) override;
 
 private:
-	// UI 
 	void setupButtons();
 	void applyButtonStyle();
 
-	// Хелперы event'ов 
 	bool handleTitleBarEvent(QEvent* ev);
 	bool handleWindowEvent(QObject* obj, QEvent* ev);
 
-	// Drag 
 	bool handleDragPress(QMouseEvent* me);
 	bool handleDragMove(QMouseEvent* me);
 	void handleDragRelease();
 
-	// Resize 
 	bool handleResizePress(QObject* obj, QMouseEvent* me);
 	bool handleResizeMove(QObject* obj, QMouseEvent* me);
 	void handleResizeRelease();
 
-	// Edges / курсор 
 	QPoint          mapToWindow(QObject* obj, const QPoint& pos) const;
 	Qt::Edges       edgesAt(const QPoint& pos) const;
 	Qt::CursorShape cursorForEdges(Qt::Edges edges) const;

@@ -16,7 +16,6 @@ namespace aqua
         ArkBase() = default;
         virtual ~ArkBase() = default;
 
-        //Main function, which allow arks to communicate
         virtual bool           PostDove     (DoveSptr const & sent_dove) override;
         virtual StrongFleet    GetSourceArks()  override;
         virtual StrongFleet    GetSinkArks  ()  override;

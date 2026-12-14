@@ -3,8 +3,6 @@
 
 #include <qimage.h>
 
-//#include "Interfaces/ark_defs.h"
-
 using namespace aqua;
 namespace aqua_gui
 {
@@ -63,11 +61,9 @@ struct ChartScaleInfo
 	ChartScaleInfo() = default;
     struct PixelScale
     {
-        //size of widget
         HV_Info<int> widget_size_px;
-        //size of widget without margin
+        //chart area size, excluding margin
         HV_Info<int> chart_size_px ;
-        //size of margin
 		HV_Info<int> margin_px{ 0, 0 };
     };
     struct ValueScale
@@ -89,9 +85,15 @@ struct ChartScaleInfo
 Когда qimage выступает в роли обёртки
 */
 struct dynamic_qimage
-{   
-    QImage                  qimage;
+{
+    // Members are destroyed in reverse declaration order. The QImage wraps the
+    // vector's pixel buffer (non-owning); Qt requires that buffer to stay valid
+    // for the whole life of the QImage. Declaring `data` FIRST makes `qimage`
+    // destroyed BEFORE `data`, so the buffer is alive when the QImage is torn
+    // down. The old order freed the buffer first -> use-after-free / heap
+    // corruption at teardown.
     std::vector<argb_t>     data;
+    QImage                  qimage;
 	HV_Info<size_t>         size;
 };
 

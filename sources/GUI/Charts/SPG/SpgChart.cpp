@@ -87,6 +87,5 @@ void spg_core::ChartSPG::ChangeTimeDomain()
 	is_counts_mode_ = need_count_mode;
 	if (is_counts_mode_) scale_info_.val_info_.max_zoom_koeffs.hor = std::max(2., min_max.hor.delta() / 1000);
 	
-	//spg_core_.SetTimeBounds(min_max.hor);
 	SetHorizontalSuffix(is_counts_mode_ ? "counts" : "time");
 }

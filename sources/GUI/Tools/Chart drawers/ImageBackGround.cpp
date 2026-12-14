@@ -59,23 +59,16 @@ bool ImageBG::InitImage(const QString& image_path)
     return LoadImage(image_path);
 }
 
-/**
- * @brief Draws processed image onto painter.
- * @param passed_painter Reference to target painter.
- * @return true if drawing succeeded, false if base image missing.
- */
 bool ImageBG::DrawImage(QPainter& passed_painter)
 {
-    if (base_image_.isNull()) { // Early exit if no base image
+    if (base_image_.isNull()) {
         return false;
     }
 
-    // Only recalculate and redraw if needed
     if (ShouldRedraw()) {
         const HV_Info<Limits<double>> full_image_value_bounds = scale_info_.val_info_.min_max_bounds;
         const HV_Info<Limits<double>> target_display_value_bounds = CalculateTargetDisplayValueBounds();
         
-        // Get target size for the output pixmap
         HV_Info<int> target_image_size = {
             scale_info_.pix_info_.chart_size_px.hor + 1,
             scale_info_.pix_info_.chart_size_px.vert + 1
@@ -87,25 +80,20 @@ bool ImageBG::DrawImage(QPainter& passed_painter)
             target_display_value_bounds, 
             target_image_size
         );
-        ResetRedrawFlags(); // Reset flags after successful redraw
+        ResetRedrawFlags();
     }
 
-    // Draw the cached pixmap
     passed_painter.drawPixmap(0, 0, pixmap_to_show_);
 
     return true;
 }
 
 
-// ======================== PRIVATE METHODS ======================== //
 
-/**
- * @brief Determines if redraw is necessary based on state flags.
- */
 bool ImageBG::ShouldRedraw() const
 {
     return need_redraw_ || last_pixmap_size_!=scale_info_.pix_info_.chart_size_px || 
-            last_scaled_val_bounds_ != scale_info_.val_info_.view_bounds || last_base_val_bounds_ != scale_info_.val_info_.min_max_bounds; //
+            last_scaled_val_bounds_ != scale_info_.val_info_.view_bounds || last_base_val_bounds_ != scale_info_.val_info_.min_max_bounds;
 }
 
 template <typename T>
@@ -128,11 +116,10 @@ constexpr const T& clamp(const T& val, const T& low, const T& high) {
  */
 HorVerLim<double> ImageBG::CalculateTargetDisplayValueBounds() const
 {
-    // 1. Определяем центр текущего отображения
     const auto& current_h_bounds = scale_info_.val_info_.view_bounds.hor;
     const auto& current_v_bounds = scale_info_.val_info_.view_bounds.vert;
-    double center_x = current_h_bounds.mid(); // Предполагаем наличие метода mid()
-    double center_y = current_v_bounds.mid(); // Предполагаем наличие метода mid()
+    double center_x = current_h_bounds.mid();
+    double center_y = current_v_bounds.mid();
 
     // Полные размеры изображения, предотвращая деление на ноль
     const auto& full_h_bounds = scale_info_.val_info_.min_max_bounds.hor;
@@ -140,7 +127,6 @@ HorVerLim<double> ImageBG::CalculateTargetDisplayValueBounds() const
     double full_image_span_x = std::max(full_h_bounds.delta(), 1e-9);
     double full_image_span_y = std::max(full_v_bounds.delta(), 1e-9);
 
-    // 2. Текущие размеры отображения.
     // Предотвращаем деление на ноль, если текущий диапазон равен нулю.
     double current_span_x = current_h_bounds.delta();
     if (std::abs(current_span_x) < 1e-9) {
@@ -156,7 +142,6 @@ HorVerLim<double> ImageBG::CalculateTargetDisplayValueBounds() const
     double zoom_koeff_v = full_image_span_y / current_span_y - 1;
     double working_zoom_koeff = std::max(1 + (zoom_koeff_h * 0.05 + zoom_koeff_v * 0.05) / 10.0, 1.0);
 	working_zoom_koeff = std::min(working_zoom_koeff, 2.);
-    // 3. Новые размеры
     double new_span_x = full_image_span_x / working_zoom_koeff;
     double new_span_y = full_image_span_y / working_zoom_koeff;
 
@@ -168,7 +153,7 @@ HorVerLim<double> ImageBG::CalculateTargetDisplayValueBounds() const
         // Вычисляем min/max для центра, чтобы границы не выходили за full_h_bounds
         double min_center_x = full_h_bounds.low + new_span_x / 2.0;
         double max_center_x = full_h_bounds.high - new_span_x / 2.0;
-        center_x = clamp(center_x, min_center_x, max_center_x); // Используем нашу clamp
+        center_x = clamp(center_x, min_center_x, max_center_x);
     }
 
     if (new_span_y > full_image_span_y) {
@@ -176,22 +161,18 @@ HorVerLim<double> ImageBG::CalculateTargetDisplayValueBounds() const
     } else {
         double min_center_y = full_v_bounds.low + new_span_y / 2.0;
         double max_center_y = full_v_bounds.high - new_span_y / 2.0;
-        center_y = clamp(center_y, min_center_y, max_center_y); // Используем нашу clamp
+        center_y = clamp(center_y, min_center_y, max_center_y);
     }
 
-    // Пересчитываем конечные границы с скорректированным центром
     Limits<double> target_h_bounds = {center_x - new_span_x / 2.0, center_x + new_span_x / 2.0};
     Limits<double> target_v_bounds = {center_y - new_span_y / 2.0, center_y + new_span_y / 2.0};
 
     return {target_h_bounds, target_v_bounds};
 }
 
-/**
- * @brief Resets state flags after redraw.
- */
 void ImageBG::ResetRedrawFlags()
 {
-    need_redraw_            = false; //
+    need_redraw_            = false;
     last_pixmap_size_       = scale_info_.pix_info_.chart_size_px;
     last_scaled_val_bounds_ = scale_info_.val_info_.view_bounds;
     last_base_val_bounds_   = scale_info_.val_info_.min_max_bounds;

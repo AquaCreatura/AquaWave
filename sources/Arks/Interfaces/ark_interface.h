@@ -16,7 +16,7 @@ public:
         
                         ArkInterface    () = default;
     virtual             ~ArkInterface   () = default;
-    virtual bool        PostDove        (std::shared_ptr<DoveParrent> const & sent_dove) = 0; //Main function, which allow arks to communicate
+    virtual bool        PostDove        (std::shared_ptr<DoveParrent> const & sent_dove) = 0;
     virtual StrongFleet GetSourceArks   () = 0;
     virtual StrongFleet GetSinkArks     () = 0;
     virtual StrongFleet GetCmdArks      () = 0;

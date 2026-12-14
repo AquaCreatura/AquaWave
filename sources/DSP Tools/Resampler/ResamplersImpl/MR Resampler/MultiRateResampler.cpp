@@ -34,7 +34,6 @@ bool MultiRateResampler::Init(const int64_t base_fs_hz, int64_t& tgt_sr_hz, cons
 {
 	if (base_fs_hz <= 0 || tgt_sr_hz <= 0 || bw_hz > tgt_sr_hz)
         return false;
-	// Расчёт коэффициентов ресэмплинга
     const double need_ratio = static_cast<double>(tgt_sr_hz) / base_fs_hz;
 
 	int max_nom_denom = int(std::ceil(std::max(need_ratio, 1 / need_ratio)));
@@ -66,7 +65,6 @@ bool MultiRateResampler::Init(const int64_t base_fs_hz, int64_t& tgt_sr_hz, cons
         const Ipp32fc norm_koeff = {powf(up_factor_ * down_factor_, 0.5), 0};
         ippsMulC_32fc_I(norm_koeff , taps.data(), taps.size());
     }
-    // Получение размеров буферов
     int specSize = 0, bufSize = 0;
     IppStatus status = ippsFIRMRGetSize(
 		fir_len,
@@ -83,7 +81,6 @@ bool MultiRateResampler::Init(const int64_t base_fs_hz, int64_t& tgt_sr_hz, cons
     spec_buffer_.resize(specSize/sizeof(Ipp8u) + 64);
     work_buffer_.resize(bufSize + 64);
     pSpec_ = (IppsFIRSpec_32fc*)spec_buffer_.data();
-    // Инициализация спецификации с правильными фазами
     status = ippsFIRMRInit_32fc(
         taps.data(),                  // коэффициенты фильтра
 		fir_len,     // длина фильтра
@@ -92,7 +89,6 @@ bool MultiRateResampler::Init(const int64_t base_fs_hz, int64_t& tgt_sr_hz, cons
         pSpec_// выравнивание 
         
     );
-    // Инициализация линии задержки
     delay_line_.resize(fir_len + up_factor_ - 1, {0,0});
 	need_reset_ = false;
 	decim_tail_buffer_.clear();

@@ -23,7 +23,6 @@ bool utility_aqua::get_wav_info(const std::string & filename, WavInfo & out)
 		return static_cast<bool>(file);
 	};
 
-	// --- RIFF header ---
 	char riff[12];
 	if (!file.read(riff, 12))
 		return false;
@@ -106,7 +105,7 @@ bool utility_aqua::get_wav_info(const std::string & filename, WavInfo & out)
 			break;
 	}
 
-	return fmt_found && data_found;  // только если есть и частота, и данные
+	return fmt_found && data_found;
 }
 
 std::string utility_aqua::MakeWavPrefix(const WavInfo & info)
@@ -131,12 +130,10 @@ std::string utility_aqua::MakeWavPrefix(const WavInfo & info)
 		*p++ = static_cast<char>((v >> 24) & 0xFF);
 	};
 
-	// RIFF
 	std::memcpy(p, "RIFF", 4);
 	p += 4;
 
-	// ИСПРАВЛЕНО: Теперь размер RIFF-чанка динамический и корректный
-	// Если размер файлов неизвестен (стрим), лучше передавать info.data_size = 0xFFFFFFFF
+	// data_size == 0xFFFFFFFF marks an unknown/streamed size: write it verbatim
 	if (info.data_size.value() == 0xFFFFFFFF) {
 		write_u32(0xFFFFFFFF);
 	}
@@ -147,7 +144,6 @@ std::string utility_aqua::MakeWavPrefix(const WavInfo & info)
 	std::memcpy(p, "WAVE", 4);
 	p += 4;
 
-	// fmt chunk
 	std::memcpy(p, "fmt ", 4);
 	p += 4;
 
@@ -160,7 +156,6 @@ std::string utility_aqua::MakeWavPrefix(const WavInfo & info)
 	write_u16(info.block_align);
 	write_u16(info.bits_per_sample);
 
-	// data chunk
 	std::memcpy(p, "data", 4);
 	p += 4;
 
@@ -197,7 +192,6 @@ bool utility_aqua::UpdateWavDataSize(const std::string & file_path)
 		return false; // Файл не нашелся или занят другим процессом
 	}
 
-	// 1. Узнаем реальный размер получившегося файла на диске
 	file.seekg(0, std::ios::end);
 	std::streamoff file_size = static_cast<std::streamoff>(file.tellg());
 	// Если файл почему-то меньше заголовка, значит произошла ошибка при записи звука
@@ -218,14 +212,12 @@ bool utility_aqua::UpdateWavDataSize(const std::string & file_path)
 		buf[2] = static_cast<char>((v >> 16) & 0xFF);
 		buf[3] = static_cast<char>((v >> 24) & 0xFF);
 
-		file.seekp(offset); // Встаем строго на нужную позицию
-		file.write(buf, 4);  // Заменяем 4 байта старых данных на новые
+		file.seekp(offset);
+		file.write(buf, 4);
 	};
 
-	// 2. Обновляем размер RIFF-чанка (смещение 4)
 	write_u32_at(4, riff_size);
 
-	// 3. Обновляем размер DATA-чанка (смещение 40)
 	write_u32_at(40, data_size);
 
 	// Файл закрывается автоматически, данные сохранены in-place!

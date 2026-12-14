@@ -16,7 +16,6 @@ namespace utility_aqua
 		buff.resize(data_size);
 		std::copy(data, data + data_size, buff.begin());
 
-		// Вычисляем индекс с округлением до ближайшего целого
 		int k = static_cast<int>(std::round(percentile_ratio * (data_size - 1)));
 
 		std::nth_element(buff.begin(), buff.begin() + k, buff.end());
@@ -27,8 +26,8 @@ namespace utility_aqua
 	public:
 		DataSpeedEstimator(const int test_interval_msec); //Задаём максимальный интервал в течении которого считаем
 		void Process(const size_t data_size); //Обновляем наш счётчик (при превышении интервала - буфферезируем)
-		void Reset(); //Сбрасываем текущие счётчики
-		int  GetSamplesPerSec(); //Отдаём валидное значение
+		void Reset();
+		int  GetSamplesPerSec();
 	protected:
 		const int64_t interval_ms_;
 

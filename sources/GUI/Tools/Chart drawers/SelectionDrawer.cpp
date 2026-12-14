@@ -5,7 +5,6 @@
 
 using namespace aqua_gui;
 
-//============================ SelectionHolder ================================
 selection_info aqua_gui::SelectionHolder::GetSelection()
 {
 	return cur_sel_;
@@ -73,7 +72,6 @@ HorVerLim<double> aqua_gui::SelectionHolder::GetHorVert(const ChartScaleInfo & s
 
 
 
-//======================================== SelectionDrawer ====================================
 
 
 aqua_gui::SelectionDrawer::SelectionDrawer(const ChartScaleInfo & base_scale_info):
@@ -113,7 +111,6 @@ bool aqua_gui::SelectionDrawer::DrawSelections(QPainter & painter)
 	auto domain = scale_info_.val_info_.domain_type;
 	
 	
-	//painter
 	{
 		auto val_hv = sel_holder_->GetHorVert(scale_info_);
 		auto &vert_sel = val_hv.vert;
@@ -158,12 +155,12 @@ void aqua_gui::SelectionDrawer::EditableEvent(const QPoint& mouse_location, cons
 		cur_hv_.vert.high   = value_pos.vert;
 		
 		break;
-	case aqua_gui::mouse_event_type::kPressedLeft:	//Начинаем
+	case aqua_gui::mouse_event_type::kPressedLeft:
 		is_pressed_ = true;
 		cur_hv_.hor = { value_pos.hor,value_pos.hor };
 		cur_hv_.vert	  =	{ value_pos.vert  ,value_pos.vert };
 		break;
-	case aqua_gui::mouse_event_type::kReleasedLeft:	//Заканчиваем
+	case aqua_gui::mouse_event_type::kReleasedLeft:
 		is_pressed_ = false;
 		break;
 	default:
@@ -227,7 +224,7 @@ bool aqua_gui::SelectionDrawer::DrawRectangles(QPainter & painter, const HorVerL
 		fillColor.setAlpha(50);
 
 		if (is_hor_valid) {
-			painter.drawLine(pixel_rect.left(), 0, pixel_rect.left(), chart_size_px.vert); //Вертикальные линии
+			painter.drawLine(pixel_rect.left(), 0, pixel_rect.left(), chart_size_px.vert);
 			painter.drawLine(pixel_rect.right() + 1, 0, pixel_rect.right() + 1, chart_size_px.vert);
 
 			if (scale_info_.val_info_.domain_type != ChartDomainType::kTimeFrequency) {
@@ -238,7 +235,7 @@ bool aqua_gui::SelectionDrawer::DrawRectangles(QPainter & painter, const HorVerL
 
 
 		if (is_vert_valid) {
-			painter.drawLine(0, pixel_rect.top(), chart_size_px.hor, pixel_rect.top()); //Горизонтальные линии
+			painter.drawLine(0, pixel_rect.top(), chart_size_px.hor, pixel_rect.top());
 			painter.drawLine(0, pixel_rect.bottom() + 1, chart_size_px.hor, pixel_rect.bottom() + 1);
 
 			if (scale_info_.val_info_.domain_type == ChartDomainType::kTimeFrequency) {
@@ -250,7 +247,6 @@ bool aqua_gui::SelectionDrawer::DrawRectangles(QPainter & painter, const HorVerL
 
 	}
 
-	//Отрисовка самого селекшена
 	if (is_hor_valid && is_vert_valid)
 	{
 		QPen pen;
@@ -301,9 +297,6 @@ bool aqua_gui::SelectionDrawer::DrawSizes(
 		painter.drawPolygon(QPolygonF() << tip << p1 << p2);
 	};
 
-	/* ===============================
-	ЛОГИКА ПОЗИЦИОНИРОВАНИЯ И ОТРИСОВКИ
-	=============================== */
 	const int textGap = 1;
 	const int arrowExt = 15;
 	const QColor bgColor = colors_.selection_label_bg_color;
@@ -321,7 +314,6 @@ bool aqua_gui::SelectionDrawer::DrawSizes(
 		double len = isVertical ? std::abs(p2.y() - p1.y()) : std::abs(p2.x() - p1.x());
 		bool small = len < 40;
 
-		// 1. Линия и стрелки
 		painter.setPen(QPen(colors_.text_color, 1));
 		painter.drawLine(p1, p2);
 
@@ -342,7 +334,6 @@ bool aqua_gui::SelectionDrawer::DrawSizes(
 			}
 		}
 
-		// 2. Текст с фоном
 		QFontMetrics fm(painter.font());
 		QRectF txtRect = fm.boundingRect(text);
 		txtRect.adjust(-3, 0, 3, 0);
@@ -376,7 +367,6 @@ bool aqua_gui::SelectionDrawer::DrawSizes(
 		painter.restore();
 	};
 
-	// Вызовы отрисовки
 	if ((user_rect.hor.delta())) {
 		QString hor_text = aqua_parse_tools::ValueToString(hv_val.hor.delta(), -1).c_str();
 		drawDimension(QPointF(left, y), QPointF(right, y), false, hor_text);
@@ -398,19 +388,16 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 
 	using namespace aqua_parse_tools;
 
-	// 1. Настройка стиля
 	QPen dashPen(colors_.grid_line_color);
 	dashPen.setDashPattern({ 7, 7 });
 	painter.setPen(dashPen);
 
-	// 2. Компактная лямбда для отрисовки плашки
 	// Принимает только текст, позицию на оси и флаг ориентации
 	auto drawLabel = [&](const QString& text, int p, bool isHor) {
 		QFontMetrics fm = painter.fontMetrics();
 		QRect tr = fm.boundingRect(text);
 		int w = tr.width() + 12, h = tr.height() + 4;
 
-		// Определяем координаты
 		QRect bg = isHor ? QRect(p - w / 2, chart_size_px.vert + 5, w, h)
 			: QRect(chart_size_px.hor + 5, p - h / 2, w, h);
 
@@ -419,7 +406,6 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 		painter.drawText(bg, Qt::AlignCenter, text);
 	};
 
-	// 3. Главная логика обработки оси
 	auto processAxis = [&](bool isHor) {
 		const auto& v = isHor ? hv_val.hor : hv_val.vert;
 		const auto& p = isHor ? user_rect.hor : user_rect.vert;
@@ -429,7 +415,6 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 		double total_delta = isHor ? cur_chart_val.hor.delta() : cur_chart_val.vert.delta();
 		int precision = GetPrecission(total_delta);
 
-		// Рисуем центральную линию и метку, если совпадает тип домена
 		bool needLine = isHor ? (domain == ChartDomainType::kFreqDomain || domain == ChartDomainType::kAnalyzeDomain)
 			: (domain == ChartDomainType::kTimeFrequency);
 
@@ -449,7 +434,6 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 		}
 	};
 
-	// 4. Вызов для обеих осей
 	processAxis(true);  // Horizontal
 	processAxis(false); // Vertical
 
@@ -457,8 +441,6 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 }
 
 
-//============================================ MouseDrawer ====================================================
-// ---- Конструктор ----
 aqua_gui::MouseDrawer::MouseDrawer(ChartScaleInfo& base_scale_info)
 	: scale_info_(base_scale_info)
 {
@@ -476,7 +458,6 @@ void aqua_gui::MouseDrawer::ApplyColorScheme(const ChartColorScheme& scheme)
 	colors_ = scheme;
 }
 
-// ---- Обработка событий мыши ----
 void aqua_gui::MouseDrawer::MouseEvent(const QPoint& mouse_location, mouse_event_type event_type)
 {
 	pos_ = mouse_location;
@@ -487,7 +468,6 @@ void aqua_gui::MouseDrawer::MouseEvent(const QPoint& mouse_location, mouse_event
 			is_panning_ = true;
 			pan_start_pos_ = mouse_location;
 
-			// Вычисляем мировые координаты в точке клика
 			const auto& cur_bounds = scale_info_.val_info_.view_bounds;
 			const auto& px_info = scale_info_.pix_info_;
 
@@ -521,7 +501,6 @@ void aqua_gui::MouseDrawer::MouseEvent(const QPoint& mouse_location, mouse_event
 	}
 }
 
-// ---- Установка состояния "внутри виджета" ----
 void aqua_gui::MouseDrawer::SetWidgetInsideState(bool is_enter)
 {
 	is_inside_widget_ = is_enter;
@@ -530,7 +509,6 @@ void aqua_gui::MouseDrawer::SetWidgetInsideState(bool is_enter)
 	}
 }
 
-// ---- Возврат формы курсора ----
 Qt::CursorShape aqua_gui::MouseDrawer::GetCursor() const
 {
 	if (is_panning_) {
@@ -542,7 +520,6 @@ Qt::CursorShape aqua_gui::MouseDrawer::GetCursor() const
 	return Qt::ArrowCursor;
 }
 
-// ---- Отрисовка ----
 bool aqua_gui::MouseDrawer::Draw(QPainter& painter)
 {
 	using namespace aqua_parse_tools;

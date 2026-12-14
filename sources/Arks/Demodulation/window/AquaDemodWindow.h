@@ -46,7 +46,6 @@ public:
 	double	GetTllSpeed() const;
 	double	GetEqSpeed() const;
 
-	// Отрисовка созвездия и обновление оценочных значений.
 	void PushConstelData(std::vector<Ipp32fc>& constel_data);
 	void ClearConstelData();
 	// Опорные точки созвездия для графика: масштаб и маркеры поверх данных.

@@ -22,7 +22,6 @@ ScopeAnalyzer::ScopeAnalyzer()
 {
     window_ = new ScopeAnalyzerWindow;
 
-	//Определяем графики гармонического анализа
 	{
 		charts_[analz_chart_type::kAcf]			 = std::make_shared<dpx_core::SpectrumDpx>(dpx_core::kDpxChartType::kACF);
 		charts_[analz_chart_type::kAcf].need_resampler = false;
@@ -54,7 +53,7 @@ ScopeAnalyzer::ScopeAnalyzer()
 	window_->ActivateWindow(analz_chart_type::kPowerSpectrum);
 	resampler_.SetPrecision(0);
 	connect(window_, &ScopeAnalyzerWindow::FftChangeNeed, this, &ScopeAnalyzer::SetNewFftOrder);
-	info_timer_.setInterval(1000); // Интервал 1 секунда (1000 мс), задается один раз
+	info_timer_.setInterval(1000);
 	info_timer_.callOnTimeout(this, &ScopeAnalyzer::UpdateHarmonicInfo);
 
 	// Run resampling + chart feeding on a worker thread so the source is not
@@ -110,23 +109,17 @@ bool ScopeAnalyzer::SendData(aqua::DataInfo const & passed_unit)
 }
 
 
-// Обрабатывает сообщения "Dove".
-// sent_dove: Умный указатель на сообщение Dove.
 bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
 {
-    // Если сообщение недействительно, выбрасываем исключение.
     if (!sent_dove) throw std::invalid_argument("Not created message sent!");
     
-    // Получаем целевое значение и "мысль" из сообщения.
     auto target_val = sent_dove->target_ark;
     auto base_thought = sent_dove->base_thought;
     
-    // Если "мысль" - запрос на диалог.
     if (base_thought & aqua::DoveParrent::DoveThought::kGetWindow)
     {
-        // Прикрепляем отрисовщик спектра к виджету сообщения.
         sent_dove->show_widget = window_;
-        return true; // Запрос обработан.
+        return true;
     }
     if(base_thought == aqua::DoveParrent::DoveThought::kAddSource)
     {
@@ -134,7 +127,6 @@ bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
 			source_info_.ark = target_val;
         Reload();
     }
-    //
     if(base_thought == aqua::DoveParrent::DoveThought::kReset)
     {
         return Reload();
@@ -170,7 +162,6 @@ bool ScopeAnalyzer::PostDove(aqua::DoveSptr const & sent_dove)
 			}
 		};
 	}
-    // Передаём сообщение базовому классу для дальнейшей обработки.
     return ArkBase::PostDove(sent_dove);
 }
 

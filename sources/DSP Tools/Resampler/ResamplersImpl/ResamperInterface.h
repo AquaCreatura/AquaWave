@@ -4,7 +4,6 @@
 #include <stdint.h>
 #include <vector>
 
-//#include <ipps.h>
 namespace aqua_resampler
 {
 struct ResamplerSettings

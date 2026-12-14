@@ -9,18 +9,15 @@ namespace aqua_dsp_tools
 {
 
 // Класс FrequencyShifter осуществляет сдвиг входных комплексных данных на заданную частоту.
-// Инициализация производится на основе базовой несущей и целевой несущей.
 // Важно, чтобы между вызовами обработки сохранялась фаза для обеспечения непрерывности сигнала.
 class FrequencyShifter 
 {
 public:
-    // Конструктор.
     // baseCarrierHz  - базовая несущая (в Гц) входного сигнала.
     // targetCarrierHz- несущая (в Гц), которую необходимо получить на выходе.
     // sampleRateHz   - частота дискретизации (в Гц).
     FrequencyShifter();
     void Init       (double baseCarrierHz, double targetCarrierHz, double sampleRateHz);
-    // Деструктор.
     ~FrequencyShifter();
 
     // Обрабатывает блок данных и записывает результат в отдельный буфер.

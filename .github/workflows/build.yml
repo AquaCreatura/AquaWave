@@ -39,7 +39,11 @@ jobs:
       - name: Set up MSBuild (Visual Studio 2022)
         uses: microsoft/setup-msbuild@v2
         with:
-          vs-version: '17.*'
+          # setup-msbuild resolves vswhere from PATH, and on the runner the oneAPI
+          # install puts Chocolatey's vswhere (3.1.7) there first. That vswhere
+          # rejects the wildcard form '17.*' with "Error 0x57: not a valid version
+          # range" (exit 87), so pass a proper vswhere range instead.
+          vs-version: '[17.0,18.0)'
           msbuild-architecture: x64
 
       - name: Configure (CMake + Visual Studio 2022)
@@ -67,5 +71,9 @@ jobs:
           $exe = Get-ChildItem -Path build -Recurse -Filter AquaWave.exe | Select-Object -First 1
           if (-not $exe) { Write-Error "AquaWave.exe not found after build"; exit 1 }
           Write-Output "Running smoke test: $($exe.FullName)"
-          & $exe.FullName --help
-          if ($LASTEXITCODE -ne 0) { Write-Error "Smoke test failed with exit $LASTEXITCODE"; exit 1 }
+          # AquaWave is a WIN32 (GUI subsystem) executable: launching it with '&'
+          # returns immediately and does not update $LASTEXITCODE, so the result is
+          # meaningless. Start-Process -Wait -PassThru blocks and exposes the real
+          # exit code (--help prints the console help and returns 0).
+          $proc = Start-Process -FilePath $exe.FullName -ArgumentList '--help' -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { Write-Error "Smoke test failed with exit $($proc.ExitCode)"; exit 1 }

@@ -100,17 +100,26 @@ if(MSVC)
 endif()
 
 # ---- Link -----------------------------------------------------------------
-target_link_directories(AquaWave PRIVATE
-    "${IPP_DIR}/lib"
-    "${TBB_DIR}/lib"
-    "${COMPILER_DIR}/lib")
+# Locate the Intel oneAPI import libraries by name rather than assuming a fixed
+# directory: the layout differs across oneAPI versions. On some releases tbb12.lib
+# sits directly in tbb/latest/lib, on others in tbb/latest/lib/intel64/vc14, and the
+# OpenMP runtime can be under compiler/latest/lib/x64. find_library probes the base
+# dir plus these suffixes and, with REQUIRED, fails configure with a clear message
+# if a library is genuinely absent (better than an opaque link error later).
+find_library(AQUA_IPPS_LIB    NAMES ippsmt     PATHS "${IPP_DIR}/lib"      REQUIRED NO_DEFAULT_PATH)
+find_library(AQUA_IPPCORE_LIB NAMES ippcoremt  PATHS "${IPP_DIR}/lib"      REQUIRED NO_DEFAULT_PATH)
+find_library(AQUA_IPPVM_LIB   NAMES ippvmmt    PATHS "${IPP_DIR}/lib"      REQUIRED NO_DEFAULT_PATH)
+find_library(AQUA_TBB_LIB     NAMES tbb12      PATHS "${TBB_DIR}/lib"
+    PATH_SUFFIXES intel64/vc14                                             REQUIRED NO_DEFAULT_PATH)
+find_library(AQUA_OMP_LIB     NAMES libiomp5md PATHS "${COMPILER_DIR}/lib"
+    PATH_SUFFIXES x64                                                      REQUIRED NO_DEFAULT_PATH)
 
 target_link_libraries(AquaWave PRIVATE
     Qt5::Core Qt5::Gui Qt5::Widgets Qt5::Multimedia Qt5::MultimediaWidgets
     QWKCore QWKWidgets
     # Intel IPP (static, multithreaded) + TBB + OpenMP runtime
-    ippsmt ippcoremt ippvmmt
-    tbb12
-    libiomp5md)
+    ${AQUA_IPPS_LIB} ${AQUA_IPPCORE_LIB} ${AQUA_IPPVM_LIB}
+    ${AQUA_TBB_LIB}
+    ${AQUA_OMP_LIB})
 
 set_target_properties(AquaWave PROPERTIES WIN32_EXECUTABLE TRUE)

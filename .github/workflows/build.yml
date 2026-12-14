@@ -8,7 +8,10 @@ on:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    # Pin to the VS 2022 image: windows-latest has rolled forward to Visual
+    # Studio 18 (2026) and no longer ships a v17 instance, which the
+    # "Visual Studio 17 2022" CMake generator below requires.
+    runs-on: windows-2022
 
     steps:
       - name: Checkout

@@ -433,25 +433,21 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 		return;
 	}
 
-	// Shared resampler, re-targeted per hop (or once in fixed mode).
 	resampler_.SetBaseParams(file_carrier, file_sr);
 
 	SweepManager sweep_man;
+	const int64_t requested_bw = setup.banwidth_hz; // what the consumer asked for
 	int64_t out_sr = 0;
 	int64_t out_bw = 0;
-	const int64_t requested_bw = setup.banwidth_hz; // what the consumer asked for
 	if (sweep)
 	{
-		// `setup` here is the NEGOTIATED setup (what the receiver established), so
-		// its samplerate is the actual channel rate, not necessarily the request.
+		// setup is the NEGOTIATED config, so its samplerate is the real channel rate.
 		out_sr = setup.samplerate_hz;
 		if (out_sr <= 0 || out_sr >= file_sr)
 			out_sr = file_sr; // degenerate: sweep collapses to the full band
 		const double bw_ratio = file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0;
 		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_sr, bw_ratio);
 		out_bw = sweep_man.ChannelBandwidthHz();
-		// Prompt 11.1: record the requested vs the actually-established band and the
-		// sweep geometry, so a session can be reconstructed from the log.
 		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), requested_bw=%2Hz actual_channel_bw=%3Hz, sdr_sr=%4Hz, file_sr=%5Hz, pause=%6ms")
 			.arg(static_cast<int>(sweep_man.Size())).arg(requested_bw).arg(out_bw).arg(out_sr).arg(file_sr).arg(file_params_.sweep_pause_msec);
 		AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping %1 channels, channel BW %2 kHz")
@@ -473,9 +469,8 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 	size_t cursor = 0;
 	int64_t emitted = 0;
 	const int pause_msec = sweep ? std::max(0, file_params_.sweep_pause_msec) : 0;
-	// The waterfall timeline must reflect real elapsed time (including the dwell
-	// pause), so a held channel occupies the right number of lines and gaps get
-	// duplicated. Not the nominal block duration.
+	// time_point is real elapsed wall clock (dwell included), so the waterfall line
+	// spacing tracks actual time rather than the nominal block duration.
 	const auto stream_start = std::chrono::steady_clock::now();
 	auto last_status_tp = std::chrono::steady_clock::time_point{};
 
@@ -490,48 +485,50 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 		resampler_.SetTargetParams(carrier, sr_ref, out_bw);
 		if (sr_ref <= 0) sr_ref = out_sr;
 
+		// read_block_size_ (from SetChunkSize) over-reads so the resampler yields at
+		// least chunk_size; wrap around EOF so a short tail never shrinks the block,
+		// then truncate to exactly chunk_size so the FFT always gets a power-of-two.
 		const size_t start = cursor % (size_t)total_samples;
-		const size_t in_needed = std::min<size_t>(
-			(size_t)((double)chunk_size * file_sr / sr_ref) + chunk_size + 1, (size_t)total_samples);
-		const size_t cnt = std::min(in_needed, (size_t)total_samples - start);
+		const size_t in_want = std::min<size_t>((size_t)read_block_size_, (size_t)total_samples);
+		const size_t first = std::min(in_want, (size_t)total_samples - start);
+		read_buf.clear();
+		file_reader_.ReadDataFrom(start, first, read_buf);
+		if (first < in_want)
+		{
+			std::vector<uint8_t> head_buf;
+			file_reader_.ReadDataFrom(0, in_want - first, head_buf);
+			read_buf.insert(read_buf.end(), head_buf.begin(), head_buf.end());
+		}
 
-		if (file_reader_.ReadDataFrom(start, cnt, read_buf) && !read_buf.empty())
+		if (!read_buf.empty())
 		{
 			ConvertBlockToCplex(file_params_, read_buf, casted);
 			resampler_.ProcessBlock(casted.data(), casted.size());
-			const auto& proc = resampler_.GetProcessedData();
-
-			const size_t take = std::min<size_t>(chunk_size, proc.size());
-			std::vector<Ipp32fc> out_chunk(proc.begin(), proc.begin() + take);
-			data_info_.freq_info_.carrier_hz = carrier;
-			data_info_.freq_info_.samplerate_hz = sr_ref;
-			data_info_.time_point = std::chrono::duration<double>(
-				std::chrono::steady_clock::now() - stream_start).count();
-			data_info_.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(out_chunk));
-			SendPreparedData();
-
-			if (++emitted <= 3 || emitted % 5000 == 0)
-				qInfo().noquote() << QStringLiteral("SDR emit #%1: carrier=%2Hz sr=%3Hz")
-					.arg(emitted).arg(carrier).arg(sr_ref);
-
-			// Live status: show the carrier the receiver is currently tuned to. In
-			// sweep mode the hop is ~pause-paced (>= tens of ms), so refreshing the
-			// corner line each hop is cheap and reflects the scan (prompt 11.4).
-			if (sweep)
+			std::vector<Ipp32fc>& proc = resampler_.GetProcessedData();
+			if (proc.size() >= (size_t)chunk_size)
 			{
+				proc.resize(chunk_size);
+				data_info_.freq_info_.carrier_hz = carrier;
+				data_info_.freq_info_.samplerate_hz = sr_ref;
+				data_info_.time_point = std::chrono::duration<double>(
+					std::chrono::steady_clock::now() - stream_start).count();
+				data_info_.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(proc));
+				SendPreparedData();
+
+				if (++emitted <= 3 || emitted % 5000 == 0)
+					qInfo().noquote() << QStringLiteral("SDR emit #%1: carrier=%2Hz sr=%3Hz")
+						.arg(emitted).arg(carrier).arg(sr_ref);
+
 				const auto now = std::chrono::steady_clock::now();
-				if (now - last_status_tp >= std::chrono::milliseconds(500))
+				if (sweep && now - last_status_tp >= std::chrono::milliseconds(500))
 				{
 					last_status_tp = now;
-					AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping: %1 MHz")
-						.arg(carrier / 1e6, 0, 'f', 3));
+					AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping: %1 MHz").arg(carrier / 1e6, 0, 'f', 3));
 				}
 			}
 		}
 
-		// Advance the file read cursor so successive hops walk the recording.
-		cursor = (start + std::max<size_t>(cnt, 1)) % (size_t)total_samples;
-
+		cursor = (start + in_want) % (size_t)total_samples;
 		if (pause_msec > 0)
 			std::this_thread::sleep_for(std::chrono::milliseconds(pause_msec));
 	}

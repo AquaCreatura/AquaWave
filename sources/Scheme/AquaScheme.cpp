@@ -13,6 +13,7 @@
 #include <QtCore/qmetaobject.h>
 #include <QtCore/qtimer.h>
 #include <QtWidgets/qdialog.h>
+#include <QtWidgets/qfiledialog.h>
 #include <QtWidgets/qmessagebox.h>
 
 #include <vector>
@@ -399,7 +400,13 @@ namespace scheme
 		if (path_.isEmpty())
 		{
 			const QString suggested = aqua::SchemeDirectory() + QStringLiteral("/scheme.json");
-			const QString chosen = window_ ? window_->AskSavePath(suggested) : QString();
+			// The scheme window owns the Save button, but File -> Save must work even
+			// when it was never opened: fall back to a dialog parented to the main
+			// window so a brand-new scheme can still be created.
+			const QString chosen = window_
+				? window_->AskSavePath(suggested)
+				: QFileDialog::getSaveFileName(owner_, QStringLiteral("Save scheme"),
+				                              suggested, QStringLiteral("Scheme files (*.json)"));
 			if (chosen.isEmpty())
 				return false;
 			path_ = chosen;

@@ -10,6 +10,10 @@
 #include "GUI/Charts/ChartInterface.h"
 #include "GUI/Tools/Chart tiler/ChartTiler.h"
 
+class QLabel;
+class QSlider;
+class QDoubleSpinBox;
+
 namespace waterfall_core
 {
 	class ChartWaterfall : public ChartInterface
@@ -29,14 +33,29 @@ namespace waterfall_core
 
 		void SetFftOrder(int fft_order);
 		// Time depth of the visible window (seconds) and scroll direction.
+		// SetDuration is the single source of truth for the period: it updates the
+		// tiler for NEW rows only (no reset / no forced repaint) and syncs the panel.
 		void SetDuration(double seconds);
+		double GetDuration() const { return duration_sec_; }
 		void ToggleScrollDirection();
 		ChartTiler const& GetTiler() const { return tiler_; }
 
 	protected:
 		void keyPressEvent(QKeyEvent* e) override;
+		void resizeEvent(QResizeEvent* e) override;
+
+		// The right-margin period control: a label, a vertical slider and a double
+		// spin box that together set the total period (all rows' combined lifetime).
+		void BuildPeriodPanel();
+		void LayoutPeriodPanel();
+		void ApplyPeriod(double seconds);
 
 		ChartTiler tiler_;
 		bool       newest_at_top_{ true };
+		double     duration_sec_{ 10. };
+
+		QWidget*        period_panel_{ nullptr };
+		QSlider*        period_slider_{ nullptr };
+		QDoubleSpinBox* period_spin_{ nullptr };
 	};
 }

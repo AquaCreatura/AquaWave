@@ -26,6 +26,11 @@ namespace waterfall_core
         virtual bool PostDove(aqua::DoveSptr const& sent_dove) override;
         aqua::ArkTypeDescr GetType() const override;
 
+        // Persist the visible time window (seconds) with the scheme, so a saved
+        // waterfall reopens at the period the user set on the panel.
+        QJsonObject GetSettings() const override;
+        void SetSettings(const QJsonObject& settings) override;
+
         // The widget to embed in the viewer's chart slot.
         QWidget* GetWidget() const { return chart_.data(); }
 
@@ -38,7 +43,5 @@ namespace waterfall_core
         double                          time_acc_sec_{ 0. };
         int                             fft_order_{ 10 };
         int64_t                         received_lines_{ 0 };
-        // Visible time depth of the waterfall (seconds).
-        double                          duration_sec_{ 10. };
     };
 }

@@ -114,7 +114,11 @@ bool aqua_gui::SelectionDrawer::DrawSelections(QPainter & painter)
 	{
 		auto val_hv = sel_holder_->GetHorVert(scale_info_);
 		auto &vert_sel = val_hv.vert;
-		if (domain == ChartDomainType::kAnalyzeDomain) //Не отрисовываем вертикальный selection при анализе
+		// The waterfall's vertical axis is time, not a semantic selection (frequency
+		// is horizontal, shared with the spectrum). GetHorVert returns the full height
+		// for it, which would otherwise paint a vertical selection band even when the
+		// user selected nothing - collapse it so only a real frequency selection draws.
+		if (domain == ChartDomainType::kAnalyzeDomain || domain == ChartDomainType::kWaterfall)
 			vert_sel.high = vert_sel.low;
 
 		auto &hor_sel = val_hv.hor;

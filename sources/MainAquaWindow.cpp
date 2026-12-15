@@ -56,6 +56,8 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
 
     connect(m_menuHelper, &QMainMenuHelper::openFileRequested,
             this, &MainAquaWindow::OnOpenFileRequested);
+    connect(m_menuHelper, &QMainMenuHelper::saveSchemeRequested,
+            this, &MainAquaWindow::OnSaveSchemeRequested);
     connect(m_menuHelper, &QMainMenuHelper::schemeRequested,
             this, &MainAquaWindow::OnSchemeRequested);
 
@@ -281,6 +283,13 @@ void MainAquaWindow::OnOpenFileRequested()
 void MainAquaWindow::OnSchemeRequested()
 {
     m_scheme.ShowWindow();
+}
+
+// File -> Save: same action as the scheme window's Save button. Persists the current
+// scheme to its path, or (when it has none yet) asks for a path and creates the file.
+void MainAquaWindow::OnSaveSchemeRequested()
+{
+    m_scheme.SaveInteractive();
 }
 
 void MainAquaWindow::AddPage(const QString& node_id, QWidget* widget, const Page& page)

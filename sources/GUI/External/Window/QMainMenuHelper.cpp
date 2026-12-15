@@ -23,6 +23,9 @@ void QMainMenuHelper::createActions()
     m_fileMenu = m_menuBar->addMenu(tr("&File"));
     m_openAction = m_fileMenu->addAction(tr("&Open"));
     m_openAction->setShortcut(QKeySequence::Open);
+    // No shortcut: Ctrl+S is already owned by the Spectral Viewer ("Save Precise
+    // Selection"), so a menu shortcut here would fight it.
+    m_saveAction = m_fileMenu->addAction(tr("&Save"));
 
     m_schemeAction = m_menuBar->addAction(QString::fromUtf8("\xD0\xA1\xD1\x85\xD0\xB5\xD0\xBC\xD0\xB0"));
 
@@ -54,6 +57,7 @@ void QMainMenuHelper::syncThemeChecks()
 void QMainMenuHelper::connectActions()
 {
     connect(m_openAction, &QAction::triggered, this, &QMainMenuHelper::openFileRequested);
+    connect(m_saveAction, &QAction::triggered, this, &QMainMenuHelper::saveSchemeRequested);
     connect(m_schemeAction, &QAction::triggered, this, &QMainMenuHelper::schemeRequested);
     connect(m_hotKeysAction, &QAction::triggered, this, &QMainMenuHelper::showHotKeys);
     connect(m_contactUsAction, &QAction::triggered, this, &QMainMenuHelper::showContactUs);

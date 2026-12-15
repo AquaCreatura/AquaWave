@@ -20,6 +20,7 @@ public:
 
 signals:
     void openFileRequested();
+    void saveSchemeRequested();
     void schemeRequested();
 
 private:
@@ -30,6 +31,7 @@ private:
     QMenu* m_themeMenu = nullptr;
     QMenu* m_helpMenu = nullptr;
     QAction* m_openAction = nullptr;
+    QAction* m_saveAction = nullptr;
     QAction* m_schemeAction = nullptr;
     QAction* m_lightThemeAction = nullptr;
     QAction* m_darkThemeAction = nullptr;

@@ -127,16 +127,30 @@ bool WaterfallSpg::Reload()
             }
         }
     }
+    // The chart owns the period / vertical time axis (and the panel that edits it),
+    // so a reload only clears the accumulated stream history, not the tuning.
     if (chart_)
-    {
-        chart_->SetVerticalMinMaxBounds({ 0., duration_sec_ });
-        chart_->SetDuration(duration_sec_);
         chart_->ClearData();
-    }
     return true;
 }
 
 aqua::ArkTypeDescr waterfall_core::WaterfallSpg::GetType() const
 {
     return { aqua::ArkCategory::kElement, aqua::kWaterfall };
+}
+
+QJsonObject waterfall_core::WaterfallSpg::GetSettings() const
+{
+    QJsonObject settings;
+    if (chart_)
+        settings.insert(QStringLiteral("duration_sec"), chart_->GetDuration());
+    return settings;
+}
+
+void waterfall_core::WaterfallSpg::SetSettings(const QJsonObject& settings)
+{
+    if (!chart_)
+        return;
+    // Reopen the saved waterfall at its stored time window (the panel clamps it).
+    chart_->SetDuration(settings.value(QStringLiteral("duration_sec")).toDouble(10.));
 }

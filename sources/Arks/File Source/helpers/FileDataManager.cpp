@@ -212,49 +212,43 @@ const file_source::FileDataListener::ListenerState file_source::FileDataListener
 
 void file_source::FileDataListener::ReadChunksInRangeProcess(const Limits<double>& time_bounds)
 {
-	const auto chunk_size = send_block_size_;
-	const auto read_chunk_size  = read_block_size_;
+	const size_t chunk_size = send_block_size_;
+	const size_t read_chunk_size = read_block_size_;
 	StreamReader reader;
 	if (!reader.SetFileParams(file_params_))
 	{
 		state_ = kProcessStopped;  // Ошибка чтения
 		return;
 	}
-	data_info_.time_point = 0.;
 	reader.InitStartEndRatio(time_bounds);
+	data_info_.time_point = 0.;
 	const double supposed_samples = (time_bounds.delta()) * file_params_.count_of_samples /
 												file_params_.samplerate_hz * data_info_.freq_info_.samplerate_hz;
-
 
 	std::vector<Ipp32fc> casted_vec(read_chunk_size);
 	std::vector<Ipp32fc> chunk_to_send(chunk_size);
 	std::vector<uint8_t> read_data;
 	size_t chunk_pos = 0;
 	int64_t samples_processed = 0;
-	while (state_ != kNeedStop) {
-		if (!reader.ReadStream(read_data, read_chunk_size))
-			break;
-		const bool is_last_block = (read_data.size() != 1 << int(log2(read_data.size())));
-		
+
+	while (state_ != kNeedStop && reader.ReadStream(read_data, read_chunk_size))
+	{
 		ConvertBlockToCplex(file_params_, read_data, casted_vec);
-
 		resampler_.ProcessBlock(casted_vec.data(), casted_vec.size());
-		auto& processed_data = resampler_.GetProcessedData();
-		size_t processed_idx = 0;
-		while (processed_idx < processed_data.size()) {
-			size_t remaining = chunk_size - chunk_pos;
-			size_t to_copy = std::min(remaining, processed_data.size() - processed_idx);
+		const auto& proc = resampler_.GetProcessedData();
 
-			ippsCopy_32fc(processed_data.data() + processed_idx, chunk_to_send.data() + chunk_pos, to_copy);
+		size_t idx = 0;
+		while (idx < proc.size())
+		{
+			const size_t to_copy = std::min(chunk_size - chunk_pos, proc.size() - idx);
+			ippsCopy_32fc(proc.data() + idx, chunk_to_send.data() + chunk_pos, to_copy);
+			idx += to_copy;
 			chunk_pos += to_copy;
-			processed_idx += to_copy;
-			
 			samples_processed += to_copy;
-			if (is_last_block)
-				chunk_to_send.resize(chunk_pos);
-			if (chunk_pos == chunk_to_send.size()) {
-				data_info_.time_point = (samples_processed - chunk_size / 2) / supposed_samples;
 
+			if (chunk_pos == chunk_size)
+			{
+				data_info_.time_point = (samples_processed - chunk_size / 2.) / supposed_samples;
 				data_info_.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(chunk_to_send));
 				SendPreparedData();
 				chunk_to_send.resize(chunk_size);
@@ -262,6 +256,16 @@ void file_source::FileDataListener::ReadChunksInRangeProcess(const Limits<double
 			}
 		}
 	}
+
+	// Small selections never fill a whole chunk - flush the tail so they are not lost.
+	if (chunk_pos)
+	{
+		chunk_to_send.resize(chunk_pos);
+		data_info_.time_point = (samples_processed - chunk_pos / 2.) / supposed_samples;
+		data_info_.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(chunk_to_send));
+		SendPreparedData();
+	}
+
 	state_ = kNoProcess;  // Сброс состояния
 }
 

@@ -84,6 +84,14 @@ bool PreciseResampler::ProcessData(const Ipp32fc* passed_data, size_t data_size,
     if (!initialized_ || !passed_data || data_size == 0)
         return false;
 
+    // When the MR stage already hit the target rate (ratio 1) no interpolation is
+    // needed; passing through also avoids the interpolator dropping short blocks
+    // (it bails on input_size <= 4), which starved very narrow-band recordings.
+    if (resample_ratio_ == 1.0) {
+        res_data.assign(passed_data, passed_data + data_size);
+        return true;
+    }
+
 	if (settings_.skip_precise_fir) { 
 		interpolator_.process(passed_data, data_size, res_data);
 		return true;

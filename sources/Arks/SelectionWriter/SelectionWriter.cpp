@@ -166,8 +166,11 @@ bool file_writer::SelectionWriter::InitSelectionRecord(aqua::Limits<double> freq
 	time_bounds_ = time_bounds;
 	selection_bound_hz_ = freq_bounds_hz;
 
-	const int64_t bandwidth_hz = static_cast<int64_t>(freq_bounds_hz.delta());
-	const int64_t samplerate_hz = static_cast<int64_t>(bandwidth_hz / src_info_.descr.bw_ratio_);
+	// A very narrow selection can round the bandwidth/rate to 0, which would make the
+	// resampler degenerate (ratio 0) and divide supposed_samples by zero. Clamp to a
+	// minimum of 1 Hz so even a tiny selection still records.
+	const int64_t bandwidth_hz = std::max<int64_t>(1, static_cast<int64_t>(freq_bounds_hz.delta()));
+	const int64_t samplerate_hz = std::max<int64_t>(1, static_cast<int64_t>(bandwidth_hz / src_info_.descr.bw_ratio_));
 	window_.SetFreqparams(freq_bounds_hz.mid(), samplerate_hz, bandwidth_hz, src_info_.descr.bw_ratio_);
 	window_.UpdateProgressRatio(0.);
 	window_.UpdateBytesWritten(0);
@@ -182,6 +185,13 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 	window_.UpdateProgressRatio(0.);
 	window_.UpdateBytesWritten(0);
 
+	// Open the output file BEFORE starting the source's async read. A small selection
+	// can finish reading (and call SendData) before the writer is captured, which left
+	// the recording empty ("did not contain any data"). The filename rate is the
+	// selection's samplerate; the SDR branch refines work_samplerate_hz_ after.
+	work_samplerate_hz_ = window_.GetSamplerateHz();
+	if (!CaptureFile(folder_path))
+		return false;
 
 	{
 		auto file_src = src_info_.ark.lock();
@@ -202,6 +212,7 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 			if (!file_src->PostDove(req_dove))
 			{
 				QMessageBox::warning(nullptr, "Error", "Can not start recording");
+				writer_.ReleaseFile();
 				return false;
 			}
 			// Record at the rate the receiver ACTUALLY established: kInitiate wrote
@@ -229,14 +240,10 @@ bool file_writer::SelectionWriter::StartRecording(const std::string folder_path)
 			if (!file_src->PostDove(req_dove))
 			{
 				QMessageBox::warning(nullptr, "Error", "Can not start recording");
+				writer_.ReleaseFile();
 				return false;
 			}
-			work_samplerate_hz_ = req_dove->setup->samplerate_hz;
 		}
-	}
-
-	if (!CaptureFile(folder_path)) {
-		return false;
 	}
 
 

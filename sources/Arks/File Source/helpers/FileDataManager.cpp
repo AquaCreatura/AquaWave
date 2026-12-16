@@ -25,6 +25,11 @@ void file_source::ConvertBlockToCplex(const FileSourceDescription& params,
         return;
     switch (params.data_type_)
     {
+    case IppDataType::ipp8sc:
+        ippsConvert_8s32f(reinterpret_cast<Ipp8s*>(read_data.data()),
+                          reinterpret_cast<Ipp32f*>(out_cplex.data()),
+                          static_cast<int>(n) * 2);
+        break;
     case IppDataType::ipp16sc:
         ippsConvert_16s32f(reinterpret_cast<Ipp16s*>(read_data.data()),
                            reinterpret_cast<Ipp32f*>(out_cplex.data()),

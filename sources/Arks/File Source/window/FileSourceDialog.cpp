@@ -228,9 +228,11 @@ bool file_source::FileSourceDialog::UpdateDataInfo(const QString& file_name)
 {
     bool is_file_exist = CheckFileConnection(file_name, 100);
     if (is_file_exist) {
+        // 32fc is only valid for genuinely 32-bit float data. Real float -> 32fc;
+        // 32fc chosen but the file is not float -> fall back to 16sc (selection only).
         if (FsHelper::IsFile32Float(file_name.toLocal8Bit().constData()))
             ui_.float32_radio_button->setChecked(true);
-        else
+        else if (ui_.float32_radio_button->isChecked())
             ui_.int16_radio_button->setChecked(true);
         OnDataTypeChanged();
 

@@ -53,24 +53,25 @@ SpectralViewer::SpectralViewer()
 			waterfall_chart = qobject_cast<ChartInterface*>(wf->GetWidget());
 		}
 
-		// Keep the frequency zoom identical across the spectrum and the
-		// spectrogram/waterfall (main-prompt point 6). Fully connected graph; the
-		// per-chart loop guard (syncing_freq_) prevents recursion.
+		// Keep the chart widgets and tie each link to the SENDER's lifetime (context = a)
+		// with a QPointer-guarded target, so sibling destruction order can't dangle.
 		{
-			QPointer<ChartInterface> dpx_chart = qobject_cast<ChartInterface*>(dpx_window.data());
-			QPointer<ChartInterface> spg_chart = qobject_cast<ChartInterface*>(spg_window.data());
-			QVector<QPointer<ChartInterface>> freq_charts{ dpx_chart, spg_chart, waterfall_chart };
-			// Tie each link to the SENDER's lifetime (context = a) and reach the
-			// target through a QPointer guard. Using the target `b` as the context
-			// made Qt remove the connection from `a`'s signal list while `a` could
-			// itself be mid-destruction (sibling charts die in arbitrary order) ->
-			// use-after-free / heap corruption at teardown. With context = a the link
-			// only ever touches a's own connection list, and a dead b is skipped.
+			dpx_chart_ = qobject_cast<ChartInterface*>(dpx_window.data());
+			spg_chart_ = qobject_cast<ChartInterface*>(spg_window.data());
+			waterfall_chart_ = waterfall_chart;
+			QVector<QPointer<ChartInterface>> freq_charts{ dpx_chart_, spg_chart_, waterfall_chart_ };
 			for (auto& a : freq_charts)
 				for (auto& b : freq_charts)
 					if (a && b && a != b)
+					{
+						// View (zoom window) sync.
 						freq_sync_connections_.push_back(connect(a, &ChartInterface::FreqViewChanged, a,
 							[b](const Limits<double>& f) { if (b) b->SetFreqViewBoundsMhz(f); }));
+						// Hard scan-range sync (Enter/Back), so linked charts clamp the
+						// wheel to the same boundary.
+						freq_sync_connections_.push_back(connect(a, &ChartInterface::ScanRangeChanged, a,
+							[b](const Limits<double>& f, bool enter) { if (b) b->ApplyScanRangeMhz(f, enter); }));
+					}
 		}
 
 		for (const auto& window : { dpx_window, spg_window }) {
@@ -255,12 +256,12 @@ bool SpectralViewer::Reload()
 	if (!file_src->PostDove(file_dove) || !file_dove->file_descr) {
 		return false;
 	}
-	if (file_dove->file_descr->count_of_samples < 32) {
+	if (file_dove->file_descr->count_of_samples < (1 << kMinFftOrder)) {
 		AQUA_LOG_WARN(ark) << "Spectral Viewer: Can not write samples! \n";
 		return false;
 	}
 	src_info_.descr = *file_dove->file_descr; //Slices down to the interface part
-	const int max_order = std::min(log2(file_dove->file_descr->count_of_samples), 21.);
+	const int max_order = std::max(kMinFftOrder, static_cast<int>(std::min(log2(file_dove->file_descr->count_of_samples), 21.)));
 	window_->SetMaxFFtOrder(max_order);
 	
 	{
@@ -280,7 +281,7 @@ bool SpectralViewer::Reload()
 		// demodulation request a fixed tuning instead (sweep_mode stays false).
 		req_dove->setup.emplace();
 		req_dove->setup->sweep_mode = true;
-		req_dove->setup->chunk_size = std::max(16i64, n_fft_.load());
+		req_dove->setup->chunk_size = std::max<int64_t>(1 << kMinFftOrder, n_fft_.load());
 		req_dove->setup->carrier_hz = src_info_.descr.carrier_hz;
 		req_dove->setup->banwidth_hz = src_info_.descr.samplerate_hz * src_info_.descr.bw_ratio_;
 		req_dove->setup->samplerate_hz = src_info_.descr.samplerate_hz;
@@ -307,6 +308,12 @@ bool SpectralViewer::Reload()
 	// picks the waterfall with no change here (prompt 5.1).
 	const bool is_sdr = aqua::IsSdrSource(file_src->GetType());
 	waterfall_active_.store(is_sdr, std::memory_order_relaxed);
+	// Enter policy per source: a file source keeps the wheel free (soft zoom only),
+	// an SDR stream uses the hard scan range. The waterfall is SDR-only (hard), the
+	// static spectrogram is file-only (soft).
+	if (dpx_chart_) dpx_chart_->SetHardScanRange(is_sdr);
+	if (spg_chart_) spg_chart_->SetHardScanRange(false);
+	if (waterfall_chart_) waterfall_chart_->SetHardScanRange(true);
 	// Mutually exclusive band chart: SDR -> live Waterfall, file -> Static
 	// Spectrogram. The side button re-purposes itself so only one is ever shown.
 	window_->SetSdrMode(is_sdr);

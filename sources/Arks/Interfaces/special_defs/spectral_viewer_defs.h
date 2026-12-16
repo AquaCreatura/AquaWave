@@ -17,6 +17,9 @@ namespace dpx_core {
 }
 namespace spectral_viewer
 {
+    // Smallest FFT size the viewer offers, as a power of two (1 << kMinFftOrder).
+    // Kept low so even a tiny recording (a few dozen samples) still gets a spectrum.
+    constexpr int kMinFftOrder = 2; // n_fft = 4
 
 
     struct SpectralDove : public aqua::DoveParrent

@@ -1,6 +1,7 @@
 #include "spectral_viewer_window.h"
 
 #include "GUI/Charts/ChartInterface.h"
+#include "Arks/Interfaces/special_defs/spectral_viewer_defs.h"
 #include "Utilities/parse_tools.h"
 #include "Utilities/ThemeManager.h"
 
@@ -278,18 +279,30 @@ void SpectralViewerWindow::ActivateCur(bool do_activate)
 
 void SpectralViewerWindow::UpdateFFtCombobox(const int max_order, const int cur_fft_order)
 {
+    // Upper bound is capped by the file size (max_order). Keep the historical lower
+    // bound (order 4) for normal files; only when the file is small enough that fewer
+    // than ~7 sizes would be offered, extend the lower bound down (never below
+    // kMinFftOrder) so the user still gets a useful choice.
+    const int default_min_order = 4;
+    int top_order = std::max(kMinFftOrder, max_order);
+    int bottom_order = std::max(kMinFftOrder, std::min(default_min_order, top_order - 6));
+    top_order = std::max(top_order, bottom_order);
     {
         QSignalBlocker blocker(ui_.fft_order_combobox);
         ui_.fft_order_combobox->clear();
-        for (int fft_counter = 4; fft_counter <= max_order; ++fft_counter) {
+        for (int fft_counter = bottom_order; fft_counter <= top_order; ++fft_counter) {
             const QString text = QString(
                 aqua_parse_tools::ValueToString(1 << fft_counter, 0, " ").c_str());
             ui_.fft_order_combobox->addItem(text, fft_counter);
         }
     }
 
-    const int index = ui_.fft_order_combobox->findData(cur_fft_order);
-    if (index != -1) {
+    // Pick the requested order, clamped to what's available (a small file may not
+    // allow the previously chosen order); emit so the FFT size actually updates.
+    int index = ui_.fft_order_combobox->findData(cur_fft_order);
+    if (index < 0)
+        index = ui_.fft_order_combobox->count() - 1;
+    if (index >= 0) {
         {
             QSignalBlocker blocker(ui_.fft_order_combobox);
             ui_.fft_order_combobox->setCurrentIndex(index);

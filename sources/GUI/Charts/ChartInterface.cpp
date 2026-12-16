@@ -323,9 +323,10 @@ bool ChartInterface::ViewAtBoundary() const
 	return same(view.hor, base.hor) && same(view.vert, base.vert);
 }
 
-// Enter: freeze the selection as a new hard scan range. The previous range is
-// remembered so Back can roll back through it, and wheel zoom-out is clamped to
-// the new boundary (view is always bounded by min_max_bounds).
+// Enter: freeze the selection as a new hard scan range (SDR). The previous range is
+// remembered so Back can roll back, and wheel zoom-out is clamped to the boundary.
+// For a file source (hard_scan_range_ == false) Enter only zooms the view, so the
+// wheel can still reach the full band.
 void ChartInterface::ApplyScanRangeFromSelection()
 {
 	auto sel_hv = selection_drawer_.GetHolder()->GetHorVert(scale_info_);
@@ -335,11 +336,21 @@ void ChartInterface::ApplyScanRangeFromSelection()
 	if (!has_hor && !has_vert)
 		return;
 
-	bound_history_.push_back(scale_info_.val_info_.min_max_bounds);
-	if (has_hor)  scale_info_.val_info_.min_max_bounds.hor  = sel_hv.hor;
-	if (has_vert) scale_info_.val_info_.min_max_bounds.vert = sel_hv.vert;
-	// Zoom straight into the new boundary.
-	scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+	if (hard_scan_range_)
+	{
+		bound_history_.push_back(scale_info_.val_info_.min_max_bounds);
+		if (has_hor)  scale_info_.val_info_.min_max_bounds.hor  = sel_hv.hor;
+		if (has_vert) scale_info_.val_info_.min_max_bounds.vert = sel_hv.vert;
+		// Zoom straight into the new boundary.
+		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+	}
+	else
+	{
+		// File source: zoom the view only; min_max_bounds (and thus the wheel limit)
+		// stay at the full band.
+		if (has_hor)  scale_info_.val_info_.view_bounds.hor  = sel_hv.hor;
+		if (has_vert) scale_info_.val_info_.view_bounds.vert = sel_hv.vert;
+	}
 	selection_drawer_.GetHolder()->ClearSelection();
 }
 
@@ -361,14 +372,44 @@ void ChartInterface::RollbackScanRange()
 	}
 }
 
+// Adopt a sibling's scan-range change without re-emitting (loop-guarded).
+void ChartInterface::ApplyScanRangeMhz(const Limits<double>& freq_mhz, bool is_enter)
+{
+	if (!hard_scan_range_)
+		return; // file source: no hard range to mirror (view sync already handles it)
+
+	if (is_enter)
+	{
+		bound_history_.push_back(scale_info_.val_info_.min_max_bounds);
+		scale_info_.val_info_.min_max_bounds.hor = freq_mhz;
+	}
+	else if (!bound_history_.empty())
+	{
+		scale_info_.val_info_.min_max_bounds = bound_history_.back();
+		bound_history_.pop_back();
+	}
+	else
+	{
+		scale_info_.val_info_.min_max_bounds.hor = freq_mhz;
+	}
+	scale_info_.val_info_.view_bounds.hor = scale_info_.val_info_.min_max_bounds.hor;
+
+	syncing_scan_ = true;
+	update();
+	syncing_scan_ = false;
+}
+
 void ChartInterface::keyPressEvent(QKeyEvent * e)
 {
 	const Limits<double> freq_before = GetFreqViewBoundsMhz();
+	const Limits<double> scan_before = scale_info_.val_info_.min_max_bounds.hor;
 	bool changed = false;
+	bool entered = false;
 	if (e->key() == Qt::Key_Return) //Zoom in / set scan range
 	{
 		ApplyScanRangeFromSelection();
 		changed = true;
+		entered = true;
 	}
 	else if (e->key() == Qt::Key_Backspace) //Zoom out / roll back scan range
 	{
@@ -385,6 +426,11 @@ void ChartInterface::keyPressEvent(QKeyEvent * e)
 		const Limits<double> freq_after = GetFreqViewBoundsMhz();
 		if (freq_after != freq_before)
 			emit FreqViewChanged(freq_after);
+		// Sync the hard scan range (min_max_bounds.hor) so linked charts clamp the
+		// wheel identically. Only meaningful for hard-range (SDR) charts.
+		const Limits<double> scan_after = scale_info_.val_info_.min_max_bounds.hor;
+		if (hard_scan_range_ && scan_after != scan_before && !syncing_scan_)
+			emit ScanRangeChanged(scan_after, entered);
 		update();
 	}
 

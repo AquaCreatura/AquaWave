@@ -47,10 +47,19 @@ public:
 	// Apply a frequency range (MHz) coming from a sibling chart. Does not re-emit
 	// FreqViewChanged (loop-guarded).
 	void SetFreqViewBoundsMhz(const Limits<double>& freq_mhz);
+	// Adopt a sibling's scan-range change (Enter pushes, Back pops). Loop-guarded.
+	void ApplyScanRangeMhz(const Limits<double>& freq_mhz, bool is_enter);
+	// When true (SDR sources) Enter freezes the selection as a hard scan range that
+	// also clamps wheel zoom-out. When false (file sources) Enter only zooms the view,
+	// so the wheel can still reach the full band.
+	void SetHardScanRange(bool on) { hard_scan_range_ = on; }
 signals:
 	void					SelectionIsReady();
 	// Emitted after a user zoom that changed the frequency axis.
 	void					FreqViewChanged(const Limits<double>& freq_mhz);
+	// Emitted when Enter/Back changes the hard scan range (min_max_bounds.hor) so the
+	// linked charts adopt the same boundary. is_enter=true pushes a level, false pops.
+	void					ScanRangeChanged(const Limits<double>& freq_mhz, bool is_enter);
 protected slots:
     virtual void mousePressEvent    (QMouseEvent* mouse_event) override;
 
@@ -114,4 +123,8 @@ protected:
 	// Guard: set while applying a sibling chart's frequency zoom, so we do not
 	// re-emit FreqViewChanged and recurse.
 	bool syncing_freq_{ false };
+	// Guard for the scan-range sync (ApplyScanRangeMhz must not re-emit).
+	bool syncing_scan_{ false };
+	// File sources keep the wheel free (Enter = soft zoom only); SDR = hard range.
+	bool hard_scan_range_{ true };
 };

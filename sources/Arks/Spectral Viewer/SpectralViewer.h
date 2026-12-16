@@ -9,6 +9,8 @@
 #include <qpointer.h>
 #include <vector>
 
+class ChartInterface;
+
 namespace spectral_viewer {
 	class SpectralViewer : public aqua::ArkBase
 	{
@@ -49,6 +51,11 @@ namespace spectral_viewer {
 		// Inter-chart frequency-sync connections. Explicitly disconnected in the
 		// tear them down as sibling widgets are destroyed in arbitrary order.
 		QVector<QMetaObject::Connection>			freq_sync_connections_;
+		// The chart widgets, kept to set their Enter/hard-scan-range policy per source
+		// type (file -> soft zoom, SDR -> hard range) on reload.
+		QPointer<ChartInterface>					dpx_chart_;
+		QPointer<ChartInterface>					spg_chart_;
+		QPointer<ChartInterface>					waterfall_chart_;
 	};
 }
 

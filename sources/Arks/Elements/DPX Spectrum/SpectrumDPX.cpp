@@ -70,7 +70,7 @@ bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
 
     // Ready spectrum from the viewer's shared pipeline: draw it directly, no
     // second FFT (the spectrum is computed once in the Spectral Viewer).
-    if (data_info.spectrum_ready)
+    if (data_info.data_category == aqua::DataCategory::kReadyFFT)
     {
         const auto& spec = (const std::vector<float>&)data_info.data_vec;
         draw_data ready_draw;

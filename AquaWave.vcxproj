@@ -160,7 +160,7 @@
     <ClCompile Include="sources\Arks\Elements\Waterfall\WaterfallSpg.cpp" />
     <ClCompile Include="sources\Arks\File Source\FileSource.cpp" />
     <ClCompile Include="sources\Arks\File Source\helpers\FileDataManager.cpp" />
-    <ClCompile Include="sources\Arks\File Source\helpers\SweepManager.cpp" />
+    <ClCompile Include="sources\Utilities\data_unit_helpers.cpp" />
     <ClCompile Include="sources\Arks\File Source\helpers\FileReadCore.cpp" />
     <ClCompile Include="sources\Arks\File Source\window\FileSourceDialog.cpp" />
     <ClCompile Include="sources\Arks\Interfaces\base_impl\ark_base.cpp" />
@@ -284,7 +284,7 @@
     <ClInclude Include="sources\Arks\Elements\Waterfall\WaterfallSpg.h" />
     <ClInclude Include="sources\Arks\File Source\FileSource.h" />
     <ClInclude Include="sources\Arks\File Source\helpers\FileDataManager.h" />
-    <ClInclude Include="sources\Arks\File Source\helpers\SweepManager.h" />
+    <ClInclude Include="sources\Utilities\data_unit_helpers.h" />
     <ClInclude Include="sources\Arks\File Source\helpers\FileReadCore.h" />
     <QtMoc Include="sources\Arks\File Source\window\FileSourceDialog.h" />
     <ClInclude Include="sources\Arks\Interfaces\ark_defs.h" />

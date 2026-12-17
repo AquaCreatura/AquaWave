@@ -128,19 +128,27 @@ namespace aqua
 
 
 
+    // Describes what data_vec of a DataInfo actually holds, so every consumer
+    // interprets the bytes correctly. Replaces the old boolean `spectrum_ready`.
+    //   kBinary   - opaque raw bytes (no DSP interpretation available)
+    //   k16sc     - signed 16-bit complex IQ (Ipp16sc)
+    //   k32fc     - 32-bit float complex IQ (Ipp32fc)
+    //   kReadyFFT - already-computed dB spectrum (float bins), no FFT needed
+    enum class DataCategory
+    {
+        kBinary = 0,
+        k16sc   = 1,
+        k32fc   = 2,
+        kReadyFFT = 3,
+    };
+
     struct DataInfo
     {
     public:
         aqua::freq_params    freq_info_;
         std::vector<uint8_t>    data_vec;
         double                  time_point{ 0. };
-        // When true, data_vec already holds a COMPUTED, fftshifted power spectrum
-        // in dB (one float per bin, low frequency first) and freq_info_ describes
-        // its band. A consuming element then skips its own FFT pipeline: the
-        // Spectral Viewer computes the spectrum ONCE and hands ready data to every
-        // element, so the spectrum is never computed twice (prompt: main pipeline
-        // lives in the viewer, elements receive pre-computed data).
-        bool                    spectrum_ready{ false };
+        DataCategory            data_category{ DataCategory::k32fc };
     };
 
 

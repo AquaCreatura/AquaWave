@@ -102,6 +102,7 @@ struct draw_data
     std::vector<float>  data;           //Данные, которые планируем отрисовать 
     Limits<double>      freq_bounds;    //Границы в частотной области наших данных
     double              time_pos;       //Временная метка наших данных
+    int64_t             carrier_hz{ 0 }; //Несущая блока (для сбороки строки водопада)
 };
 
 struct selection_info {

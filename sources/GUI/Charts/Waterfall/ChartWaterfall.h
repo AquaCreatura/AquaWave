@@ -9,10 +9,13 @@
 
 #include "GUI/Charts/ChartInterface.h"
 #include "GUI/Tools/Chart tiler/ChartTiler.h"
+#include "Utilities/qt_utility.h"
+
+#include <memory>
 
 class QLabel;
 class QSlider;
-class QDoubleSpinBox;
+class QSpinBox;
 
 namespace waterfall_core
 {
@@ -56,6 +59,9 @@ namespace waterfall_core
 
 		QWidget*        period_panel_{ nullptr };
 		QSlider*        period_slider_{ nullptr };
-		QDoubleSpinBox* period_spin_{ nullptr };
+		QSpinBox*       period_spin_{ nullptr };
+		// Debounces the live slider so dragging does not spam the tiler (glitch-free),
+		// mirroring the Scope analyzer's fft_delayed_.
+		std::unique_ptr<utility_aqua::DelayedCaller> period_delayed_;
 	};
 }

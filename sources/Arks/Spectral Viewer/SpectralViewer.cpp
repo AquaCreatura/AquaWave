@@ -99,7 +99,7 @@ SpectralViewer::SpectralViewer()
 		// elements get a ready dB spectrum and skip their own FFT, so the spectrum
 		// is never computed twice for the same block.
 		aqua::DataInfo ready = info;
-		if (!ready.spectrum_ready)
+		if (ready.data_category != aqua::DataCategory::kReadyFFT)
 		{
 			fft_pipe_line_.Process((std::vector<Ipp32fc>&)ready.data_vec);
 			// Hand the float spectrum over with the codebase's data_vec convention:
@@ -108,7 +108,7 @@ SpectralViewer::SpectralViewer()
 			// size() a byte count and cause the consumers' (vector<float>&) cast to
 			// read 4x past the buffer (heap corruption).
 			ready.data_vec.swap(reinterpret_cast<std::vector<uint8_t>&>(fft_pipe_line_.meta->float_data));
-			ready.spectrum_ready = true;
+			ready.data_category = aqua::DataCategory::kReadyFFT;
 		}
 
 		if (spectrum_)

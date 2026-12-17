@@ -16,17 +16,18 @@
 // touches it.
 
 #include <cstdint>
+#include <map>
 #include <vector>
-
-namespace file_source
+#include "Interfaces/ark_defs.h"
+using namespace aqua;
+namespace signal_source
 {
     class SweepManager
     {
     public:
         // Rebuild the pattern for a new span / rate. Safe to call on every
         // Initiate so the user can change the range and the sweep re-initialises.
-        void ReInit(int64_t band_low_hz, int64_t band_high_hz,
-                    int64_t sdr_sr_hz, double bw_ratio);
+        void ReInit(int64_t band_low_hz, int64_t band_high_hz, double bw_ratio);
 
         // Next channel centre (Hz), advancing the cursor and wrapping.
         // Returns 0 when the pattern is empty.
@@ -45,4 +46,25 @@ namespace file_source
         size_t               index_{ 0 };
         int64_t              channel_bw_hz_{ 0 };
     };
+
+	class DataUnitMetaHolder
+	{
+	public:
+		void SetUnit(DataInfo& unit);
+		bool CheckIsContain(int64_t carrier_hz);
+		void Clear();
+
+
+		struct MetaHolder {
+			freq_params freq;
+		};
+		// Дополнительно: получение данных по частоте, если нужно
+		const MetaHolder* GetMetaByCarrier(int64_t carrier_hz) const;
+
+
+	private:
+		// Ключом карты сделаем carrier_hz для быстрого поиска по частоте
+		std::map<int64_t, MetaHolder> units_;
+	};
+
 }

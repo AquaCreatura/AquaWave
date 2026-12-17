@@ -24,6 +24,7 @@
 // toggle) through the shared density->colour curve, mirroring TileSPG.
 
 #include "TileInterface.h"
+#include "Utilities/data_unit_helpers.h"
 
 #include <qelapsedtimer.h>
 
@@ -51,8 +52,22 @@ private:
 	// Commit the live accumulator into a ring row (and mark that row as painted).
 	void CommitRelevantToRow(int row);
 
+	// Push the finished live line into the ring when it has lived longer than one
+	// row's time step (dx), advance the line and reset the per-line carrier tracker.
+	void AdvanceRowIfNeeded();
+	// Merge one carrier block into the live line: overwrite its frequency fragment
+	// on the first visit this line, merge by per-bin maximum on repeat visits.
+	void MergeBlock(const draw_data& data, const std::vector<float>& bins);
+
 	std::vector<float> data_;           // committed ring: [time rows][freq cols]
 	std::vector<float> relevant_line_;  // live line being built: [freq cols]
+
+	// Tracks which carriers have already contributed to the CURRENT live line.
+	// Cleared whenever the line advances. A carrier seen for the first time this
+	// line overwrites its frequency fragment; a carrier seen again merges by
+	// per-bin maximum (so a fresh measurement replaces stale carried-over data,
+	// while genuine repeats within one line accumulate the strongest bins).
+	signal_source::DataUnitMetaHolder meta_holder_;
 
 	int64_t          last_line_{ 0 };   // logical index of the newest (live) line
 	QElapsedTimer    row_timer_;        // age of the current line (started on first block, restarted on push)

@@ -1,6 +1,6 @@
 #include "FileDataManager.h"
 
-#include "SweepManager.h"
+#include "Utilities/data_unit_helpers.h"
 
 #include "Utilities/Logger.h"
 #include "Utilities/StatusCenter.h"
@@ -444,7 +444,7 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 
 	resampler_.SetBaseParams(file_carrier, file_sr);
 
-	SweepManager sweep_man;
+	signal_source::SweepManager sweep_man;
 	const int64_t requested_bw = setup.banwidth_hz; // what the consumer asked for
 	int64_t out_sr = 0;
 	int64_t out_bw = 0;
@@ -455,7 +455,7 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 		if (out_sr <= 0 || out_sr >= file_sr)
 			out_sr = file_sr; // degenerate: sweep collapses to the full band
 		const double bw_ratio = file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0;
-		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_sr, bw_ratio);
+		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_sr * bw_ratio * 0.95);
 		out_bw = sweep_man.ChannelBandwidthHz();
 		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), requested_bw=%2Hz actual_channel_bw=%3Hz, sdr_sr=%4Hz, file_sr=%5Hz, pause=%6ms")
 			.arg(static_cast<int>(sweep_man.Size())).arg(requested_bw).arg(out_bw).arg(out_sr).arg(file_sr).arg(file_params_.sweep_pause_msec);
@@ -539,7 +539,7 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 
 		cursor = (start + in_want) % (size_t)total_samples;
 		if (pause_msec > 0)
-			std::this_thread::sleep_for(std::chrono::milliseconds(pause_msec));
+			std::this_thread::sleep_for(std::chrono::milliseconds(30));
 	}
 	state_ = kNoProcess;
 }

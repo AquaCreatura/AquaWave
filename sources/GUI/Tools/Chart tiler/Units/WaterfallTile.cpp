@@ -16,14 +16,6 @@ WaterfallTile::WaterfallTile()
 	is_rotated_ = false;
 }
 
-// Map a world frequency value to a column index in [0, cols-1].
-static size_t FreqToCol(const Limits<double>& freq_range, size_t cols, double f)
-{
-	if (cols == 0) return 0;
-	const long idx = static_cast<long>(std::floor(freq_range.pos(f) * cols));
-	return static_cast<size_t>(std::clamp(idx, 0L, static_cast<long>(cols) - 1));
-}
-
 void WaterfallTile::CommitRelevantToRow(int row)
 {
 	const size_t cols = data_size_.hor;
@@ -33,48 +25,72 @@ void WaterfallTile::CommitRelevantToRow(int row)
 
 void WaterfallTile::SetData(const draw_data& data)
 {
-	const auto& src = data.data;
-	const auto& pf = data.freq_bounds;
-	const size_t cols = data_size_.hor;
-	const size_t rows = data_size_.vert;
-	if (src.empty() || cols == 0 || rows == 0)
+	const auto& bins = data.data;
+	if (bins.empty() || data_size_.hor == 0 || data_size_.vert == 0)
 		return;
 
-	// A line is pushed only when a block arrives after the current line has lived
-	// longer than dx (the first block just starts the clock). duration is a
-	// recommendation: with sparse data every block pushes one line, so the shown
-	// span can exceed duration.
-	const double dx_sec = duration_sec_ / static_cast<double>(rows);
+	AdvanceRowIfNeeded();
+	MergeBlock(data, bins);
+
+	is_data_updated_ = true;
+}
+
+// A line is pushed only when a block arrives after the current line has lived
+// longer than dx (the first block just starts the clock). duration is a
+// recommendation: with sparse data every block pushes one line, so the shown span
+// can exceed duration.
+void WaterfallTile::AdvanceRowIfNeeded()
+{
 	if (!row_timer_.isValid())
 	{
 		row_timer_.start();
-	}
-	else if (row_timer_.hasExpired(static_cast<int>(dx_sec * 1000.)))
-	{
-		CommitRelevantToRow(RowOfLine(last_line_)); // push the finished line
-		++last_line_;
-		// relevant_line_ is NOT reset: it carries into the next line as the base, so
-		// regions the sweep has not revisited are simply duplicated. The block below
-		// then updates it via per-bin MAX, so each line differs by its new data.
-		relevant_vec_[RowOfLine(last_line_)] = false; // not painted until data arrives
-		row_timer_.restart();
+		return;
 	}
 
-	// Merge this block into the live line (per-bin MAXIMUM over the overlap of the
-	// block's frequency coverage with this tile's window).
-	const size_t c0 = FreqToCol(val_bounds_.hor, cols, std::max(pf.low,  val_bounds_.hor.low));
-	const size_t c1 = FreqToCol(val_bounds_.hor, cols, std::min(pf.high, val_bounds_.hor.high));
-	if (c1 >= c0)
+	const double dx_sec = duration_sec_ / static_cast<double>(data_size_.vert);
+	if (!row_timer_.hasExpired(static_cast<int>(dx_sec * 1000.)))
+		return;
+
+	CommitRelevantToRow(RowOfLine(last_line_)); // push the finished line
+	++last_line_;
+
+	// New live line: forget which carriers contributed to the previous one, so each
+	// carrier overwrites its fragment once, then merges by max on repeats.
+	meta_holder_.Clear();
+
+	// relevant_line_ is NOT reset: it carries into the next line as the base, so
+	// regions the sweep has not revisited are duplicated. MergeBlock then updates it
+	// (overwrite on first visit, per-bin MAX on repeats), so each line differs.
+	relevant_vec_[RowOfLine(last_line_)] = false; // not painted until data arrives
+	row_timer_.restart();
+}
+
+// Merge one carrier block into the live line.
+void WaterfallTile::MergeBlock(const draw_data& data, const std::vector<float>& bins)
+{
+	const Limits<double>& win  = val_bounds_.hor;   // tile frequency window
+	const Limits<double>& span = data.freq_bounds;   // block frequency coverage
+	const size_t cols = data_size_.hor;
+
+	// Columns spanned by the block ∩ tile window (Limits::pos -> column index).
+	const size_t c0 = std::clamp(static_cast<long>(std::floor(win.pos(std::max(span.low,  win.low))  * cols)), 0L, static_cast<long>(cols) - 1);
+	const size_t c1 = std::clamp(static_cast<long>(std::floor(win.pos(std::min(span.high, win.high)) * cols)), 0L, static_cast<long>(cols) - 1);
+	if (c1 < c0)
+		return;
+
+	// First visit of this carrier this line overwrites its fragment; repeats merge by max.
+	const bool first_visit = !meta_holder_.CheckIsContain(data.carrier_hz);
+	for (size_t c = c0; c <= c1 && c < cols; ++c)
 	{
-		for (size_t c = c0; c <= c1 && c < cols; ++c)
-		{
-			const double f = val_bounds_.hor.low + (static_cast<double>(c) + 0.5) / cols * val_bounds_.hor.delta();
-			const size_t sidx = static_cast<size_t>(std::clamp(pf.pos(f), 0.0, 1.0) * (src.size() - 1));
-			relevant_line_[c] = std::max(relevant_line_[c], src[sidx]);
-		}
-		relevant_vec_[RowOfLine(last_line_)] = true; // the live line has data now
+		const double freq = win.lerp((static_cast<double>(c) + 0.5) / cols); // column centre frequency
+		const size_t bin  = static_cast<size_t>(std::clamp(span.pos(freq), 0.0, 1.0) * (bins.size() - 1));
+		relevant_line_[c] = first_visit ? bins[bin] : std::max(relevant_line_[c], bins[bin]);
 	}
-	is_data_updated_ = true;
+
+	aqua::DataInfo unit;
+	unit.freq_info_.carrier_hz = data.carrier_hz;
+	meta_holder_.SetUnit(unit);
+	relevant_vec_[RowOfLine(last_line_)] = true; // the live line has data now
 }
 
 void WaterfallTile::UpdateFromTile(const TileInterface* passed_data)
@@ -97,31 +113,34 @@ void WaterfallTile::UpdateFromTile(const TileInterface* passed_data)
 	{
 		data_         = src->data_;
 		relevant_vec_ = src->relevant_vec_;
+		is_data_updated_ = true;
+		return;
 	}
-	else
+
+	// Frequency window changed: remap every ring row (and the live line) by
+	// frequency so the visible history survives the zoom. Validity is per-row (time).
+	data_.assign(dcols * drows, -120.f);
+	const size_t srows = std::min(drows, src->data_size_.vert);
+	for (size_t r = 0; r < srows; ++r)
 	{
-		// Frequency window changed: remap every ring row by frequency so the visible
-		// history survives the zoom. Validity is a per-row (time) property.
-		data_.assign(dcols * drows, -120.f);
-		const size_t srows = std::min(drows, src->data_size_.vert);
-		for (size_t r = 0; r < srows; ++r)
-		{
-			const float* srow = src->data_.data() + r * src->data_size_.hor;
-			float* drow = data_.data() + r * dcols;
-			for (size_t c = 0; c < dcols; ++c)
-			{
-				const double f = val_bounds_.hor.low + (static_cast<double>(c) + 0.5) / dcols * val_bounds_.hor.delta();
-				drow[c] = srow[FreqToCol(src->val_bounds_.hor, src->data_size_.hor, f)];
-			}
-			relevant_vec_[r] = (r < src->relevant_vec_.size()) ? src->relevant_vec_[r] : false;
-		}
-		// Remap the live accumulator too, so the newest row is consistent.
+		const float* srow = src->data_.data() + r * src->data_size_.hor;
+		float* drow = data_.data() + r * dcols;
 		for (size_t c = 0; c < dcols; ++c)
 		{
-			const double f = val_bounds_.hor.low + (static_cast<double>(c) + 0.5) / dcols * val_bounds_.hor.delta();
-			relevant_line_[c] = src->relevant_line_[FreqToCol(src->val_bounds_.hor, src->data_size_.hor, f)];
+			const double freq = val_bounds_.hor.lerp((static_cast<double>(c) + 0.5) / dcols);
+			const long idx = static_cast<long>(std::floor(src->val_bounds_.hor.pos(freq) * src->data_size_.hor));
+			drow[c] = srow[std::clamp(idx, 0L, static_cast<long>(src->data_size_.hor) - 1)];
 		}
+		relevant_vec_[r] = (r < src->relevant_vec_.size()) ? src->relevant_vec_[r] : false;
 	}
+
+	for (size_t c = 0; c < dcols; ++c)
+	{
+		const double freq = val_bounds_.hor.lerp((static_cast<double>(c) + 0.5) / dcols);
+		const long idx = static_cast<long>(std::floor(src->val_bounds_.hor.pos(freq) * src->data_size_.hor));
+		relevant_line_[c] = src->relevant_line_[std::clamp(idx, 0L, static_cast<long>(src->data_size_.hor) - 1)];
+	}
+
 	is_data_updated_ = true;
 }
 
@@ -194,6 +213,7 @@ void WaterfallTile::Reset()
 	data_.assign(data_size_.hor * data_size_.vert, -120.f);
 	relevant_line_.assign(data_size_.hor, -120.f);
 	relevant_vec_.assign(data_size_.vert, false);
+	meta_holder_.Clear();
 	last_line_ = 0;
 	row_timer_.invalidate();
 	max_density_ = 0.f;

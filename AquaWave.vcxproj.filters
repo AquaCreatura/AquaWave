@@ -224,9 +224,6 @@
     <ClCompile Include="sources\Arks\File Source\helpers\FileDataManager.cpp">
       <Filter>ARKS\File Source\helpers</Filter>
     </ClCompile>
-    <ClCompile Include="sources\Arks\File Source\helpers\SweepManager.cpp">
-      <Filter>ARKS\File Source\helpers</Filter>
-    </ClCompile>
     <ClCompile Include="sources\Arks\File Source\helpers\FileReadCore.cpp">
       <Filter>ARKS\File Source\helpers</Filter>
     </ClCompile>
@@ -425,6 +422,9 @@
     <ClCompile Include="sources\DSP Tools\Localiser\HarmonicEstimator.cpp">
       <Filter>DSP Tools\Localiser</Filter>
     </ClCompile>
+    <ClCompile Include="sources\Utilities\data_unit_helpers.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
   </ItemGroup>
   <!-- ClInclude (H Files) -->
   <ItemGroup>
@@ -475,9 +475,6 @@
       <Filter>ARKS\File Source</Filter>
     </ClInclude>
     <ClInclude Include="sources\Arks\File Source\helpers\FileDataManager.h">
-      <Filter>ARKS\File Source\helpers</Filter>
-    </ClInclude>
-    <ClInclude Include="sources\Arks\File Source\helpers\SweepManager.h">
       <Filter>ARKS\File Source\helpers</Filter>
     </ClInclude>
     <ClInclude Include="sources\Arks\File Source\helpers\FileReadCore.h">
@@ -646,6 +643,12 @@
       <Filter>DSP Tools\Localiser</Filter>
     </ClInclude>
     <ClInclude Include="sources\Arks\Interfaces\special_defs\demodulator_defs.h">
+      <Filter>ARKS\Interfaces\special_defs</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Utilities\data_unit_helpers.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\Arks\Interfaces\special_defs\sdr_source_defs.h">
       <Filter>ARKS\Interfaces\special_defs</Filter>
     </ClInclude>
   </ItemGroup>

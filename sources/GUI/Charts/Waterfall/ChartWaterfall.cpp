@@ -2,7 +2,7 @@
 
 #include "Utilities/aqua_log.h"
 
-#include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QLabel>
 #include <QSignalBlocker>
 #include <QSlider>
@@ -17,8 +17,8 @@ using namespace aqua_gui;
 
 // Time (total period of the visible window) range shown by the panel controls.
 static constexpr double kPeriodMinSec = 5.0;
-static constexpr double kPeriodMaxSec = 100.0;
-static constexpr int    kPeriodSteps  = 950; // 0.1 s resolution across the range
+static constexpr double kPeriodMaxSec = 300.0;
+static constexpr int    kPeriodSteps  = 2950; // 0.1 s resolution across the range
 
 ChartWaterfall::ChartWaterfall(QWidget* parent, std::shared_ptr<SelectionHolder> selection_holder)
 	: ChartInterface(parent, selection_holder, ChartDomainType::kWaterfall)
@@ -97,7 +97,7 @@ void ChartWaterfall::ToggleScrollDirection()
 void ChartWaterfall::ApplyPeriod(double seconds)
 {
 	duration_sec_ = std::clamp(seconds, kPeriodMinSec, kPeriodMaxSec);
-	tiler_.ConfigureWaterfall(duration_sec_, newest_at_top_);
+	// Reflect the value on the controls immediately (cheap, no tiler work).
 	if (period_slider_)
 	{
 		QSignalBlocker blocker(period_slider_);
@@ -107,12 +107,20 @@ void ChartWaterfall::ApplyPeriod(double seconds)
 	if (period_spin_)
 	{
 		QSignalBlocker blocker(period_spin_);
-		period_spin_->setValue(duration_sec_);
+		period_spin_->setValue(static_cast<int>(std::lround(duration_sec_)));
 	}
+	// Debounce the tiler reconfigure so dragging the slider stays glitch-free.
+	if (period_delayed_)
+		period_delayed_->Call([this]() { tiler_.ConfigureWaterfall(duration_sec_, newest_at_top_); });
+	else
+		tiler_.ConfigureWaterfall(duration_sec_, newest_at_top_);
 }
 
 void ChartWaterfall::BuildPeriodPanel()
 {
+	// Debouncer for live slider drags (same idea as the Scope FFT delay).
+	period_delayed_ = std::make_unique<utility_aqua::DelayedCaller>(200, true, this);
+
 	period_panel_ = new QWidget(this);
 	// Opaque so the fixed time axis it replaces does not show through the gaps.
 	period_panel_->setAutoFillBackground(true);
@@ -131,10 +139,9 @@ void ChartWaterfall::BuildPeriodPanel()
 	period_slider_->setInvertedAppearance(true);
 	period_slider_->setInvertedControls(true);
 
-	period_spin_ = new QDoubleSpinBox(period_panel_);
-	period_spin_->setRange(kPeriodMinSec, kPeriodMaxSec);
-	period_spin_->setDecimals(1);
-	period_spin_->setSingleStep(1.0);
+	period_spin_ = new QSpinBox(period_panel_);
+	period_spin_->setRange(static_cast<int>(kPeriodMinSec), static_cast<int>(kPeriodMaxSec));
+	period_spin_->setSingleStep(1);
 	period_spin_->setSuffix(QStringLiteral(" s"));
 	period_spin_->setButtonSymbols(QAbstractSpinBox::NoButtons); // no arrows in the narrow strip
 	period_spin_->setAlignment(Qt::AlignHCenter);
@@ -150,8 +157,8 @@ void ChartWaterfall::BuildPeriodPanel()
 		const double ratio = static_cast<double>(v) / static_cast<double>(kPeriodSteps);
 		ApplyPeriod(kPeriodMinSec + ratio * (kPeriodMaxSec - kPeriodMinSec));
 	});
-	connect(period_spin_, QOverload<double>::of(&QDoubleSpinBox::valueChanged), this, [this](double v) {
-		ApplyPeriod(v);
+	connect(period_spin_, QOverload<int>::of(&QSpinBox::valueChanged), this, [this](int v) {
+		ApplyPeriod(static_cast<double>(v));
 	});
 
 	ApplyPeriod(duration_sec_); // seed the controls from the current period

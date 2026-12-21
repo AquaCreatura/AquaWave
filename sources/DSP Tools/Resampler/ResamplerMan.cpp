@@ -98,6 +98,21 @@ std::vector<Ipp32fc>& ResamplerManager::GetProcessedData() {
 	return processed_data_;
 }
 
+// Полоса, в которой АЧХ канала ещё ровная. ФИР канала проектируется на
+// bw/2 (cutoff) с окном Блэкмана и длиной не больше 1024 отсчётов на частоте
+// файла, поэтому спад занимает ~5.5 отсчёта окна: 5.5 / 1024 всей частоты
+// файла. Стык блоков должен лежать внутри этой полосы, иначе на каждом шаге
+// свипа виден провал до -6 дБ и глубже.
+double ResamplerManager::UsableHalfBandwidthHz(const int64_t bw_hz, const int64_t base_sr_hz)
+{
+	if (bw_hz <= 0 || base_sr_hz <= 0)
+		return 0.;
+
+	const double cutoff = bw_hz / 2.;
+	const double transition = 5.5 * static_cast<double>(base_sr_hz) / 1024.;
+	return std::max(0., cutoff - 0.5 * transition);
+}
+
 void ResamplerManager::FreeResources() {
 	
 	mr_resampler_->Clear();	

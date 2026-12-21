@@ -54,7 +54,10 @@ bool MultiRateResampler::Init(const int64_t base_fs_hz, int64_t& tgt_sr_hz, cons
     // Проектирование фильтра с правильной частотой среза
     const double cutoff_after_interp = std::min(0.5 * fir_coeff_after_interp,  0.5 / std::max(up_factor_, down_factor_));
 
-	int fir_len = aqua_dsp_tools::GetFirLenPow2(1. / down_factor_, std::max(0.95, bw_ratio));
+	// passband_fraction обязан быть < 1: при bw == sr прежний max(0.95, bw_ratio)
+	// давал ровно 1.0, GetFirLenPow2 на таком входе возвращает 0 - и фильтр
+	// вырождался в 16 отсчётов, то есть вообще не давил зеркала при децимации.
+	int fir_len = aqua_dsp_tools::GetFirLenPow2(1. / down_factor_, std::min(0.99, std::max(0.95, bw_ratio)));
 	fir_len = std::min(std::max(16, fir_len), 1024);
 	
     std::vector<Ipp32fc> taps;

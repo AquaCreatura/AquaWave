@@ -455,12 +455,18 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 		if (out_sr <= 0 || out_sr >= file_sr)
 			out_sr = file_sr; // degenerate: sweep collapses to the full band
 		const double bw_ratio = file_params_.bw_ratio_ > 0. ? file_params_.bw_ratio_ : 1.0;
-		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_sr * bw_ratio * 0.95);
-		out_bw = sweep_man.ChannelBandwidthHz();
-		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), requested_bw=%2Hz actual_channel_bw=%3Hz, sdr_sr=%4Hz, file_sr=%5Hz, pause=%6ms")
-			.arg(static_cast<int>(sweep_man.Size())).arg(requested_bw).arg(out_bw).arg(out_sr).arg(file_sr).arg(file_params_.sweep_pause_msec);
-		AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping %1 channels, channel BW %2 kHz")
-			.arg(static_cast<int>(sweep_man.Size())).arg(out_bw / 1e3, 0, 'f', 1));
+		// Полоса канала (её фильтрует ресемплер) и шаг перестройки - разные вещи.
+		// Раскладку свипа строим по ровной части АЧХ канала: если шагнуть на всю
+		// полосу, стык соседних блоков попадёт на спад фильтра (-6 дБ) и на
+		// водопаде/DPX будет виден провал на каждом шаге свипа.
+		out_bw = static_cast<int64_t>(out_sr * bw_ratio);
+		const double usable_half = aqua_resampler::ResamplerManager::UsableHalfBandwidthHz(out_bw, file_sr);
+		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, usable_half);
+		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), channel_bw=%2Hz step=%3Hz usable=±%4Hz, requested_bw=%5Hz, sdr_sr=%6Hz, file_sr=%7Hz, pause=%8ms")
+			.arg(static_cast<int>(sweep_man.Size())).arg(out_bw).arg(sweep_man.ChannelStepHz())
+			.arg(usable_half, 0, 'f', 0).arg(requested_bw).arg(out_sr).arg(file_sr).arg(file_params_.sweep_pause_msec);
+		AQUA_STATUS(FileSource, QStringLiteral("SDR sweeping %1 channels, step %2 kHz")
+			.arg(static_cast<int>(sweep_man.Size())).arg(sweep_man.ChannelStepHz() / 1e3, 0, 'f', 1));
 	}
 	else
 	{

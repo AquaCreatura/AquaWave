@@ -24,9 +24,12 @@ Logger::~Logger()
 
 Logger& Logger::Instance()
 {
-    // Meyers singleton: constructed on first use, destroyed at exit.
-    static Logger instance;
-    return instance;
+    // Живёт до конца процесса: Qt пишет предупреждения и во время разрушения
+    // QApplication, а статические деструкторы - уже после выхода из main.
+    // Разрушенный логгер превратился бы в висячий объект (порча кучи на выходе),
+    // поэтому намеренно не уничтожаем его.
+    static Logger* instance = new Logger();
+    return *instance;
 }
 
 void Logger::EnsureOpen()

@@ -14,8 +14,11 @@ StatusCenter::~StatusCenter() = default;
 
 StatusCenter& StatusCenter::Instance()
 {
-    static StatusCenter instance;
-    return instance;
+    // Как и Logger, живёт до конца процесса: сигналы статуса приходят от
+    // рабочих потоков и статических деструкторов уже после выхода из main.
+    // Разрушенный QObject с подписками на выходе - источник порчи памяти.
+    static StatusCenter* instance = new StatusCenter();
+    return *instance;
 }
 
 void StatusCenter::Status(const QString& subsystem, const QString& text)

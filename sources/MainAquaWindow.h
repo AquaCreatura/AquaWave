@@ -11,6 +11,7 @@
 #include <functional>
 #include <unordered_map>
 
+class QCloseEvent;
 class QWindowKitHelper;
 class QMainMenuHelper;
 class QLabel;
@@ -36,6 +37,10 @@ public slots:
 
 protected:
     QMainMenuHelper* m_menuHelper = nullptr;
+
+    // Закрытие главного окна: прячем окно и выходим явно (штатный путь Qt
+    // портит кучу, если открыто второе окно вроде лога статуса).
+    void closeEvent(QCloseEvent* event) override;
 
 private:
     struct Page {

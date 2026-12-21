@@ -82,6 +82,18 @@ MainAquaWindow::~MainAquaWindow()
 {
 }
 
+void MainAquaWindow::closeEvent(QCloseEvent* event)
+{
+    // Закрытие главного окна не отдаём Qt: его штатный путь (закрыть окно,
+    // затем каскадом закрыть детей) портит кучу при открытом втором окне -
+    // процесс падал на выходе с 0xC0000374, причём стабильно и только если
+    // окно логов вообще открывалось. Прячем окно и выходим явно: тогда все
+    // виджеты доживают до обычного разрушения.
+    event->ignore();
+    hide();
+    QCoreApplication::quit();
+}
+
 // A right-aligned, clickable status line docked at the bottom of the central
 // grid. It reflects the live StatusCenter summary and opens the full history.
 static QString FormatStatusLink(const QString& summary);
@@ -131,16 +143,22 @@ void MainAquaWindow::OnStatusClicked()
 {
     // A single reusable, NON-MODAL window (prompt 10.4): opening it must not block
     // the main application. Re-clicking the status line reuses (and raises) the
-    // existing window instead of stacking duplicates. It self-destructs on close.
+    // existing window instead of stacking duplicates. A hidden window is shown
+    // again; the window itself lives until the application shuts down.
+    //
+    // Раньше окно удалялось на закрытие (WA_DeleteOnClose) - и это тоже валило
+    // выход порчей кучи: окно с содержимым, умершее отдельно от главного, Qt
+    // переживает плохо. Теперь закрытие - только hide(), а удаление одно, в
+    // деструкторе главного окна, вместе со всеми детьми.
     if (m_status_dialog)
     {
+        m_status_dialog->show();
         m_status_dialog->raise();
         m_status_dialog->activateWindow();
         return;
     }
 
     auto* dlg = new QDialog(this);
-    dlg->setAttribute(Qt::WA_DeleteOnClose);
     dlg->setWindowTitle(tr("Status log"));
     dlg->resize(640, 420);
     m_status_dialog = dlg;
@@ -163,7 +181,7 @@ void MainAquaWindow::OnStatusClicked()
                 view->appendPlainText(e.ToString());
                 view->verticalScrollBar()->setValue(view->verticalScrollBar()->maximum());
             });
-    connect(buttons, &QDialogButtonBox::rejected, dlg, &QDialog::close);
+    connect(buttons, &QDialogButtonBox::rejected, dlg, &QWidget::hide);
     dlg->show();
 }
 
@@ -370,3 +388,4 @@ void MainAquaWindow::SetSourceFileName(const QString& file_path)
     // Intentionally not saved: the scheme built for this file stays unsaved
     // until the user explicitly saves it from the scheme window.
 }
+

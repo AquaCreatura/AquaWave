@@ -461,7 +461,7 @@ void file_source::FileDataListener::SdrStreamProcess(InitParams setup, bool swee
 		// водопаде/DPX будет виден провал на каждом шаге свипа.
 		out_bw = static_cast<int64_t>(out_sr * bw_ratio);
 		const double usable_half = aqua_resampler::ResamplerManager::UsableHalfBandwidthHz(out_bw, file_sr);
-		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, usable_half);
+		sweep_man.ReInit(file_carrier - file_sr / 2, file_carrier + file_sr / 2, out_bw / 2);
 		qInfo().noquote() << QStringLiteral("SDR sweep started: %1 channel(s), channel_bw=%2Hz step=%3Hz usable=±%4Hz, requested_bw=%5Hz, sdr_sr=%6Hz, file_sr=%7Hz, pause=%8ms")
 			.arg(static_cast<int>(sweep_man.Size())).arg(out_bw).arg(sweep_man.ChannelStepHz())
 			.arg(usable_half, 0, 'f', 0).arg(requested_bw).arg(out_sr).arg(file_sr).arg(file_params_.sweep_pause_msec);

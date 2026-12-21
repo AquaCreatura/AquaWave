@@ -1,5 +1,6 @@
 #pragma once
 #include "TileInterface.h"
+#include "Utilities/data_unit_helpers.h"
 
 #include <qelapsedtimer.h>
 
@@ -14,8 +15,9 @@ public:
 	void Reset() override;
 private:
 	void UpdateDecayInfo();
-	void DrawOnlyPoints(const std::vector<float>& passed_data, const Limits<double>& x_bounds);
-	void DrawInterpolated(const std::vector<float>& passed_data, const Limits<double>& x_bounds);
+	// x_clip: доля спектра, которую разрешено рисовать (дорожка несущей внутри окна)
+	void DrawOnlyPoints(const std::vector<float>& passed_data, const Limits<double>& x_bounds, const Limits<double>& x_clip);
+	void DrawInterpolated(const std::vector<float>& passed_data, const Limits<double>& x_bounds, const Limits<double>& x_clip);
 
 	// Преобразование плотности в цвет
 	argb_t GetNormColor(double density) const;
@@ -28,6 +30,10 @@ private:
 
 	std::vector<double>   column_weight_vec_;   // вес каждой колонки (сумма значений по вертикали)
 	std::vector<float>	  data_;                // карта плотностей (height * width)
+
+	// Частотные дорожки несущих: перекрывающиеся блоки sweep рисуются каждый
+	// только в своих границах, чтобы не закрашивать друг друга.
+	signal_source::DataUnitMetaHolder meta_holder_;
 
 			   // Счётчик, активирующий ускоренное затухание (например, при зуме)
 	int64_t trans_decrease_counter_ = 0;

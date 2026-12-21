@@ -30,6 +30,7 @@ bool WaterfallSpg::SendData(aqua::DataInfo const& data_info)
     dd.freq_bounds = { (freq_info.carrier_hz - sr / 2.) / 1e6,
                        (freq_info.carrier_hz + sr / 2.) / 1e6 };
     dd.carrier_hz = freq_info.carrier_hz;
+    dd.samplerate_hz = freq_info.samplerate_hz;
     // Real elapsed time from the source (it already folds in the sweep dwell
     // pause), so the waterfall scrolls in wall-clock seconds as the prompt asks
     // (point 5.4) and a held channel occupies the right number of rows. Fall back

@@ -42,7 +42,7 @@ ChartWaterfall::~ChartWaterfall()
 
 void ChartWaterfall::DrawData(QPainter& painter, const bool need_fast)
 {
-	const auto& pixmap = tiler_.GetRelevantPixmap(need_fast);
+	const auto& pixmap = tiler_.GetRelevantPixmap();
 	if (pixmap.isNull())
 		return;
 	painter.drawPixmap(0, 0, pixmap);

@@ -78,6 +78,9 @@ bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
             Limits<double> freq_bounds = { freq_info.carrier_hz - freq_info.samplerate_hz / 2.,
                                            freq_info.carrier_hz + freq_info.samplerate_hz / 2. };
             ready_draw.freq_bounds = freq_bounds / freq_divider_;
+            // The tile needs the carrier footprint to split overlapping sweep blocks.
+            ready_draw.carrier_hz    = freq_info.carrier_hz;
+            ready_draw.samplerate_hz = freq_info.samplerate_hz;
         }
         else {
             ready_draw.freq_bounds = dpx_drawer_->GetHorizontalMinMaxBounds();
@@ -97,6 +100,9 @@ bool SpectrumDpx::SendData(aqua::DataInfo const & data_info)
 		Limits<double> freq_bounds = { freq_info.carrier_hz - freq_info.samplerate_hz / 2.,
 									   freq_info.carrier_hz + freq_info.samplerate_hz / 2. };
 		draw_data.freq_bounds = freq_bounds / freq_divider_;
+		// The tile needs the carrier footprint to split overlapping sweep blocks.
+		draw_data.carrier_hz    = freq_info.carrier_hz;
+		draw_data.samplerate_hz = freq_info.samplerate_hz;
 	}
 	else
 	{

@@ -206,6 +206,7 @@
     <ClCompile Include="sources\GUI\Tools\Chart drawers\QimageZoomer.cpp" />
     <ClCompile Include="sources\GUI\Tools\Chart drawers\SelectionDrawer.cpp" />
     <ClCompile Include="sources\GUI\Tools\Chart tiler\ChartTiler.cpp" />
+    <ClCompile Include="sources\GUI\Tools\Chart tiler\TilerPresenter.cpp" />
     <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\TileDPX.cpp" />
     <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\TileInterface.cpp" />
     <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\TileLine.cpp" />
@@ -322,6 +323,7 @@
     <ClInclude Include="sources\GUI\Tools\Chart drawers\QimageZoomer.h" />
     <ClInclude Include="sources\GUI\Tools\Chart drawers\SelectionDrawer.h" />
     <ClInclude Include="sources\GUI\Tools\Chart tiler\ChartTiler.h" />
+    <ClInclude Include="sources\GUI\Tools\Chart tiler\TilerPresenter.h" />
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileDPX.h" />
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileInterface.h" />
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileSPG.h" />

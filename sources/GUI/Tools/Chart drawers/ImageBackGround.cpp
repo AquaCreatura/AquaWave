@@ -22,7 +22,6 @@ void ImageBG::ApplyThemeTint()
 	                                  : QColor(255, 255, 255, 45);
 	painter.fillRect(base_image_.rect(), tint);
 	painter.end();
-	image_zoomer_.SetNewBase(&base_image_);
 	need_redraw_ = true;
 }
 
@@ -74,12 +73,9 @@ bool ImageBG::DrawImage(QPainter& passed_painter)
             scale_info_.pix_info_.chart_size_px.vert + 1
         };
 
-        // Use QimageZoomer to get the precise part, scaled and potentially cached
-        pixmap_to_show_ = image_zoomer_.GetPrecisedPart(
-            full_image_value_bounds, 
-            target_display_value_bounds, 
-            target_image_size
-        );
+        // Кроп фона под текущий вид собираем в кэш зума и забираем картинкой
+        image_zoomer_.Refresh(base_image_, full_image_value_bounds, target_display_value_bounds, target_image_size, false);
+        pixmap_to_show_ = image_zoomer_.TakePixmap();
         ResetRedrawFlags();
     }
 

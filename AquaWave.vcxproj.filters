@@ -290,6 +290,9 @@
     <ClCompile Include="sources\GUI\Tools\Chart tiler\ChartTiler.cpp">
       <Filter>GUI\Tools\Chart tiler</Filter>
     </ClCompile>
+    <ClCompile Include="sources\GUI\Tools\Chart tiler\TilerPresenter.cpp">
+      <Filter>GUI\Tools\Chart tiler</Filter>
+    </ClCompile>
     <ClCompile Include="sources\GUI\Tools\Chart tiler\Units\TileDPX.cpp">
       <Filter>GUI\Tools\Chart tiler\Units</Filter>
     </ClCompile>
@@ -532,6 +535,9 @@
       <Filter>GUI\Tools</Filter>
     </ClInclude>
     <ClInclude Include="sources\GUI\Tools\Chart tiler\ChartTiler.h">
+      <Filter>GUI\Tools\Chart tiler</Filter>
+    </ClInclude>
+    <ClInclude Include="sources\GUI\Tools\Chart tiler\TilerPresenter.h">
       <Filter>GUI\Tools\Chart tiler</Filter>
     </ClInclude>
     <ClInclude Include="sources\GUI\Tools\Chart tiler\Units\TileDPX.h">

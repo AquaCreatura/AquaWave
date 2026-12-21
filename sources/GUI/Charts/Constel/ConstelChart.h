@@ -2,6 +2,7 @@
 #include "Core/ConstelCore.h"
 #include "GUI/Tools/Chart drawers/ImageBackGround.h"
 
+#include <qelapsedtimer.h>
 #include <qtimer.h>
 #include <qwidget.h>
 

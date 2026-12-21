@@ -7,7 +7,7 @@
 
 #include <qdebug.h>
 
-ChartTiler::ChartTiler(const ChartScaleInfo & scale_info) : scale_info_(scale_info)
+ChartTiler::ChartTiler(const ChartScaleInfo & scale_info) : scale_info_(scale_info), presenter_(scale_info)
 {
 	const auto domain = scale_info_.val_info_.domain_type;
 	if (domain == aqua_gui::ChartDomainType::kTimeFrequency)      tile_kind_ = TileKind::kSpg;
@@ -17,7 +17,7 @@ ChartTiler::ChartTiler(const ChartScaleInfo & scale_info) : scale_info_(scale_in
 	// DPX-style charts decay; the SPG and waterfall keep their history.
 	bool need_decay = (tile_kind_ == TileKind::kDpx)
 		&& (domain != aqua_gui::ChartDomainType::kAnalyzeDomain);
-	zoomer_.EnableMaxPoolingMode(domain == aqua_gui::ChartDomainType::kAnalyzeDomain);
+	presenter_.EnableMaxPoolingMode(domain == aqua_gui::ChartDomainType::kAnalyzeDomain);
 	for (int i = 0; i < count_of_tiles_; i++) {
 		switch (tile_kind_) {
 		case TileKind::kWaterfall: tiles_.push_back(std::make_unique<WaterfallTile>()); break;
@@ -32,6 +32,8 @@ ChartTiler::ChartTiler(const ChartScaleInfo & scale_info) : scale_info_(scale_in
 	}
 	ApplyWaterfallConfig();
 	tile_id_ = 0;
+	presenter_.SetTarget(tiles_[tile_id_].get());
+	image_update_timer_.start(); //интервал проверки тайла считается от старта
 }
 
 void ChartTiler::ConfigureWaterfall(double duration_sec, bool newest_at_top)
@@ -62,6 +64,32 @@ void ChartTiler::UpdateTileBase()
 		
 }
 
+//Подходит ли тайл под текущий вид: вид внутри его границ и не слишком мелкий
+bool ChartTiler::IsTileAppropriate(const TileInterface::uptr& tile) const
+{
+	auto view_bounds = scale_info_.val_info_.view_bounds;
+	const auto& base_bounds = scale_info_.val_info_.min_max_bounds;
+	if (tile_kind_ != TileKind::kSpg) view_bounds.vert = base_bounds.vert;
+
+	const auto& cur_tile_bounds = tile->GetValBounds();
+	const bool is_out_of_cur_tile = (view_bounds.hor.low < cur_tile_bounds.hor.low) || (view_bounds.hor.high > cur_tile_bounds.hor.high) ||
+									(view_bounds.vert.low < cur_tile_bounds.vert.low) || (view_bounds.vert.high > cur_tile_bounds.vert.high);
+	//Если в результате зумминга мы всё ещё находимся в пределах текущего тайла
+	if (is_out_of_cur_tile)
+		return false;
+	HV_Info<double> view_ratio = { cur_tile_bounds.hor.delta() / view_bounds.hor.delta(),
+								   cur_tile_bounds.vert.delta() / view_bounds.vert.delta() };
+	return (view_ratio.hor < zoom_step_sqrt_ * zoom_step_sqrt_) && (view_ratio.vert < zoom_step_sqrt_ * zoom_step_sqrt_);
+}
+
+//Нужно ли пересоздавать/переключать тайл. Границы читаем без замка тайла: их
+//меняет только пересоздание тайла, а оно идёт под bounds_mutex_ + замком тайла.
+bool ChartTiler::NeedTileSwitch() const
+{
+	const auto& base_bounds = scale_info_.val_info_.min_max_bounds;
+	return (tiles_[0]->GetValBounds() != base_bounds) || !IsTileAppropriate(tiles_[tile_id_]);
+}
+
 /*
 	1.1) Вышли за границу вверх:
 			с определённым порогом (1.5) пересоздаём картинку выше.
@@ -76,28 +104,13 @@ void ChartTiler::UpdateTileView()
 	auto view_bounds = scale_info_.val_info_.view_bounds;
 	const auto &base_bounds = scale_info_.val_info_.min_max_bounds;
 	if (tile_kind_ != TileKind::kSpg) view_bounds.vert = base_bounds.vert;
-	//Факт того, что диапазон попадаетв тайл
-	auto is_tile_appopiate = [&](TileInterface::uptr& possible_tile) {
-		const auto& cur_tile_bounds = possible_tile->GetValBounds();
-		bool is_out_of_cur_tile = (view_bounds.hor.low < cur_tile_bounds.hor.low) || (view_bounds.hor.high > cur_tile_bounds.hor.high) || 
-										(view_bounds.vert.low < cur_tile_bounds.vert.low) || (view_bounds.vert.high > cur_tile_bounds.vert.high);
-		//Если в результате зумминга мы всё ещё находимся в пределах текущего тайла
-		if (!is_out_of_cur_tile) {
-			HV_Info<double> view_ratio = { cur_tile_bounds.hor.delta() / view_bounds.hor.delta(),
-				cur_tile_bounds.vert.delta() / view_bounds.vert.delta() };
-			if (view_ratio.hor < zoom_step_sqrt_*zoom_step_sqrt_ &&  view_ratio.vert < zoom_step_sqrt_*zoom_step_sqrt_) {
-				return true;
-			}
-		}
-		return false;
-	};
-	if (is_tile_appopiate(tiles_[tile_id_])) //Если текущий тайл подходит - выходим! (лучший вариант)
+	if (IsTileAppropriate(tiles_[tile_id_])) //Если текущий тайл подходит - выходим! (лучший вариант)
 		return;
 
 	int new_tile_id = -1;
 	for (int tile_counter = 0; tile_counter < count_of_tiles_; tile_counter++) {
 		//Не, ну а смысл проверять текущий тайл второй раз?)
-		if ((tile_counter != tile_id_) && is_tile_appopiate(tiles_[tile_counter])) {
+		if ((tile_counter != tile_id_) && IsTileAppropriate(tiles_[tile_counter])) {
 			new_tile_id = tile_counter;
 			break;
 		}
@@ -130,86 +143,75 @@ void ChartTiler::UpdateTileView()
 	new_use_tile->is_data_updated_ = true;
 	AQUA_LOG_INFO(gui) << "new tile id: " << new_tile_id;
 	tile_id_ = new_tile_id;
-	
-}
-
-const QPixmap & ChartTiler::UpdateQPixmap()
-{
-	tbb::spin_mutex::scoped_lock scoped_locker(bounds_mutex_);
-	auto &used_tile = tiles_[tile_id_];
-	if (need_update_qimage_) {
-		tbb::spin_mutex::scoped_lock data_locker(data_mutex_);
-		need_update_qimage_ = false;
-		//Приводим к размеру 1 к 1
-		if (dyn_qim_.size != used_tile->GetImageSize())
-		{
-			auto need_size = used_tile->GetImageSize();
-			dyn_qim_.data.resize(need_size.hor * need_size.vert);
-			dyn_qim_.qimage = QImage((uint8_t*)dyn_qim_.data.data(), need_size.hor, need_size.vert, QImage::Format::Format_ARGB32);
-			dyn_qim_.size = need_size;
-			zoomer_.SetNewBase(&dyn_qim_.qimage);
-		}
-		if (used_tile->is_data_updated_) {
-			used_tile->is_data_updated_ = false; //Лучше лишний раз отобразить, чем пропустить данные
-			used_tile->UpdateQimage(dyn_qim_, scale_info_.power_bounds_);
-			zoomer_.MarkForUpdate();
-		}
-	}
-	return zoomer_.GetPrecisedPart(used_tile->GetValBounds(),	//Границы тайла
-									scale_info_.val_info_.view_bounds,				//Границы отображаемые
-									scale_info_.pix_info_.chart_size_px);			//Размер графика
-
-}
-
-bool ChartTiler::NeedUpdateTile()
-{
-	auto &used_tile = tiles_[tile_id_];
-	const auto &view_bounds = scale_info_.val_info_.view_bounds;
-	const auto &cur_tile_bounds = used_tile->GetValBounds();
-	bool is_out_of_cur_tile = (view_bounds.hor.low < cur_tile_bounds.hor.low) || (view_bounds.hor.high > cur_tile_bounds.hor.high) ||
-								(view_bounds.vert.low < cur_tile_bounds.vert.low) || (view_bounds.vert.high > cur_tile_bounds.vert.high);
-	const bool need_update = (is_out_of_cur_tile);
-	return need_update;
-}
-
-
-void ChartTiler::SetData(const draw_data & data)
-{
-	tbb::spin_mutex::scoped_lock scoped_locker(data_mutex_);
-	tiles_[tile_id_]->SetData(data); return; //Пока достаточно запушить в один единственный
-}
-
-void ChartTiler::Reset()
-{
-	tbb::spin_mutex::scoped_lock scoped_locker(data_mutex_);
-	for (auto &it : tiles_)
-		it->Reset();
-}
-
-const QPixmap & ChartTiler::GetRelevantPixmap(const bool is_optimized_mode)
-{
-	const auto fps_limit = is_optimized_mode ? fps_optimization_ : fps_default_;
-	if(NeedUpdateTile() || (image_update_timer_.elapsed() > 1000 / fps_limit))
-	{
-		UpdateBounds();
-	}
-	return UpdateQPixmap();
-		
 }
 
 void ChartTiler::UpdateBounds()
 {
-	tbb::spin_mutex::scoped_lock scoped_locker(bounds_mutex_);
-	tbb::spin_mutex::scoped_lock data_locker(data_mutex_);
+	//Обычный темп: тайл не меняется - не берём замок тайла, чтобы не ждать отрисовку
+	if (!NeedTileSwitch())
+		return;
+
+	tbb::spin_mutex::scoped_lock tile_locker(presenter_.TileMutex());
 	UpdateTileBase();
 	UpdateTileView();
 	ApplyWaterfallConfig(); // recreated tiles (on zoom) must keep the waterfall config
-	image_update_timer_.restart();
-	need_update_qimage_ = true;
+	presenter_.SetTarget(tiles_[tile_id_].get());
+	presenter_.Invalidate(); //кадр прошлого тайла уже не тот, но экран не гасим - поток дорисует
+}
+
+HorVerLim<double> ChartTiler::CurrentTileBounds() const
+{
+	return tiles_[tile_id_]->GetValBounds();
+}
+
+bool ChartTiler::NeedUpdateTile() const
+{
+	const auto &view_bounds = scale_info_.val_info_.view_bounds;
+	const auto &cur_tile_bounds = CurrentTileBounds();
+	bool is_out_of_cur_tile = (view_bounds.hor.low < cur_tile_bounds.hor.low) || (view_bounds.hor.high > cur_tile_bounds.hor.high) ||
+								(view_bounds.vert.low < cur_tile_bounds.vert.low) || (view_bounds.vert.high > cur_tile_bounds.vert.high);
+	return is_out_of_cur_tile;
+}
+
+const QPixmap& ChartTiler::GetRelevantPixmap()
+{
+	//1. Тайл не покрывает вид (или кадра ещё нет) - картинка нужна сейчас:
+	//   UpdateBounds дождётся потока под замком тайла, RenderNow дорисует на месте
+	if (NeedUpdateTile() || !presenter_.HasFrame())
+	{
+		UpdateBounds();
+		return presenter_.RenderNow(CurrentTileBounds(), true);
+	}
+
+	//2. Обычный темп: раз в тик проверяем тайл и заказываем поток кадр. Заказываем
+	//   всегда - данные обновляются и без смены вида (иначе картинка замирает).
+	if (image_update_timer_.elapsed() > 1000 / fps_default_)
+	{
+		image_update_timer_.restart();
+		UpdateBounds();
+		presenter_.Request(CurrentTileBounds());
+	}
+	return presenter_.Present(CurrentTileBounds());
+}
+
+void ChartTiler::SetData(const draw_data & data)
+{
+	tbb::spin_mutex::scoped_lock scoped_locker(presenter_.TileMutex());
+	tiles_[tile_id_]->SetData(data);
+}
+
+void ChartTiler::Reset()
+{
+	presenter_.WaitIdle(); //кадр прошлого состояния не должен всплыть после сброса
+	{
+		tbb::spin_mutex::scoped_lock tile_locker(presenter_.TileMutex());
+		for (auto &it : tiles_)
+			it->Reset();
+	}
+	presenter_.Clear();
 }
 
 TileInterface::uptr const & ChartTiler::SpgGetTile() const
 {
 	return tiles_[tile_id_];
 }
-

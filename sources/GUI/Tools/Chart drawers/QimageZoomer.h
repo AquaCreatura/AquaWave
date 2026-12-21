@@ -1,86 +1,92 @@
 #pragma once
 #include "GUI/gui_defs.h"
 
-#include <qelapsedtimer.h>
+#include <cstdint>
+
 #include <qimage.h>
 #include <qpixmap.h>
+#ifdef emit
+#undef emit
+#endif
+#include <tbb/spin_mutex.h>
+#define emit
 
 namespace aqua_gui
 {
 
+// Кроп базовой картинки под текущий вид с кэшем готового кадра.
+//
+// Тяжёлая часть (кроп + масштабирование) считается в рабочем потоке и кладётся
+// в кэш; GUI поток забирает готовый кадр. Кэш картинки прикрыт spin_mutex, чтобы
+// отрисовка и GUI работали с одним объектом: один обновляет, другой забирает.
+// QPixmap создаётся только в GUI потоке (Qt не разрешает иначе) - из готовой
+// картинки это дешёвая операция.
 class QimageZoomer
 {
 public:
 	void EnableMaxPoolingMode(bool do_enable);
-    /**
-     * @brief Sets a new base QImage. Does not take ownership.
-     * @param base_qimage Pointer to the new base QImage.
-     * @return true if valid image set, false otherwise.
-     */
-    bool SetNewBase(QImage *base_qimage);
-    void MarkForUpdate();
-    /**
-     * @brief Releases the current base QImage. Ownership transferred to caller.
-     * @return Pointer to released QImage, or nullptr.
-     */
-    QImage* ReleaseBase();
 
-    /**
-     * @brief Gets a precise part of the base image, cut and scaled based on value bounds.
-     * Handles caching and redraw logic.
-     * @param full_image_value_bounds Value bounds corresponding to the entire base image.
-     * @param target_display_value_bounds Value bounds to display within the output pixmap.
-     * @param target_output_size Desired final size of output pixmap in pixels.
-     * @param high_quality If true, uses smooth scaling.
-     * @return Reference to the cached QPixmap.
-     */
-    QPixmap& GetPrecisedPart(const HorVerLim<double>& full_image_value_bounds, 
-                             const HorVerLim<double>& target_display_value_bounds,
-                             const HV_Info<int>& target_output_size);
-	static QImage HorMaxPoolingScale(QImage &base_qimage, HV_Info<int> target_output_size);
+	// Нужно ли пересобрать кэш под этот вид. fast=true (черновой кадр) не
+	// пересобирает уже готовый качественный кэш.
+	bool NeedPrepare(const HorVerLim<double>& full_value_bounds,
+	                 const HorVerLim<double>& target_value_bounds,
+	                 const HV_Info<int>& target_output_size,
+	                 bool fast) const;
+
+	// Кадр под вид: кроп базы по мировым границам и масштаб до размера графика.
+	// Тяжёлая часть - зовётся там, где рисуем (рабочий поток), замок кэша не держит.
+	QImage Prepare(const QImage& base_qimage,
+	               const HorVerLim<double>& full_value_bounds,
+	               const HorVerLim<double>& target_value_bounds,
+	               const HV_Info<int>& target_output_size,
+	               bool fast) const;
+
+	// Опубликовать готовый кадр в кэш: под spin_mutex только обмен, поэтому GUI
+	// поток продолжает забирать прошлый кадр, пока считается новый.
+	void Publish(QImage prepared,
+	             const HorVerLim<double>& full_value_bounds,
+	             const HorVerLim<double>& target_value_bounds,
+	             const HV_Info<int>& target_output_size,
+	             bool fast);
+
+	// Кадр под этот вид больше не годится, но прошлый ещё показываем: экран не
+	// должен мерцать пустотой, пока рабочий поток готовит новый кадр.
+	void Invalidate();
+
+	// Собрать и опубликовать одним вызовом (когда кэш не нужен никому другому).
+	void Refresh(const QImage& base_qimage,
+	             const HorVerLim<double>& full_value_bounds,
+	             const HorVerLim<double>& target_value_bounds,
+	             const HV_Info<int>& target_output_size,
+	             bool fast);
+
+	// Забрать кэш картинкой (GUI поток).
+	const QPixmap& TakePixmap();
+
+	bool HasImage() const;
+	void Clear();
+
+	static QImage HorMaxPoolingScale(QImage& base_qimage, HV_Info<int> target_output_size);
+
 protected:
-    /**
-     * @brief Checks if a redraw of the cached QPixmap is needed.
-     * @return true if redraw is necessary, false otherwise.
-     */
-    bool NeedRedraw() const;
-
-    /**
-     * @brief Updates the cached QPixmap by cutting and scaling the base image.
-     * @return true if QPixmap updated successfully, false otherwise.
-     */
-    bool UpdateQPixmap();
+	// Пиксельные границы кропа: мировые диапазоны -> индексы базовой картинки.
+	HV_Info<Limits<int>> CalculatePixelCropBounds(int img_width, int img_height,
+		const HV_Info<Limits<double>>& full_val_bounds,
+		const HV_Info<Limits<double>>& target_val_bounds) const;
 
 private:
-    /**
-     * @brief Converts value bounds to pixel coordinates for image cropping.
-     * @param img_width Width of the base image in pixels.
-     * @param img_height Height of the base image in pixels.
-     * @param full_val_bounds Value bounds of the entire image.
-     * @param target_val_bounds Value bounds to be displayed.
-     * @return Pixel bounds (min, max) for cropping.
-     */
-    HV_Info<Limits<int>> CalculatePixelCropBounds(
-        int img_width, int img_height,
-        const HV_Info<Limits<double>>& full_val_bounds,
-        const HV_Info<Limits<double>>& target_val_bounds) const;
-    QImage *base_image_ = nullptr;      // Pointer to the base image (not owned)
-    QPixmap cached_pixmap_;
-    
-    // Parameters from the last PrecisedPartSaver call, for redraw checks
-    HV_Info<Limits<double>> last_min_max_value_bounds_ = {{0.0, 0.0}, {0.0, 0.0}};
-    HV_Info<Limits<double>> last_target_value_bounds_ = {{0.0, 0.0}, {0.0, 0.0}};
-    HV_Info<int> target_output_size_ = {0, 0};
+	mutable tbb::spin_mutex	cache_mutex_;	// кэш кадра: пишет отрисовка, читает GUI
+	QImage					cached_image_;
+	HorVerLim<double>		cached_full_{ { 0., 0. }, { 0., 0. } };
+	HorVerLim<double>		cached_view_{ { 0., 0. }, { 0., 0. } };
+	HV_Info<int>			cached_size_{ 0, 0 };
+	bool					cached_fast_{ false };
+	bool					cached_valid_{ false };	// кадр соответствует cached_full_/cached_view_
+	uint64_t				cache_version_{ 0 };
 
-    // Parameters of the last successfully rendered pixmap, for robust NeedRedraw()
-    HV_Info<Limits<double>> rendered_min_max_value_bounds_ = {{0.0, 0.0}, {0.0, 0.0}};
-    HV_Info<Limits<double>> rendered_target_value_bounds_ = {{0.0, 0.0}, {0.0, 0.0}};
-    HV_Info<int> rendered_target_output_size_ = {0, 0};
-    bool is_rendered_high_quality_	= false;
-    bool need_update_           = false;
-	mutable bool need_high_quality_ = false;
-	mutable QElapsedTimer good_quality_timer_;
-	bool need_max_pooling_ = false;
+	QPixmap					cached_pixmap_;	// только GUI поток
+	uint64_t				pixmap_version_{ 0 };
+	bool					need_max_pooling_{ false };
 };
 
-} // namespace aqua_guiн
+} // namespace aqua_gui

@@ -103,6 +103,7 @@ struct draw_data
     Limits<double>      freq_bounds;    //Границы в частотной области наших данных
     double              time_pos;       //Временная метка наших данных
     int64_t             carrier_hz{ 0 }; //Несущая блока (для сбороки строки водопада)
+    int64_t             samplerate_hz{ 0 }; //Полоса блока в Гц (дорожки несущих в DataUnitMetaHolder)
 };
 
 struct selection_info {

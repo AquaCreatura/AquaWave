@@ -55,8 +55,9 @@ void WaterfallTile::AdvanceRowIfNeeded()
 	++last_line_;
 
 	// New live line: forget which carriers contributed to the previous one, so each
-	// carrier overwrites its fragment once, then merges by max on repeats.
-	meta_holder_.Clear();
+	// carrier overwrites its fragment once, then merges by max on repeats. The
+	// frequency partition itself is kept - it does not depend on time.
+	meta_holder_.NextLine();
 
 	// relevant_line_ is NOT reset: it carries into the next line as the base, so
 	// regions the sweep has not revisited are duplicated. MergeBlock then updates it
@@ -72,14 +73,25 @@ void WaterfallTile::MergeBlock(const draw_data& data, const std::vector<float>& 
 	const Limits<double>& span = data.freq_bounds;   // block frequency coverage
 	const size_t cols = data_size_.hor;
 
-	// Columns spanned by the block ∩ tile window (Limits::pos -> column index).
-	const size_t c0 = std::clamp(static_cast<long>(std::floor(win.pos(std::max(span.low,  win.low))  * cols)), 0L, static_cast<long>(cols) - 1);
-	const size_t c1 = std::clamp(static_cast<long>(std::floor(win.pos(std::min(span.high, win.high)) * cols)), 0L, static_cast<long>(cols) - 1);
+	// Register the carrier first: the holder keeps the frequency partition across
+	// lines, so its lane is known before painting.
+	aqua::freq_params unit;
+	unit.carrier_hz    = data.carrier_hz;
+	unit.samplerate_hz = data.samplerate_hz;
+	const bool first_visit = !meta_holder_.CheckIsContain(data.carrier_hz);
+	meta_holder_.SetUnit(unit);
+
+	// Paint only this carrier's lane (its block minus the overlap with its
+	// neighbours), so adjacent sweep blocks do not overdraw each other.
+	const Limits<double> lane = meta_holder_.GetLaneInUnits(data.carrier_hz, span);
+
+	// Columns spanned by the block ∩ lane ∩ tile window (Limits::pos -> column index).
+	const size_t c0 = std::clamp(static_cast<long>(std::floor(win.pos(std::max({ span.low, lane.low, win.low }))  * cols)), 0L, static_cast<long>(cols) - 1);
+	const size_t c1 = std::clamp(static_cast<long>(std::floor(win.pos(std::min({ span.high, lane.high, win.high })) * cols)), 0L, static_cast<long>(cols) - 1);
 	if (c1 < c0)
 		return;
 
 	// First visit of this carrier this line overwrites its fragment; repeats merge by max.
-	const bool first_visit = !meta_holder_.CheckIsContain(data.carrier_hz);
 	for (size_t c = c0; c <= c1 && c < cols; ++c)
 	{
 		const double freq = win.lerp((static_cast<double>(c) + 0.5) / cols); // column centre frequency
@@ -87,9 +99,6 @@ void WaterfallTile::MergeBlock(const draw_data& data, const std::vector<float>& 
 		relevant_line_[c] = first_visit ? bins[bin] : std::max(relevant_line_[c], bins[bin]);
 	}
 
-	aqua::DataInfo unit;
-	unit.freq_info_.carrier_hz = data.carrier_hz;
-	meta_holder_.SetUnit(unit);
 	relevant_vec_[RowOfLine(last_line_)] = true; // the live line has data now
 }
 
@@ -106,6 +115,7 @@ void WaterfallTile::UpdateFromTile(const TileInterface* passed_data)
 
 	last_line_     = src->last_line_;
 	relevant_line_ = src->relevant_line_;
+	meta_holder_   = src->meta_holder_; // частотное разбиение не зависит от масштаба
 	relevant_vec_.assign(drows, false);
 
 	// Same frequency window and column count: copy the ring and validity flags 1:1.

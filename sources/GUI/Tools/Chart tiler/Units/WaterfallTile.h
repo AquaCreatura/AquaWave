@@ -67,6 +67,8 @@ private:
 	// line overwrites its frequency fragment; a carrier seen again merges by
 	// per-bin maximum (so a fresh measurement replaces stale carried-over data,
 	// while genuine repeats within one line accumulate the strongest bins).
+	// It also owns the per-carrier frequency partition (lane), which is derived
+	// from the neighbouring carriers and therefore survives the line advance.
 	signal_source::DataUnitMetaHolder meta_holder_;
 
 	int64_t          last_line_{ 0 };   // logical index of the newest (live) line

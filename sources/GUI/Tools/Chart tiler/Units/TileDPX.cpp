@@ -17,22 +17,30 @@ void TileDPX::SetData(const draw_data& passed_info)
 	if (passed_info.data.empty() || data_size_.hor == 0) return;
 	is_data_updated_ = true;
 
-	const auto& vis = val_bounds_.hor;
-	const auto& full = passed_info.freq_bounds;
+	//Регистрируем несущую блока: дорожка считается по соседям, поэтому живёт между блоками
+	aqua::freq_params unit;
+	unit.carrier_hz    = passed_info.carrier_hz;
+	unit.samplerate_hz = passed_info.samplerate_hz;
+	meta_holder_.SetUnit(unit);
 
-	double lo = std::max(full.low, vis.low);
-	double hi = std::min(full.high, vis.high);
+	const auto& vis = val_bounds_.hor;
+	//Рисуем только дорожку несущей: перекрывающиеся блоки sweep не закрашивают друг друга
+	const auto lane = meta_holder_.GetLaneInUnits(passed_info.carrier_hz, passed_info.freq_bounds);
+
+	double lo = std::max(lane.low,  vis.low);
+	double hi = std::min(lane.high, vis.high);
 	if (lo >= hi) 
 		return;
 
 	size_t n = passed_info.data.size();
-	auto count = static_cast<int64_t>(full.pos(hi) * (n - 1)) - static_cast<int64_t>(full.pos(lo) * (n - 1));
+	auto count = static_cast<int64_t>(passed_info.freq_bounds.pos(hi) * (n - 1)) - static_cast<int64_t>(passed_info.freq_bounds.pos(lo) * (n - 1));
 	const double samples_per_pixel = double(count) / data_size_.hor;
 
+	const Limits<double> x_clip{ lo, hi };
 	if (samples_per_pixel < 1.0)
-		DrawInterpolated(passed_info.data, passed_info.freq_bounds);
+		DrawInterpolated(passed_info.data, passed_info.freq_bounds, x_clip);
 	else
-		DrawOnlyPoints(passed_info.data, passed_info.freq_bounds);
+		DrawOnlyPoints(passed_info.data, passed_info.freq_bounds, x_clip);
 
 	drawn_samples_per_column_ += std::max(1.0, samples_per_pixel);
 }
@@ -44,6 +52,8 @@ void TileDPX::UpdateFromTile(const TileInterface* passed_data)
 	if (!casted_past) return;
 	if(casted_past->data_size_.hor == 0 || casted_past->data_size_.vert == 0 || passed_data->val_bounds_.hor.delta() == 0)
 		return;
+	//Разбиение по несущим не зависит от масштаба - переносим вместе с данными
+	meta_holder_ = casted_past->meta_holder_;
 	// 1. Применяем затухание к текущим данным, чтобы они «постарели»
 	ApplyDecay();
 	// 2. Коэффициент масштабирования при переходе между уровнями детализации
@@ -158,6 +168,7 @@ void TileDPX::Reset()
 	data_.resize(data_size_.hor * data_size_.vert, 0);
 	column_weight_vec_.resize(data_size_.hor, 0);
 	ippsZero_8u((Ipp8u*)column_weight_vec_.data(), column_weight_vec_.size() * sizeof(column_weight_vec_[0]));
+	meta_holder_.Clear();
 
 	trans_decrease_counter_ = 0;
 	last_average_density_ = 0.0;
@@ -200,7 +211,7 @@ void TileDPX::UpdateDecayInfo()
 
 	
 }
-void TileDPX::DrawOnlyPoints(const std::vector<float>& data, const Limits<double>& src_freq)
+void TileDPX::DrawOnlyPoints(const std::vector<float>& data, const Limits<double>& src_freq, const Limits<double>& x_clip)
 {
 	const size_t width = static_cast<size_t>(data_size_.hor);
 	const size_t height = static_cast<size_t>(data_size_.vert);
@@ -212,7 +223,7 @@ void TileDPX::DrawOnlyPoints(const std::vector<float>& data, const Limits<double
 	{
 		const double x = src_freq.low + i * freq_step;
 		const double y = data[i];
-		if (!xb.has_inside(x) || !yb.has_inside(y)) continue;
+		if (!x_clip.has_inside(x) || !yb.has_inside(y)) continue;
 
 		size_t xi = static_cast<size_t>(xb.pos(x) * width);
 		size_t yi = static_cast<size_t>(yb.pos(y) * height);
@@ -223,7 +234,7 @@ void TileDPX::DrawOnlyPoints(const std::vector<float>& data, const Limits<double
 	}
 }
 
-void TileDPX::DrawInterpolated(const std::vector<float>& values, const Limits<double>& x_range)
+void TileDPX::DrawInterpolated(const std::vector<float>& values, const Limits<double>& x_range, const Limits<double>& x_clip)
 {
 	if (values.size() < 2) return;
 
@@ -235,7 +246,7 @@ void TileDPX::DrawInterpolated(const std::vector<float>& values, const Limits<do
 	for (size_t i = 0; i + 1 < values.size(); ++i) {
 		const double x0 = x_range.low + i * step;
 		const double x1 = x0 + step;
-		if (!xb.has_inside(x0) && !xb.has_inside(x1)) continue;
+		if (!x_clip.has_inside(x0) && !x_clip.has_inside(x1)) continue;
 
 		SlopeInterpolator interp(values[i], values[i + 1]);
 
@@ -251,6 +262,7 @@ void TileDPX::DrawInterpolated(const std::vector<float>& values, const Limits<do
 
 		for (size_t px = x_begin; px < x_end; ++px) {
 			const double x_world = xb.lerp((px + 0.5) / width);
+			if (!x_clip.has_inside(x_world)) continue;
 			double t = (x_world - x0) / step;
 			t = std::clamp(t, 0.0, 1.0);
 

@@ -1,6 +1,7 @@
 #include "WaterfallSpg.h"
 
 #include "Utilities/aqua_log.h"
+#include "GUI/Tools/RangePanel.h"
 #include "special_defs/spectral_viewer_defs.h"
 
 using namespace waterfall_core;
@@ -136,8 +137,8 @@ bool WaterfallSpg::Reload()
             }
         }
     }
-    // The chart owns the period / vertical time axis (and the panel that edits it),
-    // so a reload only clears the accumulated stream history, not the tuning.
+    // The chart owns the normalization range / right-side control, so a reload
+    // only clears the accumulated stream history, not the tuning.
     if (chart_)
         chart_->ClearData();
     return true;
@@ -152,7 +153,7 @@ QJsonObject waterfall_core::WaterfallSpg::GetSettings() const
 {
     QJsonObject settings;
     if (chart_)
-        settings.insert(QStringLiteral("duration_sec"), chart_->GetDuration());
+        aqua_gui::WriteNormRange(settings, chart_->GetNormRange());
     return settings;
 }
 
@@ -160,6 +161,7 @@ void waterfall_core::WaterfallSpg::SetSettings(const QJsonObject& settings)
 {
     if (!chart_)
         return;
-    // Reopen the saved waterfall at its stored time window (the panel clamps it).
-    chart_->SetDuration(settings.value(QStringLiteral("duration_sec")).toDouble(10.));
+    Limits<double> range;
+    if (aqua_gui::ReadNormRange(settings, range))
+        chart_->SetNormRange(range);
 }

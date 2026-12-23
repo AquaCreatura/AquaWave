@@ -287,6 +287,12 @@
     <ClCompile Include="sources\GUI\Tools\PowerManager.cpp">
       <Filter>GUI\Tools</Filter>
     </ClCompile>
+    <ClCompile Include="sources\GUI\Tools\RangePanel.cpp">
+      <Filter>GUI\Tools</Filter>
+    </ClCompile>
+    <ClCompile Include="sources\GUI\Tools\RangeSlider.cpp">
+      <Filter>GUI\Tools</Filter>
+    </ClCompile>
     <ClCompile Include="sources\GUI\Tools\Chart tiler\ChartTiler.cpp">
       <Filter>GUI\Tools\Chart tiler</Filter>
     </ClCompile>
@@ -695,6 +701,12 @@
     </QtMoc>
     <QtMoc Include="sources\Arks\Elements\Static SPG\requester\SpgRequester.h">
       <Filter>ARKS\Elements\Static SPG\requester</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\GUI\Tools\RangePanel.h">
+      <Filter>GUI\Tools</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\GUI\Tools\RangeSlider.h">
+      <Filter>GUI\Tools</Filter>
     </QtMoc>
     <QtMoc Include="sources\Utilities\qt_utility.h">
       <Filter>Utilities</Filter>

@@ -197,7 +197,7 @@ bool aqua_gui::PanFromMouse(ChartScaleInfo& scale_info,
 }
 void aqua_gui::AdaptVertPowerBounds(ChartScaleInfo & scale_info)
 {
-	auto new_bounds = scale_info.power_bounds_;
+	auto new_bounds = scale_info.power_bounds_.load();
 	if (new_bounds.delta() == 0)
 		return;
 

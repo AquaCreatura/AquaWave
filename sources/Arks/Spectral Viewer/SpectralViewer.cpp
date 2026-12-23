@@ -232,6 +232,26 @@ aqua::ArkTypeDescr spectral_viewer::SpectralViewer::GetType() const
     return { aqua::ArkCategory::kAnalyzer, aqua::kSpectralViewer };
 }
 
+QJsonObject spectral_viewer::SpectralViewer::GetSettings() const
+{
+    QJsonObject settings;
+    if (waterfall_)
+        settings.insert(QStringLiteral("waterfall"), waterfall_->GetSettings());
+    if (spg_)
+        settings.insert(QStringLiteral("spg"), spg_->GetSettings());
+    return settings;
+}
+
+void spectral_viewer::SpectralViewer::SetSettings(const QJsonObject& settings)
+{
+    const QJsonValue wf = settings.value(QStringLiteral("waterfall"));
+    if (waterfall_ && wf.isObject())
+        waterfall_->SetSettings(wf.toObject());
+    const QJsonValue spg = settings.value(QStringLiteral("spg"));
+    if (spg_ && spg.isObject())
+        spg_->SetSettings(spg.toObject());
+}
+
 void spectral_viewer::SpectralViewer::RegisterArk(std::vector<scheme::ArkRegistration>& out)
 {
     out.push_back({ aqua::kSpectralViewer, {

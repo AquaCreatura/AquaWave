@@ -22,6 +22,8 @@ namespace spectral_viewer {
 		virtual bool PostDove(aqua::DoveSptr const & sent_dove) override;
 		aqua::ArkTypeDescr GetType() const override;
 		aqua::ArkInfo GetArkInfo() const override;
+		QJsonObject GetSettings() const override;
+		void SetSettings(const QJsonObject& settings) override;
 		static aqua::ArkInfo StaticArkInfo();
 		static void RegisterArk(std::vector<scheme::ArkRegistration>& out);
 	protected:

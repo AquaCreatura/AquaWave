@@ -3,6 +3,8 @@
 
 #include <qimage.h>
 
+#include <atomic>
+
 using namespace aqua;
 namespace aqua_gui
 {
@@ -79,7 +81,9 @@ struct ChartScaleInfo
     PixelScale pix_info_;
     ValueScale val_info_;
 	int64_t	   n_fft_;
-	Limits<double> power_bounds_;
+	// Vertical power bounds for DPX / normalization range in dB for SPG and
+	// waterfall; atomic because charts update it while tiles render.
+	std::atomic<Limits<double>> power_bounds_{ { 0., 0. } };
 };
 /*
 Когда qimage выступает в роли обёртки

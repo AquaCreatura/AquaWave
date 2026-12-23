@@ -1,9 +1,18 @@
 #include "Utilities/aqua_log.h"
 #include "SpgChart.h"
 
+#include "GUI/Tools/RangePanel.h"
+
 #include <qshortcut.h>
 
 using namespace spg_core;
+using namespace aqua_gui;
+
+namespace
+{
+	const QString kSettingsGroup = QStringLiteral("spg");
+}
+
 ChartSPG::ChartSPG(QWidget * parrent, std::shared_ptr<SelectionHolder> selection_holder):
     ChartInterface(parrent, selection_holder, ChartDomainType::kTimeFrequency), tiler_(scale_info_)
 {
@@ -12,6 +21,12 @@ ChartSPG::ChartSPG(QWidget * parrent, std::shared_ptr<SelectionHolder> selection
 
     SetVerticalSuffix("power");
 
+	range_panel_ = new RangePanel(this);
+	const Limits<double> range = LoadNormRange(kSettingsGroup);
+	range_panel_->SetRange(range.low, range.high);
+	scale_info_.power_bounds_.store(range_panel_->GetRange());
+	connect(range_panel_, &RangePanel::RangeChanged, this, &ChartSPG::OnRangeChanged);
+	range_panel_->show();
 
 	auto* shortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_T), this);
 	connect(shortcut, &QShortcut::activated, this, &ChartSPG::ChangeTimeDomain);
@@ -33,7 +48,6 @@ void ChartSPG::PushData(const draw_data & passed_data)
 {
 	((draw_data&)passed_data).time_pos *= scale_info_.val_info_.min_max_bounds.hor.delta();
 
-    power_man_.Process(passed_data.data, scale_info_.val_info_.min_max_bounds.hor);
 	tiler_.SetData(passed_data);
 
 	((draw_data&)passed_data).time_pos /= scale_info_.val_info_.min_max_bounds.hor.delta();
@@ -42,7 +56,6 @@ void ChartSPG::PushData(const draw_data & passed_data)
 void spg_core::ChartSPG::ClearData()
 {
 	tiler_.Reset();
-	power_man_.ResetBounds();
 }
 
 
@@ -72,8 +85,37 @@ ChartTiler const & spg_core::ChartSPG::GetTiler() const
 	return tiler_;
 }
 
+void spg_core::ChartSPG::SetNormRange(const Limits<double>& range)
+{
+	if (!range_panel_)
+		return;
+	range_panel_->SetRange(range.low, range.high);
+	ApplyNormRange(range_panel_->GetRange());
+}
 
+Limits<double> spg_core::ChartSPG::GetNormRange() const
+{
+	return scale_info_.power_bounds_.load();
+}
 
+void spg_core::ChartSPG::ApplyNormRange(const Limits<double>& range)
+{
+	scale_info_.power_bounds_.store(range);
+	SaveNormRange(kSettingsGroup, range);
+	tiler_.Refresh();
+	update();
+}
+
+void spg_core::ChartSPG::OnRangeChanged(double low, double high)
+{
+	ApplyNormRange({ low, high });
+}
+
+void spg_core::ChartSPG::resizeEvent(QResizeEvent* e)
+{
+	ChartInterface::resizeEvent(e);
+	LayoutRightMarginPanel(range_panel_);
+}
 
 void spg_core::ChartSPG::ChangeTimeDomain()
 {

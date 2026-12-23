@@ -29,41 +29,26 @@ void WaterfallTile::SetData(const draw_data& data)
 	if (bins.empty() || data_size_.hor == 0 || data_size_.vert == 0)
 		return;
 
-	AdvanceRowIfNeeded();
+	// A block whose carrier already contributed to the live line means the sweep
+	// wrapped around: the round is complete, push the line and start a new one.
+	// With a single carrier every block repeats, so every block pushes a line.
+	if (meta_holder_.CheckIsContain(data.carrier_hz))
+	{
+		CommitRelevantToRow(RowOfLine(last_line_)); // push the finished line
+		++last_line_;
+
+		// New live line: forget which carriers contributed to the previous one.
+		// The frequency partition itself is kept - it does not depend on time.
+		meta_holder_.NextLine();
+
+		// relevant_line_ is NOT reset: it carries into the next line as the base, so
+		// regions the sweep has not revisited are duplicated.
+		relevant_vec_[RowOfLine(last_line_)] = false; // not painted until data arrives
+	}
+
 	MergeBlock(data, bins);
 
 	is_data_updated_ = true;
-}
-
-// A line is pushed only when a block arrives after the current line has lived
-// longer than dx (the first block just starts the clock). duration is a
-// recommendation: with sparse data every block pushes one line, so the shown span
-// can exceed duration.
-void WaterfallTile::AdvanceRowIfNeeded()
-{
-	if (!row_timer_.isValid())
-	{
-		row_timer_.start();
-		return;
-	}
-
-	const double dx_sec = duration_sec_ / static_cast<double>(data_size_.vert);
-	if (!row_timer_.hasExpired(static_cast<int>(dx_sec * 1000.)))
-		return;
-
-	CommitRelevantToRow(RowOfLine(last_line_)); // push the finished line
-	++last_line_;
-
-	// New live line: forget which carriers contributed to the previous one, so each
-	// carrier overwrites its fragment once, then merges by max on repeats. The
-	// frequency partition itself is kept - it does not depend on time.
-	meta_holder_.NextLine();
-
-	// relevant_line_ is NOT reset: it carries into the next line as the base, so
-	// regions the sweep has not revisited are duplicated. MergeBlock then updates it
-	// (overwrite on first visit, per-bin MAX on repeats), so each line differs.
-	relevant_vec_[RowOfLine(last_line_)] = false; // not painted until data arrives
-	row_timer_.restart();
 }
 
 // Merge one carrier block into the live line.
@@ -73,12 +58,11 @@ void WaterfallTile::MergeBlock(const draw_data& data, const std::vector<float>& 
 	const Limits<double>& span = data.freq_bounds;   // block frequency coverage
 	const size_t cols = data_size_.hor;
 
-	// Register the carrier first: the holder keeps the frequency partition across
+	// Register the carrier: the holder keeps the frequency partition across
 	// lines, so its lane is known before painting.
 	aqua::freq_params unit;
 	unit.carrier_hz    = data.carrier_hz;
 	unit.samplerate_hz = data.samplerate_hz;
-	const bool first_visit = !meta_holder_.CheckIsContain(data.carrier_hz);
 	meta_holder_.SetUnit(unit);
 
 	// Paint only this carrier's lane (its block minus the overlap with its
@@ -91,12 +75,12 @@ void WaterfallTile::MergeBlock(const draw_data& data, const std::vector<float>& 
 	if (c1 < c0)
 		return;
 
-	// First visit of this carrier this line overwrites its fragment; repeats merge by max.
+	// Each carrier is seen once per line: overwrite its lane fragment.
 	for (size_t c = c0; c <= c1 && c < cols; ++c)
 	{
 		const double freq = win.lerp((static_cast<double>(c) + 0.5) / cols); // column centre frequency
 		const size_t bin  = static_cast<size_t>(std::clamp(span.pos(freq), 0.0, 1.0) * (bins.size() - 1));
-		relevant_line_[c] = first_visit ? bins[bin] : std::max(relevant_line_[c], bins[bin]);
+		relevant_line_[c] = bins[bin];
 	}
 
 	relevant_vec_[RowOfLine(last_line_)] = true; // the live line has data now
@@ -178,11 +162,8 @@ void WaterfallTile::UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double
 		return nullptr;
 	};
 
-	// 1:1 map (frequency horizontal, time vertical) through the shared density->colour
-	// curve, mirroring TileSPG's loop.
-	float   max_density = 0.f;
-	double  summ_density = 0.;
-	int64_t density_counter = 0;
+	// 1:1 map (frequency horizontal, time vertical) through the explicit dB
+	// normalization range, mirroring TileSPG's loop.
 	argb_t* qimage_ptr = dyn_qimage.data.data();
 
 	for (int out_y = 0; out_y < out_h; ++out_y)
@@ -194,26 +175,9 @@ void WaterfallTile::UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double
 		for (int out_x = 0; out_x < out_w; ++out_x)
 		{
 			const int src_x = std::min(out_x * cols / out_w, cols - 1);
-			const float density = src_row ? src_row[src_x] / 100. : -1.2f; // floor when unpainted
-
-			*(qimage_ptr++) = NormDensityToColor(static_cast<double>(density));
-			if (density > 0.)
-			{
-				max_density = std::max(max_density, density);
-				summ_density += density;
-				++density_counter;
-			}
+			const double value_db = src_row ? static_cast<double>(src_row[src_x]) : power_bounds.low - 1.;
+			*(qimage_ptr++) = NormValueToColor(value_db, power_bounds);
 		}
-	}
-
-	if (density_counter == 0)
-		return;
-	const auto new_density = summ_density / density_counter;
-	if (new_density != last_average_density_)
-	{
-		last_average_density_ = new_density;
-		is_data_updated_ = true;
-		max_density_ = std::max(max_density, max_density_);
 	}
 }
 
@@ -225,7 +189,4 @@ void WaterfallTile::Reset()
 	relevant_vec_.assign(data_size_.vert, false);
 	meta_holder_.Clear();
 	last_line_ = 0;
-	row_timer_.invalidate();
-	max_density_ = 0.f;
-	last_average_density_ = 0.0;
 }

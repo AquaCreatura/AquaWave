@@ -18,6 +18,9 @@ public:
     virtual bool SendData(aqua::DataInfo const& data_info) override;
     virtual bool PostDove(aqua::DoveSptr const & sent_dove) override;
     aqua::ArkTypeDescr GetType() const override;
+    // Persist the normalization range with the scheme.
+    QJsonObject GetSettings() const override;
+    void SetSettings(const QJsonObject& settings) override;
 protected:
     bool Reload();
 protected:

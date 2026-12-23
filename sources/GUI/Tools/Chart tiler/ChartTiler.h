@@ -19,6 +19,7 @@ class ChartTiler {
 public:
 	ChartTiler(const ChartScaleInfo& scale_info);
 	void			SetData				(const draw_data& data);
+	void			Refresh				(); // перерисовать текущий тайл (сменилась нормировка)
 	void			Reset				();
 	const QPixmap&	GetRelevantPixmap	();
 	void			UpdateBounds		();
@@ -31,9 +32,8 @@ public:
 	// Callers wrap a scoped lock around every SpgGetTile() use.
 	tbb::spin_mutex& DataMutex() const { return presenter_.TileMutex(); }
 
-	// Waterfall-specific tuning (duration window + scroll direction). Stored here
-	// so it survives tile recreation on zoom.
-	void			ConfigureWaterfall	(double duration_sec, bool newest_at_top);
+	// Waterfall scroll direction. Stored here so it survives tile recreation on zoom.
+	void			ConfigureWaterfall	(bool newest_at_top);
 protected:
 	void			UpdateTileBase		(); 	//Init bounds of base image	
 	void			UpdateTileView		();
@@ -46,7 +46,6 @@ protected:
 	int								 count_of_tiles_{ 3 };
 	std::vector<TileInterface::uptr> tiles_;
 	std::atomic<int>				 tile_id_;
-	double							 wf_duration_sec_{ 10. };
 	bool							 wf_newest_at_top_{ true };
 	const ChartScaleInfo&			scale_info_;
 	TilerPresenter					presenter_;

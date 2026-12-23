@@ -2,6 +2,8 @@
 #include "GUI/Charts/ChartInterface.h"
 #include "GUI/Tools/Chart tiler/ChartTiler.h"
 
+class RangePanel;
+
 namespace spg_core
 {
 class ChartSPG : public ChartInterface
@@ -19,12 +21,19 @@ public:
 //Requests for core
 	void			 SetFftOrder(int fft_order);
 	ChartTiler const &GetTiler() const;
+	// Normalization range (dB) shown on the right-side double slider.
+	void			 SetNormRange(const Limits<double>& range);
+	Limits<double>	 GetNormRange() const;
 
 protected:
 	void ChangeTimeDomain();
+	void resizeEvent(QResizeEvent* e) override;
+	void ApplyNormRange(const Limits<double>& range);
+	void OnRangeChanged(double low, double high);
 protected:
 	bool				is_counts_mode_{ true };
 	ChartTiler			tiler_;
+	RangePanel*			range_panel_{ nullptr };
     
 };
 

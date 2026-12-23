@@ -266,8 +266,9 @@ void ChartInterface::paintEvent(QPaintEvent * paint_event)
 
 
 
-	//Для ЛЧМ не используем
-	if (scale_info_.val_info_.domain_type != ChartDomainType::kTimeFrequency)
+	//Для ЛЧМ не используем; у водопада вертикальная ось - время, не мощность
+	const auto domain = scale_info_.val_info_.domain_type;
+	if (domain != ChartDomainType::kTimeFrequency && domain != ChartDomainType::kWaterfall)
 		aqua_gui::AdaptVertPowerBounds(scale_info_);
 
     //Background Image
@@ -446,21 +447,31 @@ void ChartInterface::UpdateWidgetSizeInfo()
     //if data is not changed - go away (don't touch anything)
     if(pix_info.widget_size_px == cur_size) return;
 
-	if(cur_size.hor > 0)
-	{
-		static const HV_Info<int> need_margin_px{ 50, 30 };
-
-		if (double(need_margin_px.hor) / cur_size.hor > 0.1)
-			pix_info.margin_px.hor = 0;
-		else if (pix_info.margin_px.hor == 0) pix_info.margin_px.hor = need_margin_px.hor;
-
-		if (double(need_margin_px.vert) / cur_size.vert > 0.3)
-			pix_info.margin_px.vert = 0;
-		else if (pix_info.margin_px.vert == 0) pix_info.margin_px.vert = need_margin_px.vert;
-	}
-
+    // Margins are always constant (never grow with label size or shrink to zero).
+    static const HV_Info<int> need_margin_px{ 50, 30 };
+    pix_info.margin_px = need_margin_px;
     pix_info.widget_size_px = cur_size;
-    pix_info.chart_size_px  = pix_info.widget_size_px  - pix_info.margin_px;    
+    pix_info.chart_size_px  = {
+        std::max(1, pix_info.widget_size_px.hor - pix_info.margin_px.hor),
+        std::max(1, pix_info.widget_size_px.vert - pix_info.margin_px.vert)
+    };
+}
+
+void ChartInterface::LayoutRightMarginPanel(QWidget* panel)
+{
+	if (!panel)
+		return;
+	const int chart_w = scale_info_.pix_info_.chart_size_px.hor;
+	const int chart_h = scale_info_.pix_info_.chart_size_px.vert;
+	const int strip_w = width() - chart_w;
+	if (strip_w <= 0 || chart_h <= 0)
+	{
+		panel->hide();
+		return;
+	}
+	panel->setGeometry(chart_w, 0, strip_w, chart_h);
+	panel->show();
+	panel->raise();
 }
 
 bool ChartInterface::CheckChartValidation(QPainter& painter)

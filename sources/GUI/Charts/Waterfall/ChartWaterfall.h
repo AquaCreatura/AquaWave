@@ -9,13 +9,10 @@
 
 #include "GUI/Charts/ChartInterface.h"
 #include "GUI/Tools/Chart tiler/ChartTiler.h"
-#include "Utilities/qt_utility.h"
 
 #include <memory>
 
-class QLabel;
-class QSlider;
-class QSpinBox;
+class RangePanel;
 
 namespace waterfall_core
 {
@@ -35,11 +32,9 @@ namespace waterfall_core
 		void SetHorizontalMinMaxBounds(const Limits<double>& hor_bounds) override;
 
 		void SetFftOrder(int fft_order);
-		// Time depth of the visible window (seconds) and scroll direction.
-		// SetDuration is the single source of truth for the period: it updates the
-		// tiler for NEW rows only (no reset / no forced repaint) and syncs the panel.
-		void SetDuration(double seconds);
-		double GetDuration() const { return duration_sec_; }
+		// Normalization range (dB) shown on the right-side double slider.
+		void SetNormRange(const Limits<double>& range);
+		Limits<double> GetNormRange() const;
 		void ToggleScrollDirection();
 		ChartTiler const& GetTiler() const { return tiler_; }
 
@@ -47,21 +42,11 @@ namespace waterfall_core
 		void keyPressEvent(QKeyEvent* e) override;
 		void resizeEvent(QResizeEvent* e) override;
 
-		// The right-margin period control: a label, a vertical slider and a double
-		// spin box that together set the total period (all rows' combined lifetime).
-		void BuildPeriodPanel();
-		void LayoutPeriodPanel();
-		void ApplyPeriod(double seconds);
+		void ApplyNormRange(const Limits<double>& range);
+		void OnRangeChanged(double low, double high);
 
 		ChartTiler tiler_;
 		bool       newest_at_top_{ true };
-		double     duration_sec_{ 10. };
-
-		QWidget*        period_panel_{ nullptr };
-		QSlider*        period_slider_{ nullptr };
-		QSpinBox*       period_spin_{ nullptr };
-		// Debounces the live slider so dragging does not spam the tiler (glitch-free),
-		// mirroring the Scope analyzer's fft_delayed_.
-		std::unique_ptr<utility_aqua::DelayedCaller> period_delayed_;
+		RangePanel* range_panel_{ nullptr };
 	};
 }

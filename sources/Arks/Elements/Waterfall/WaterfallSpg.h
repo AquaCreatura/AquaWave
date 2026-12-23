@@ -26,8 +26,7 @@ namespace waterfall_core
         virtual bool PostDove(aqua::DoveSptr const& sent_dove) override;
         aqua::ArkTypeDescr GetType() const override;
 
-        // Persist the visible time window (seconds) with the scheme, so a saved
-        // waterfall reopens at the period the user set on the panel.
+        // Persist the normalization range with the scheme.
         QJsonObject GetSettings() const override;
         void SetSettings(const QJsonObject& settings) override;
 

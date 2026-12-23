@@ -4,6 +4,9 @@
 #include "Utilities/parse_tools.h"
 
 #include <qdebug.h>
+#include <qfontmetrics.h>
+
+#include <algorithm>
 
 using namespace aqua_gui;
 constexpr int hatch_size_px_c_expr  =  10;
@@ -123,7 +126,12 @@ bool AxisManager::DrawAxis(QPainter& passed_painter)
         const int axis_height = scale_info_.pix_info_.chart_size_px.vert;
         const int axis_width = scale_info_.pix_info_.chart_size_px.hor;
         const int dot_power_string = axis_.vert.grid_info.GetFloatStringPower();
+        const auto domain = scale_info_.val_info_.domain_type;
+        const bool is_spg = (domain == ChartDomainType::kTimeFrequency);
+        const bool is_waterfall = (domain == ChartDomainType::kWaterfall);
+        const bool hide_right_axis = is_spg || is_waterfall;
 
+        if (!hide_right_axis)
         {
             cur_painter.setPen(text_pen);
             cur_painter.drawText(axis_width + 5, 15, axis_.vert.qstr_suffix);
@@ -137,17 +145,37 @@ bool AxisManager::DrawAxis(QPainter& passed_painter)
                 cur_painter.setPen(grid_pen);
                 cur_painter.drawLine(axis_point, end_point);
             }
+            if (!hide_right_axis)
             {
                 const QPoint mark_point = {axis_width + hatch_size_px_c_expr, axis_point.y()};
                 cur_painter.setPen(frame_pen);
                 cur_painter.drawLine(axis_point, mark_point);
             }
-            if (vert_line.is_text_line_)
+            if (vert_line.is_text_line_ && !is_waterfall)
             {
-                cur_painter.setPen(text_pen);
-				auto casted_string = aqua_parse_tools::ValueToString(vert_line.value_, dot_power_string);
-				QString str_value(casted_string.c_str());
-                cur_painter.drawText(QPoint(axis_point.x() + 5, axis_point.y() - 5), str_value);
+                auto casted_string = aqua_parse_tools::ValueToString(vert_line.value_, dot_power_string);
+                QString str_value(casted_string.c_str());
+                if (is_spg)
+                {
+                    // Vertical values of the spectrogram are shown at the right edge
+                    // of the plot, just left of the margin strip (range panel).
+                    const QFontMetrics fm(cur_painter.font());
+                    const QRect text_rect = fm.boundingRect(str_value);
+                    const int w = text_rect.width() + 6;
+                    const int h = text_rect.height() + 4;
+                    const int y = std::clamp(axis_point.y() - h / 2, 0, std::max(0, axis_height - h));
+                    const QRect bg_rect(std::max(0, axis_width - w - 4), y, w, h);
+                    QColor bg_color = colors_.margin_gradient_end;
+                    bg_color.setAlpha(180);
+                    cur_painter.fillRect(bg_rect, bg_color);
+                    cur_painter.setPen(text_pen);
+                    cur_painter.drawText(bg_rect, Qt::AlignCenter, str_value);
+                }
+                else
+                {
+                    cur_painter.setPen(text_pen);
+                    cur_painter.drawText(QPoint(axis_point.x() + 5, axis_point.y() - 5), str_value);
+                }
             }
         }
     }

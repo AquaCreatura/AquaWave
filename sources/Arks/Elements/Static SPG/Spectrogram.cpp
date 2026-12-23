@@ -1,6 +1,8 @@
 #include "Utilities/aqua_log.h"
 #include "Spectrogram.h"
 
+#include "GUI/Tools/RangePanel.h"
+
 #include "special_defs/file_souce_defs.h"
 #include "special_defs/spectral_viewer_defs.h"
 
@@ -44,7 +46,7 @@ bool StaticSpg::SendData(aqua::DataInfo const & data_info)
     draw_data draw_data;
     draw_data.freq_bounds = freq_bounds / freq_divider_;
     draw_data.time_pos    = data_info.time_point;
-	draw_data.data	      = pipe_line_.meta->float_data;
+    draw_data.data        = pipe_line_.meta->float_data;
     spg_drawer_->PushData(draw_data);
     
     return true;
@@ -108,6 +110,23 @@ bool StaticSpg::PostDove(aqua::DoveSptr const & sent_dove)
 aqua::ArkTypeDescr spg_core::StaticSpg::GetType() const
 {
     return { aqua::ArkCategory::kElement, aqua::ArkType::kStaticSpg };
+}
+
+QJsonObject spg_core::StaticSpg::GetSettings() const
+{
+    QJsonObject settings;
+    if (spg_drawer_)
+        aqua_gui::WriteNormRange(settings, spg_drawer_->GetNormRange());
+    return settings;
+}
+
+void spg_core::StaticSpg::SetSettings(const QJsonObject& settings)
+{
+    if (!spg_drawer_)
+        return;
+    Limits<double> range;
+    if (aqua_gui::ReadNormRange(settings, range))
+        spg_drawer_->SetNormRange(range);
 }
 
 bool spg_core::StaticSpg::Reload()

@@ -396,14 +396,26 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 	dashPen.setDashPattern({ 7, 7 });
 	painter.setPen(dashPen);
 
+	const bool is_spg = (domain == ChartDomainType::kTimeFrequency);
+	const bool is_waterfall = (domain == ChartDomainType::kWaterfall);
+
 	// Принимает только текст, позицию на оси и флаг ориентации
 	auto drawLabel = [&](const QString& text, int p, bool isHor) {
 		QFontMetrics fm = painter.fontMetrics();
 		QRect tr = fm.boundingRect(text);
 		int w = tr.width() + 12, h = tr.height() + 4;
 
-		QRect bg = isHor ? QRect(p - w / 2, chart_size_px.vert + 5, w, h)
-			: QRect(chart_size_px.hor + 5, p - h / 2, w, h);
+		QRect bg;
+		if (!isHor)
+		{
+			// SPG vertical values sit inside the plot at its right edge (left of the margin).
+			const int x = is_spg ? chart_size_px.hor - w - 5 : chart_size_px.hor + 5;
+			bg = QRect(x, p - h / 2, w, h);
+		}
+		else
+		{
+			bg = QRect(p - w / 2, chart_size_px.vert + 5, w, h);
+		}
 
 		painter.fillRect(bg, colors_.axis_label_bg_color);
 		painter.setPen(colors_.text_color);
@@ -411,6 +423,8 @@ bool aqua_gui::SelectionDrawer::DrawMarks(QPainter & painter, const HorVerLim<in
 	};
 
 	auto processAxis = [&](bool isHor) {
+		if (is_waterfall && !isHor)
+			return; // waterfall has no vertical values
 		const auto& v = isHor ? hv_val.hor : hv_val.vert;
 		const auto& p = isHor ? user_rect.hor : user_rect.vert;
 
@@ -579,10 +593,6 @@ bool aqua_gui::MouseDrawer::Draw(QPainter& painter)
 			else {
 				final_x = ref_x + margin_offset;
 			}
-			if (w != scale_info_.pix_info_.margin_px.hor && scale_info_.pix_info_.margin_px.hor != 0) {
-				scale_info_.pix_info_.margin_px.hor = std::max(scale_info_.pix_info_.margin_px.hor, w);
-				scale_info_.pix_info_.chart_size_px = scale_info_.pix_info_.widget_size_px - scale_info_.pix_info_.margin_px;
-			}
 		}
 
 		QRect bgRect(final_x, final_y, w, h);
@@ -591,9 +601,17 @@ bool aqua_gui::MouseDrawer::Draw(QPainter& painter)
 		painter.drawText(bgRect, Qt::AlignCenter, text);
 	};
 
-	QString vert_text = ValueToString(val_vert, GetPrecission(cur_chart_val.vert.delta())).c_str();
-	bool vert_inside = (scale_info_.pix_info_.margin_px.hor <= 0);
-	drawValueLabel(vert_text, chart_size_px.hor, vert_px, false, vert_inside);
+	const auto domain = scale_info_.val_info_.domain_type;
+	const bool is_spg = (domain == ChartDomainType::kTimeFrequency);
+	const bool is_waterfall = (domain == ChartDomainType::kWaterfall);
+
+	if (!is_waterfall)
+	{
+		QString vert_text = ValueToString(val_vert, GetPrecission(cur_chart_val.vert.delta())).c_str();
+		// SPG: value stays inside the plot at its right edge (left of the margin strip).
+		bool vert_inside = is_spg || (scale_info_.pix_info_.margin_px.hor <= 0);
+		drawValueLabel(vert_text, chart_size_px.hor, vert_px, false, vert_inside);
+	}
 
 	QString hor_text = ValueToString(val_hor, GetPrecission(cur_chart_val.hor.delta())).c_str();
 	bool hor_inside = (scale_info_.pix_info_.margin_px.vert <= 0);

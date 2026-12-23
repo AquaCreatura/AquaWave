@@ -29,7 +29,7 @@ TilerPresenter::Frame TilerPresenter::MakeFrame(const HorVerLim<double>& tile_bo
 	frame.tile_bounds  = tile_bounds;
 	frame.view_bounds  = scale_info_.val_info_.view_bounds;
 	frame.output_size  = scale_info_.pix_info_.chart_size_px;
-	frame.power_bounds = scale_info_.power_bounds_;
+	frame.power_bounds = scale_info_.power_bounds_.load();
 	return frame;
 }
 

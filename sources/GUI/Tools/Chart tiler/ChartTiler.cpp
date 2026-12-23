@@ -36,9 +36,8 @@ ChartTiler::ChartTiler(const ChartScaleInfo & scale_info) : scale_info_(scale_in
 	image_update_timer_.start(); //интервал проверки тайла считается от старта
 }
 
-void ChartTiler::ConfigureWaterfall(double duration_sec, bool newest_at_top)
+void ChartTiler::ConfigureWaterfall(bool newest_at_top)
 {
-	wf_duration_sec_ = duration_sec > 0. ? duration_sec : 1.;
 	wf_newest_at_top_ = newest_at_top;
 	ApplyWaterfallConfig();
 }
@@ -49,10 +48,7 @@ void ChartTiler::ApplyWaterfallConfig()
 		return;
 	for (auto& tile : tiles_)
 		if (auto* wf = dynamic_cast<WaterfallTile*>(tile.get()))
-		{
-			wf->SetDuration(wf_duration_sec_);
 			wf->SetScrollDown(wf_newest_at_top_);
-		}
 }
 
 void ChartTiler::UpdateTileBase()
@@ -198,6 +194,16 @@ void ChartTiler::SetData(const draw_data & data)
 {
 	tbb::spin_mutex::scoped_lock scoped_locker(presenter_.TileMutex());
 	tiles_[tile_id_]->SetData(data);
+}
+
+void ChartTiler::Refresh()
+{
+	{
+		tbb::spin_mutex::scoped_lock tile_locker(presenter_.TileMutex());
+		if (tiles_[tile_id_])
+			tiles_[tile_id_]->is_data_updated_ = true;
+	}
+	presenter_.Request(CurrentTileBounds());
 }
 
 void ChartTiler::Reset()

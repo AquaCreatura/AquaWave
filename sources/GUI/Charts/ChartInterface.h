@@ -86,6 +86,8 @@ protected slots:
 	void keyPressEvent(QKeyEvent* e) override;
 protected:
     void UpdateWidgetSizeInfo();
+    // Put an overlay widget (e.g. the range control) into the right margin strip.
+    void LayoutRightMarginPanel(QWidget* panel);
     bool CheckChartValidation(QPainter& painter);
     virtual void OnTimeoutRedraw();
     

@@ -38,7 +38,6 @@ void TileSPG::UpdateFromTile(const TileInterface* passed_tile) {
 		long idx = static_cast<long>(std::floor(bounds.pos(value) * size));
 		return static_cast<size_t>(std::clamp(idx, 0L, static_cast<long>(size - 1)));
 	};
-	bool is_good_density = false;
 	const bool is_relevant = passed_tile->val_bounds_.hor == val_bounds_.hor;
 	for (size_t src_row = 0; src_row < src->data_size_.vert; ++src_row) {
 		if (src->pos_vec_[src_row] < 0.f) continue;
@@ -55,7 +54,6 @@ void TileSPG::UpdateFromTile(const TileInterface* passed_tile) {
 			std::min(val_bounds_.hor.high, src->val_bounds_.hor.high)
 		};
 		if (overlap.delta() <= 0) continue;
-		is_good_density = true;
 		// Диапазоны индексов в исходных и целевых данных (high эксклюзивный)
 		Limits<size_t> src_indices{
 			to_index(src->val_bounds_.hor, src->data_size_.hor, overlap.low),
@@ -69,10 +67,6 @@ void TileSPG::UpdateFromTile(const TileInterface* passed_tile) {
 		const float* src_data_ptr = src->data_.data() + src_row * src->data_size_.hor + src_indices.low;
 		SetDataToRow(src_data_ptr, src_indices.delta(), dst_indices, time, is_relevant);
 	}
-	if (is_good_density && last_average_density_ == 0.0f) {
-		last_average_density_ = src->last_average_density_;
-		max_density_ = src->max_density_;
-	}
 }
 
 void TileSPG::UpdateQimage(dynamic_qimage & dyn_qimage, const Limits<double> &power_bounds)
@@ -83,43 +77,21 @@ void TileSPG::UpdateQimage(dynamic_qimage & dyn_qimage, const Limits<double> &po
 	const int passed_height = dyn_qimage.size.vert;
 	const int passed_width = dyn_qimage.size.hor;
 
-	float  max_density = 0;
-	double  summ_density = 0;
-	int64_t	density_counter = 0;
-
 	float *src_data = data_.data();
 	argb_t *qimage_ptr = dyn_qimage.data.data();
 	for (int passed_y = 0; passed_y < passed_height; passed_y++)
 	{
-		double last_good_density = 0;
+		double last_good_value = power_bounds.low - 1.;
 		for (int passed_x = 0; passed_x < passed_width; passed_x++)
 		{
 			const int base_x_freq = passed_height - passed_y;
 			const int base_y_time = passed_x;
-			const double idx_power = src_data[base_y_time * src_width + base_x_freq];
-			float density = idx_power / 100.;
-			if (pos_vec_[base_y_time] >= 0.f) last_good_density = density;
-			else density = last_good_density;
-			argb_t color = GetNormColor(density);
-
-			*(qimage_ptr++) = color;
-			if (density > 0.)
-			{
-				max_density = std::max(max_density, density);
-				summ_density += density;
-				density_counter++;
-			}
+			double value_db = src_data[base_y_time * src_width + base_x_freq];
+			if (pos_vec_[base_y_time] >= 0.f) last_good_value = value_db;
+			else value_db = last_good_value;
+			*(qimage_ptr++) = NormValueToColor(value_db, power_bounds);
 		}
 	}
-	if (density_counter == 0)
-		return;
-	const auto new_density = summ_density / density_counter;
-	if (new_density != last_average_density_) {
-		last_average_density_ = new_density;
-		is_data_updated_ = true;
-		max_density_ = std::max(max_density, max_density_);
-	}
-
 }
 
 
@@ -143,12 +115,6 @@ void TileSPG::SetDataToRow(const float * passed_data, int data_size, const Limit
 	is_data_updated_ = true;
 	relevant_vec_[res_idx] = is_relevant;
 	pos_vec_[res_idx] = time_pos;
-}
-
-argb_t TileSPG::GetNormColor(double relative_density) const
-{
-	// Shared with WaterfallTile via the base class (prompt 5.6).
-	return NormDensityToColor(relative_density);
 }
 
 void TileSPG::Reset()

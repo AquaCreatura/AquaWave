@@ -31,10 +31,9 @@ public:
 	virtual void			Reset					() = 0;
 
 protected:
-	// Shared density -> colour mapping (the HSV palette normalisation used by both
-	// the static spectrogram and the waterfall). Hoisted here so the two tiles do
-	// not carry duplicate copies of the same curve (prompt 5.6 / no-duplication).
-	argb_t					NormDensityToColor		( double density ) const;
+	// Map a dB value to colour over the explicit normalization range [low, high].
+	// Shared by the static spectrogram and the waterfall.
+	argb_t					NormValueToColor		( double value_db, const Limits<double>& range ) const;
 
 public:
 	std::atomic_bool	is_data_updated_;

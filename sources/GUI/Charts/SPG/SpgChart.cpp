@@ -30,6 +30,7 @@ ChartSPG::ChartSPG(QWidget * parrent, std::shared_ptr<SelectionHolder> selection
 
 	auto* shortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_T), this);
 	connect(shortcut, &QShortcut::activated, this, &ChartSPG::ChangeTimeDomain);
+	EnableMinimap(tiler_);
 }
 
 ChartSPG::~ChartSPG()
@@ -125,6 +126,7 @@ void spg_core::ChartSPG::ChangeTimeDomain()
 	const double multiply_koeff = need_count_mode ? freq_bounds_hz : 1. / freq_bounds_hz;
 	min_max.hor  = min_max.hor * multiply_koeff;
 	scale_info_.val_info_.view_bounds.hor = scale_info_.val_info_.view_bounds.hor * multiply_koeff;
+	scale_info_.val_info_.map_bounds.hor = scale_info_.val_info_.map_bounds.hor * multiply_koeff;
 
 	is_counts_mode_ = need_count_mode;
 	if (is_counts_mode_) scale_info_.val_info_.max_zoom_koeffs.hor = std::max(2., min_max.hor.delta() / 1000);

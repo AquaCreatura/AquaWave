@@ -11,6 +11,8 @@ ChartDPX::ChartDPX(QWidget * parrent, ChartDomainType domain, std::shared_ptr<Se
 		power_man_.EnableAdaptiveMode(false);
 		power_man_.SetPowerBounds({ 0,100 });
 	}
+	if (domain == ChartDomainType::kFreqDomain)
+		EnableMinimap(tiler_);
 }
 
 ChartDPX::~ChartDPX()

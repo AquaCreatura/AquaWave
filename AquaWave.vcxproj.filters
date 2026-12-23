@@ -287,6 +287,9 @@
     <ClCompile Include="sources\GUI\Tools\PowerManager.cpp">
       <Filter>GUI\Tools</Filter>
     </ClCompile>
+    <ClCompile Include="sources\GUI\Tools\ChartMinimap.cpp">
+      <Filter>GUI\Tools</Filter>
+    </ClCompile>
     <ClCompile Include="sources\GUI\Tools\RangePanel.cpp">
       <Filter>GUI\Tools</Filter>
     </ClCompile>
@@ -701,6 +704,9 @@
     </QtMoc>
     <QtMoc Include="sources\Arks\Elements\Static SPG\requester\SpgRequester.h">
       <Filter>ARKS\Elements\Static SPG\requester</Filter>
+    </QtMoc>
+    <QtMoc Include="sources\GUI\Tools\ChartMinimap.h">
+      <Filter>GUI\Tools</Filter>
     </QtMoc>
     <QtMoc Include="sources\GUI\Tools\RangePanel.h">
       <Filter>GUI\Tools</Filter>

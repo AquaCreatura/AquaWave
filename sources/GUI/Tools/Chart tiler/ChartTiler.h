@@ -24,6 +24,9 @@ public:
 	const QPixmap&	GetRelevantPixmap	();
 	void			UpdateBounds		();
 	TileInterface::uptr const & SpgGetTile() const;
+	// Картинка для мини-карты: обзор базового тайла в границах world_bounds
+	// размером size пикселей. Только чтение - потокобезопасно с рендером.
+	QImage			RenderOverview		(const HorVerLim<double>& world_bounds, const HV_Info<int>& size);
 
 	// The SpgRequester worker reads the current tile (bounds / relevant_vec /
 	// image size) while the GUI thread may recreate tiles_ (UpdateTileBase /

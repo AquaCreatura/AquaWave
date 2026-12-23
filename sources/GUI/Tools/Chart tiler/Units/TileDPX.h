@@ -13,6 +13,7 @@ public:
 	virtual void UpdateFromTile(const TileInterface* passed_data) override;
 	virtual void UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double>& power_bounds) override;
 	void Reset() override;
+	bool DrawOverview(QImage& image, const HorVerLim<double>& world_bounds, const Limits<double>& power_bounds) const override;
 private:
 	void UpdateDecayInfo();
 	// x_clip: доля спектра, которую разрешено рисовать (дорожка несущей внутри окна)
@@ -38,6 +39,7 @@ private:
 			   // Счётчик, активирующий ускоренное затухание (например, при зуме)
 	int64_t trans_decrease_counter_ = 0;
 
+	bool			has_data_{ false };        // в тайл реально попадали данные (не после Reset)
 	double			decay_factor_ = 1.0;       // текущий множитель затухания (применяется за кадр)
 	double			base_decay_rate_ = 1.0;   // базовая скорость затухания (1.0 – без затухания)
 	double			trans_decay_rate_ = 1.0;   // переходная скорость затухания (1.0 – без затухания)

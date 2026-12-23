@@ -23,6 +23,9 @@ namespace spectral_viewer {
         SpectralViewerWindow();
         void AddWindow(ChartType window_type, QWidget* widget_ptr, ArkInterface* ark_ptr);
         void SetMaxFFtOrder(int n_fft_order);
+        // Saved scheme value: desired FFT order (clamped to the file's range on Apply).
+        void SetFftOrder(int fft_order);
+        int  GetFftOrder() const;
         void ActivateCur(bool do_activate);
         // Switch the bottom stack to the given chart (used to show the waterfall
         // automatically when an SDR source is connected).
@@ -72,6 +75,7 @@ namespace spectral_viewer {
         ChartType band_chart_ = kStaticSpg;
 
         QWidget* active_down_widget_ = nullptr;
+        int requested_fft_order_{ -1 };
 
         bool side_menu_expanded_ = false;
         bool hover_expand_active_ = false;

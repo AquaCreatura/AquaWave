@@ -20,6 +20,7 @@ SpectralViewerWindow::SpectralViewerWindow()
 
     connect(ui_.fft_order_combobox, QOverload<int>::of(&QComboBox::currentIndexChanged),
         this, [this](int index) {
+            requested_fft_order_ = -1;
             emit FftChangeNeed(ui_.fft_order_combobox->itemData(index).toInt());
         });
 
@@ -253,9 +254,31 @@ void SpectralViewerWindow::ShowChart(ChartType type)
     SwitchTo(type);
 }
 
+void SpectralViewerWindow::SetFftOrder(int fft_order)
+{
+    if (fft_order < 0 || fft_order > 30)
+        return;
+    requested_fft_order_ = fft_order;
+    const int index = ui_.fft_order_combobox->findData(fft_order);
+    if (index >= 0)
+    {
+        const QSignalBlocker blocker(ui_.fft_order_combobox);
+        ui_.fft_order_combobox->setCurrentIndex(index);
+    }
+}
+
+int SpectralViewerWindow::GetFftOrder() const
+{
+    if (requested_fft_order_ >= 0)
+        return requested_fft_order_;
+    return ui_.fft_order_combobox->currentData().toInt();
+}
+
 void SpectralViewerWindow::SetMaxFFtOrder(int max_fft_order)
 {
-    const int cur_fft = ui_.fft_order_combobox->currentData().toInt();
+    const int cur_fft = (requested_fft_order_ >= 0)
+        ? requested_fft_order_ : ui_.fft_order_combobox->currentData().toInt();
+    requested_fft_order_ = -1;
     UpdateFFtCombobox(max_fft_order, cur_fft);
 }
 void SpectralViewerWindow::ActivateCur(bool do_activate)

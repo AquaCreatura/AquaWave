@@ -29,6 +29,10 @@ public:
 	virtual void			UpdateFromTile			(const TileInterface* passed_data) = 0; 	// + Update From current?...
 	virtual void			UpdateQimage			( dynamic_qimage& dyn_qimage, const Limits<double> &power_bounds) = 0;
 	virtual void			Reset					() = 0;
+	// Маленькая картинка для мини-карты: сэмплирует данные тайла по мировым
+	// границам world_bounds в image. Только чтение, без побочных эффектов.
+	// false - актуальных данных в тайле нет, картинка невалидна.
+	virtual bool			DrawOverview			( QImage& image, const HorVerLim<double>& world_bounds, const Limits<double>& power_bounds ) const { return false; }
 
 protected:
 	// Map a dB value to colour over the explicit normalization range [low, high].

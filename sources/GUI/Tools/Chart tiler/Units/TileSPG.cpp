@@ -117,6 +117,77 @@ void TileSPG::SetDataToRow(const float * passed_data, int data_size, const Limit
 	pos_vec_[res_idx] = time_pos;
 }
 
+// Мини-карта: max-pooling сетки плотностей (X - время, Y - частота, сверху
+// high), чтобы не терять отдельные строки при уменьшении. В тайле оси
+// повёрнуты: val_bounds_.hor - частота, val_bounds_.vert - время.
+bool TileSPG::DrawOverview(QImage& image, const HorVerLim<double>& world_bounds, const Limits<double>& power_bounds) const
+{
+	const int out_w = image.width();
+	const int out_h = image.height();
+	const int freq_cols = static_cast<int>(data_size_.hor);
+	const int time_rows = static_cast<int>(data_size_.vert);
+	if (out_w <= 0 || out_h <= 0 || freq_cols <= 0 || time_rows <= 0 || data_.empty())
+		return false;
+	if (!(world_bounds.hor.delta() > 0.) || !(world_bounds.vert.delta() > 0.))
+		return false;
+	if (!(power_bounds.delta() > 0.))
+		return false;
+	// После Reset и до прихода первых строк картинка невалидна
+	bool has_rows = false;
+	for (int row = 0; row < time_rows; ++row)
+		if (pos_vec_[row] >= 0.f) { has_rows = true; break; }
+	if (!has_rows)
+		return false;
+	const double time_delta = world_bounds.hor.delta();
+	const double freq_delta = world_bounds.vert.delta();
+	for (int y = 0; y < out_h; ++y)
+	{
+		const double freq_high = world_bounds.vert.high - double(y) / out_h * freq_delta;
+		const double freq_low  = world_bounds.vert.high - double(y + 1) / out_h * freq_delta;
+		const double fh = val_bounds_.hor.pos(freq_high);
+		const double fl = val_bounds_.hor.pos(freq_low);
+		if (!(fh >= 0. && fl <= 1.))
+			continue;
+		// Последняя колонка сетки не заполняется SetDataToRow (служебный ноль 0 дБ) -
+		// в обзор её не берём, иначе в кадре появляется яркая ложная полоса.
+		const int max_col = std::max(0, freq_cols - 2);
+		const int col0 = std::clamp(static_cast<int>(std::max(fl, 0.) * freq_cols), 0, max_col);
+		const int col1 = std::clamp(static_cast<int>(std::min(fh, 1.) * freq_cols), col0, max_col);
+		argb_t* line = reinterpret_cast<argb_t*>(image.scanLine(y));
+		for (int x = 0; x < out_w; ++x)
+		{
+			const double time0 = world_bounds.hor.low + double(x) / out_w * time_delta;
+			const double time1 = world_bounds.hor.low + double(x + 1) / out_w * time_delta;
+			const double t0 = val_bounds_.vert.pos(time0);
+			const double t1 = val_bounds_.vert.pos(time1);
+			if (!(t1 >= 0. && t0 <= 1.))
+				continue;
+			const int row0 = std::clamp(static_cast<int>(std::max(t0, 0.) * time_rows), 0, time_rows - 1);
+			const int row1 = std::clamp(static_cast<int>(std::min(t1, 1.) * time_rows), row0, time_rows - 1);
+			bool has_value = false;
+			double peak = 0.;
+			for (int row = row0; row <= row1; ++row)
+			{
+				if (pos_vec_[row] < 0.f)
+					continue;
+				const float* src = &data_[row * freq_cols];
+				for (int col = col0; col <= col1; ++col)
+				{
+					const double value = src[col];
+					if (!has_value || value > peak)
+					{
+						peak = value;
+						has_value = true;
+					}
+				}
+			}
+			if (has_value)
+				line[x] = NormValueToColor(peak, power_bounds);
+		}
+	}
+	return true;
+}
+
 void TileSPG::Reset()
 {
 	data_.clear();

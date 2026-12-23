@@ -1,5 +1,6 @@
 #include "ChartInterface.h"
 
+#include "GUI/Tools/ChartMinimap.h"
 #include "GUI/Tools/gui_worker.h"
 #include "Utilities/ThemeManager.h"
 
@@ -57,7 +58,8 @@ void ChartInterface::SetVerticalMinMaxBounds(const Limits<double>& vertical_boun
 
     cur_min_max = vertical_bounds;
     scale_info_.val_info_.view_bounds.vert = vertical_bounds;
-    bound_history_.clear(); // outer range changed: drop any Enter boundaries
+    scale_info_.val_info_.bound_history.clear(); // outer range changed: drop any Enter boundaries
+    scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
 }
 
 void ChartInterface::SetHorizontalMinMaxBounds(const Limits<double>& hor_bounds)
@@ -68,7 +70,8 @@ void ChartInterface::SetHorizontalMinMaxBounds(const Limits<double>& hor_bounds)
     cur_val_info = hor_bounds;
     scale_info_.val_info_.view_bounds.hor = hor_bounds;
     power_man_.SetNewViewBounds(hor_bounds);
-    bound_history_.clear(); // outer range changed: drop any Enter boundaries
+    scale_info_.val_info_.bound_history.clear(); // outer range changed: drop any Enter boundaries
+    scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
 }
 
 void ChartInterface::SetHorizontalSuffix(const QString & suffix)
@@ -126,6 +129,15 @@ void ChartInterface::SetControlButtons(QWidget * passed)
 	UpdateControlButtonPositions();
 
 }
+void ChartInterface::EnableMinimap(ChartTiler& tiler)
+{
+	if (minimap_)
+		return;
+	scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
+	minimap_ = new ChartMinimap(this, tiler, scale_info_);
+	minimap_->show();
+}
+
 void ChartInterface::mousePressEvent(QMouseEvent* mouse_event)
 {
 	mouse_event_type type;
@@ -292,8 +304,6 @@ void ChartInterface::paintEvent(QPaintEvent * paint_event)
     {
 		mouse_man_.Draw(new_frame_painter);
     }
-
-
 }
 
 void ChartInterface::leaveEvent(QEvent * event)
@@ -339,11 +349,12 @@ void ChartInterface::ApplyScanRangeFromSelection()
 
 	if (hard_scan_range_)
 	{
-		bound_history_.push_back(scale_info_.val_info_.min_max_bounds);
+		scale_info_.val_info_.bound_history.push_back(scale_info_.val_info_.min_max_bounds);
 		if (has_hor)  scale_info_.val_info_.min_max_bounds.hor  = sel_hv.hor;
 		if (has_vert) scale_info_.val_info_.min_max_bounds.vert = sel_hv.vert;
 		// Zoom straight into the new boundary.
 		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+		scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
 	}
 	else
 	{
@@ -351,6 +362,7 @@ void ChartInterface::ApplyScanRangeFromSelection()
 		// stay at the full band.
 		if (has_hor)  scale_info_.val_info_.view_bounds.hor  = sel_hv.hor;
 		if (has_vert) scale_info_.val_info_.view_bounds.vert = sel_hv.vert;
+		scale_info_.val_info_.map_bounds = scale_info_.val_info_.view_bounds; // масштаб этого ENTER-зума
 	}
 	selection_drawer_.GetHolder()->ClearSelection();
 }
@@ -363,14 +375,21 @@ void ChartInterface::RollbackScanRange()
 	{
 		// Not yet at the boundary: snap to it.
 		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+		scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
 		return;
 	}
-	if (!bound_history_.empty())
+	if (!scale_info_.val_info_.bound_history.empty())
 	{
-		scale_info_.val_info_.min_max_bounds = bound_history_.back();
-		bound_history_.pop_back();
+		scale_info_.val_info_.min_max_bounds = scale_info_.val_info_.bound_history.back();
+		scale_info_.val_info_.bound_history.pop_back();
 		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
 	}
+	else
+	{
+		// File source: Enter zoomed only the view - Back returns to the full band.
+		scale_info_.val_info_.view_bounds = scale_info_.val_info_.min_max_bounds;
+	}
+	scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
 }
 
 // Adopt a sibling's scan-range change without re-emitting (loop-guarded).
@@ -381,19 +400,20 @@ void ChartInterface::ApplyScanRangeMhz(const Limits<double>& freq_mhz, bool is_e
 
 	if (is_enter)
 	{
-		bound_history_.push_back(scale_info_.val_info_.min_max_bounds);
+		scale_info_.val_info_.bound_history.push_back(scale_info_.val_info_.min_max_bounds);
 		scale_info_.val_info_.min_max_bounds.hor = freq_mhz;
 	}
-	else if (!bound_history_.empty())
+	else if (!scale_info_.val_info_.bound_history.empty())
 	{
-		scale_info_.val_info_.min_max_bounds = bound_history_.back();
-		bound_history_.pop_back();
+		scale_info_.val_info_.min_max_bounds = scale_info_.val_info_.bound_history.back();
+		scale_info_.val_info_.bound_history.pop_back();
 	}
 	else
 	{
 		scale_info_.val_info_.min_max_bounds.hor = freq_mhz;
 	}
 	scale_info_.val_info_.view_bounds.hor = scale_info_.val_info_.min_max_bounds.hor;
+	scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds;
 
 	syncing_scan_ = true;
 	update();

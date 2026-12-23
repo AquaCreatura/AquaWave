@@ -4,6 +4,7 @@
 #include <qimage.h>
 
 #include <atomic>
+#include <vector>
 
 using namespace aqua;
 namespace aqua_gui
@@ -77,6 +78,10 @@ struct ChartScaleInfo
 		bool								 need_reset_scale{false};
 		HV_Info<double>						 max_zoom_koeffs{20., 20.};
 		ChartDomainType						 domain_type;
+		// History of the outer ranges replaced by Enter (scan-range boundaries).
+		std::vector<HorVerLim<double>>		 bound_history;
+		// Minimap area: scale of the last ENTER zoom (falls back to min_max_bounds).
+		HorVerLim<double>					 map_bounds{ { 0., 0. }, { 0., 0. } };
     };
     PixelScale pix_info_;
     ValueScale val_info_;

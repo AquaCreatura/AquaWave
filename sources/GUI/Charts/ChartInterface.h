@@ -8,9 +8,10 @@
 #include <qlayout.h>
 #include <qtimer.h>
 #include <QWidget>
-#include <vector>
 
 using namespace aqua_gui;
+class ChartMinimap;
+class ChartTiler;
 class ChartInterface : public QWidget
 {
     Q_OBJECT
@@ -39,6 +40,9 @@ public:
 
 	void SetControlButtons(QWidget* passed);
 
+	// Мини-карта в правом верхнем углу графика (у DPX-спектра и StaticSpg).
+	void EnableMinimap(ChartTiler& tiler);
+
 	// Frequency-axis view range in MHz, regardless of which physical axis holds
 	// frequency for this chart's domain (spectrum/waterfall: horizontal; static
 	// spectrogram: vertical). Used to keep the frequency zoom identical across
@@ -52,7 +56,7 @@ public:
 	// When true (SDR sources) Enter freezes the selection as a hard scan range that
 	// also clamps wheel zoom-out. When false (file sources) Enter only zooms the view,
 	// so the wheel can still reach the full band.
-	void SetHardScanRange(bool on) { hard_scan_range_ = on; }
+	void SetHardScanRange(bool on) { hard_scan_range_ = on; scale_info_.val_info_.map_bounds = scale_info_.val_info_.min_max_bounds; }
 signals:
 	void					SelectionIsReady();
 	// Emitted after a user zoom that changed the frequency axis.
@@ -120,8 +124,7 @@ protected:
 	QVBoxLayout*	layout_;
 	HV_Info<double, double> max_scale_koeff_ = { 2 ,2 };
 	QWidget* ctrl_frame_ = nullptr;
-	// History of the outer ranges replaced by Enter (scan-range boundaries).
-	std::vector<HorVerLim<double>> bound_history_;
+	ChartMinimap* minimap_ = nullptr;
 	// Guard: set while applying a sibling chart's frequency zoom, so we do not
 	// re-emit FreqViewChanged and recurse.
 	bool syncing_freq_{ false };

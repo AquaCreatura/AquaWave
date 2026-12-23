@@ -239,6 +239,8 @@ QJsonObject spectral_viewer::SpectralViewer::GetSettings() const
         settings.insert(QStringLiteral("waterfall"), waterfall_->GetSettings());
     if (spg_)
         settings.insert(QStringLiteral("spg"), spg_->GetSettings());
+    if (window_)
+        settings.insert(QStringLiteral("fft_order"), window_->GetFftOrder());
     return settings;
 }
 
@@ -250,6 +252,9 @@ void spectral_viewer::SpectralViewer::SetSettings(const QJsonObject& settings)
     const QJsonValue spg = settings.value(QStringLiteral("spg"));
     if (spg_ && spg.isObject())
         spg_->SetSettings(spg.toObject());
+    const QJsonValue fft = settings.value(QStringLiteral("fft_order"));
+    if (window_ && fft.isDouble())
+        window_->SetFftOrder(fft.toInt(-1));
 }
 
 void spectral_viewer::SpectralViewer::RegisterArk(std::vector<scheme::ArkRegistration>& out)

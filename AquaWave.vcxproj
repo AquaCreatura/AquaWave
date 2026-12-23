@@ -214,6 +214,7 @@
     <ClCompile Include="sources\GUI\Tools\CopyValueLabel.cpp" />
     <ClCompile Include="sources\GUI\Tools\gui_conversions.cpp" />
     <ClCompile Include="sources\GUI\Tools\gui_worker.cpp" />
+    <ClCompile Include="sources\GUI\Tools\ChartMinimap.cpp" />
     <ClCompile Include="sources\GUI\Tools\PowerManager.cpp" />
     <ClCompile Include="sources\GUI\Tools\RangePanel.cpp" />
     <ClCompile Include="sources\GUI\Tools\RangeSlider.cpp" />
@@ -344,6 +345,7 @@
     <QtMoc Include="sources\Scheme\Window\AquaSchemeWindow.h" />
     <QtMoc Include="sources\Scheme\Window\SchemeNodeItem.h" />
     <QtMoc Include="sources\Scheme\Window\SchemeScene.h" />
+    <QtMoc Include="sources\GUI\Tools\ChartMinimap.h" />
     <QtMoc Include="sources\GUI\Tools\RangePanel.h" />
     <QtMoc Include="sources\GUI\Tools\RangeSlider.h" />
   </ItemGroup>

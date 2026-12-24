@@ -1,4 +1,5 @@
 #include "DpxChart.h"
+#include "GUI/Tools/ChartMinimap.h"
 
 ChartDPX::ChartDPX(QWidget * parrent, ChartDomainType domain, std::shared_ptr<SelectionHolder> selection_holder):
     ChartInterface(parrent, selection_holder, domain), tiler_(scale_info_)
@@ -17,6 +18,8 @@ ChartDPX::ChartDPX(QWidget * parrent, ChartDomainType domain, std::shared_ptr<Se
 
 ChartDPX::~ChartDPX()
 {
+	if (minimap_)
+		minimap_->Shutdown();
 	SetVerticalSuffix("the end");
 }
 

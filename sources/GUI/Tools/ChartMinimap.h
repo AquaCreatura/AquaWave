@@ -1,10 +1,11 @@
 #pragma once
 // Мини-карта графика (как в играх): маленькая картинка обзора из тайлера и
 // прямоугольник текущего вида. Слева от карты - кнопка сворачивания. Картинка
-// запрашивается у ChartTiler раз в секунду (не каждый кадр), перетаскивание
-// внутри карты двигает вид графика.
+// считается в собственном рабочем потоке мини-карты по запросу раз в секунду,
+// GUI забирает готовую; перетаскивание внутри карты двигает вид графика.
 
 #include "GUI/gui_defs.h"
+#include "GUI/Tools/Chart drawers/QimageZoomer.h"
 
 #include <QColor>
 #include <QImage>
@@ -12,6 +13,9 @@
 #include <QRectF>
 #include <QTimer>
 #include <QWidget>
+
+#include <atomic>
+#include <thread>
 
 using namespace aqua_gui;
 
@@ -26,10 +30,13 @@ class ChartMinimap : public QWidget
 	Q_OBJECT
 public:
 	ChartMinimap(ChartInterface* chart, ChartTiler& tiler, ChartScaleInfo& scale_info);
+	~ChartMinimap();
 
 	void EnableDarkMode(bool is_dark);
 	// Пересчитать размер и положение в правом верхнем углу графика.
 	void Relayout();
+	// Остановить рабочий поток (зовётся до разрушения тайлера графика).
+	void Shutdown();
 
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override;
@@ -42,35 +49,74 @@ protected:
 	void mouseReleaseEvent(QMouseEvent* event) override;
 
 private:
+	// --- геометрия карты ---
 	QRectF ButtonRect() const;
 	QRectF MapRect() const;
-	void ToggleExpanded();
-	void RefreshImage();
-	void EnsureImage();
-	void OnTimer();
-	void DeferredRelayout();
-	void DragTo(const QPoint& pos);
-	void UpdateCursor(const QPoint& pos);
 	HorVerLim<double> MapWorldBounds() const;
 	QPointF MapPointToWorld(const QPoint& pos) const;
+
+	// --- фоновый обзор ---
+	void RequestRefresh();
+	QImage RenderTileOverview(const HorVerLim<double>& world_bounds, const HV_Info<int>& size, const Limits<double>& power_bounds);
+	void OnRenderFinished(const QImage& image, const HorVerLim<double>& world_bounds, const HV_Info<int>& size);
+	void EnsureImage();
+
+	// --- взаимодействие ---
+	void ToggleExpanded();
+	void DragTo(const QPoint& pos);
+	void UpdateCursor(const QPoint& pos);
+
+	// --- отрисовка ---
 	void DrawButton(QPainter& painter) const;
 	void DrawMap(QPainter& painter) const;
 
+	// --- события ---
+	void DeferredRelayout();
+
+	// --- связи ---
 	ChartInterface*			chart_{ nullptr };
 	ChartTiler&				tiler_;
 	ChartScaleInfo&			scale_info_;
-	QTimer					timer_;
-	QTimer					deferred_timer_;	// отложенный refresh после ресайза/разворота
-	QImage					map_image_;
-	HorVerLim<double>		rendered_world_{ { 0., 0. }, { 0., 0. } };
-	HorVerLim<double>		failed_world_{ { 0., 0. }, { 0., 0. } };	// уже пробовали, данных нет - ждём таймер
-	bool					expanded_{ true };
-	bool					relayout_queued_{ false };
-	int						map_w_{ 0 };
-	int						map_h_{ 0 };
 
-	bool					dragging_{ false };
-	double					drag_offset_x_{ 0. };
-	double					drag_offset_y_{ 0. };
-	QColor					panel_bg_, panel_border_, button_bg_, button_border_, glyph_color_, view_border_, view_outline_, view_fill_;
+	// --- геометрия и состояние виджета ---
+	struct Layout
+	{
+		bool	expanded{ true };
+		bool	relayout_queued{ false };
+		int		map_w{ 0 };
+		int		map_h{ 0 };
+	} layout_;
+	struct Drag
+	{
+		bool	active{ false };
+		double	offset_x{ 0. };
+		double	offset_y{ 0. };
+	} drag_;
+	QTimer					refresh_timer_;	// раз в секунду запускает обзор
+	QTimer					resize_timer_;	// дебаунс после ресайза/разворота
+
+	// --- картинка обзора (GUI поток) ---
+	QImage					map_image_;
+	HorVerLim<double>		image_world_{ { 0., 0. }, { 0., 0. } };	// для каких границ посчитана map_image_
+	HorVerLim<double>		empty_world_{ { 0., 0. }, { 0., 0. } };	// границы, где тайл пуст - ждём таймер
+
+	// --- фоновый рендер обзора ---
+	std::thread				worker_;
+	std::atomic<bool>		rendering_{ false };	// поток мини-карты ещё считает
+	bool					stopped_{ false };
+	QimageZoomer			overview_zoomer_;	// только рабочий поток
+	dynamic_qimage			tile_image_;		// только рабочий поток
+
+	// --- палитра ---
+	struct Palette
+	{
+		QColor panel_bg;
+		QColor panel_border;
+		QColor button_bg;
+		QColor button_border;
+		QColor glyph;
+		QColor view_border;
+		QColor view_outline;
+		QColor view_fill;
+	} palette_;
 };

@@ -221,22 +221,3 @@ TileInterface::uptr const & ChartTiler::SpgGetTile() const
 {
 	return tiles_[tile_id_];
 }
-
-QImage ChartTiler::RenderOverview(const HorVerLim<double>& world_bounds, const HV_Info<int>& size)
-{
-	if (size.hor <= 0 || size.vert <= 0 ||
-		!(world_bounds.hor.delta() > 0.) || !(world_bounds.vert.delta() > 0.))
-		return QImage();
-	QImage image(size.hor, size.vert, QImage::Format_ARGB32);
-	if (image.isNull())
-		return image;
-	image.fill(0);
-	{
-		tbb::spin_mutex::scoped_lock tile_locker(presenter_.TileMutex());
-		if (tiles_.empty() || !tiles_[0])
-			return QImage();
-		if (!tiles_[0]->DrawOverview(image, world_bounds, scale_info_.power_bounds_.load()))
-			return QImage();
-	}
-	return image;
-}

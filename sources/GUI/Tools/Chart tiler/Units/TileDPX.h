@@ -13,7 +13,6 @@ public:
 	virtual void UpdateFromTile(const TileInterface* passed_data) override;
 	virtual void UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double>& power_bounds) override;
 	void Reset() override;
-	bool DrawOverview(QImage& image, const HorVerLim<double>& world_bounds, const Limits<double>& power_bounds) const override;
 private:
 	void UpdateDecayInfo();
 	// x_clip: доля спектра, которую разрешено рисовать (дорожка несущей внутри окна)

@@ -47,8 +47,9 @@ QImage QimageZoomer::Prepare(const QImage& base_qimage,
 
 	QImage cropped = base_qimage.copy(crop.hor.low, base_qimage.height() - crop.vert.high, src_width, src_height);
 
-	if (need_max_pooling_ && (double(target_output_size.hor) / cropped.width() < 1.2))
-		return HorMaxPoolingScale(cropped, target_output_size);
+	if (need_max_pooling_ && (double(target_output_size.hor) / cropped.width() < 1.2 ||
+	                          double(target_output_size.vert) / cropped.height() < 1.2))
+		return MaxPoolingScale(cropped, target_output_size);
 
 	return cropped.scaled(target_output_size.hor, target_output_size.vert, Qt::IgnoreAspectRatio,
 	                      fast ? Qt::FastTransformation : Qt::SmoothTransformation);
@@ -118,50 +119,53 @@ void QimageZoomer::Clear()
 	++cache_version_;
 }
 
-QImage QimageZoomer::HorMaxPoolingScale(QImage & base_qimage, HV_Info<int> target)
+QImage QimageZoomer::MaxPoolingScale(const QImage& base_qimage, HV_Info<int> target)
 {
-	// Некорректные размеры – возвращаем пустое изображение
 	if (base_qimage.isNull() || target.hor <= 0 || target.vert <= 0)
 		return QImage();
 
-	// Приводим исходное изображение к формату ARGB32 для единообразного доступа к пикселям
-	QImage src = base_qimage;
-	int src_w = src.width();
-	int src_h = src.height();
+	QImage src = base_qimage.format() == QImage::Format_ARGB32
+		? base_qimage : base_qimage.convertToFormat(QImage::Format_ARGB32);
+	const int src_w = src.width();
+	const int src_h = src.height();
 
-	// Если размеры не изменились, возвращаем копию
 	if (src_w == target.hor && src_h == target.vert)
 		return src.copy();
 
-	// Результирующее изображение (ARGB32)
 	QImage result(target.hor, target.vert, QImage::Format_ARGB32);
 	if (result.isNull())
 		return QImage();
 
-	// Предварительно вычисляем шаги для вертикального отображения (целочисленное деление)
-	// Для каждого y вычисляем исходную строку src_y = (y * src_h) / target_vertical
-
+	// Каждому пикселю цели - ячейка исходника [left, right) x [top, bottom);
+	// при увеличении ячейка вырождается в один пиксель (дублирование).
 	for (int y = 0; y < target.vert; ++y) {
-		int src_y = (y * src_h) / target.vert;               // децимация / дублирование
-		const QRgb* src_line = reinterpret_cast<const QRgb*>(src.constScanLine(src_y));
-		QRgb* dst_line = reinterpret_cast<QRgb*>(result.scanLine(y));
+		int top = (y * src_h) / target.vert;
+		int bottom = ((y + 1) * src_h) / target.vert;
+		if (bottom <= top)
+			bottom = top + 1;
+		top = std::clamp(top, 0, src_h - 1);
+		bottom = std::clamp(bottom, top + 1, src_h);
 
+		QRgb* dst_line = reinterpret_cast<QRgb*>(result.scanLine(y));
 		for (int x = 0; x < target.hor; ++x) {
 			int left = (x * src_w) / target.hor;
 			int right = ((x + 1) * src_w) / target.hor;
-
 			if (right <= left)
 				right = left + 1;
+			left = std::clamp(left, 0, src_w - 1);
+			right = std::clamp(right, left + 1, src_w);
 
 			int max_brightness = -1;
 			QRgb best_pixel = 0;
-
-			for (int i = left; i < right; ++i) {
-				QRgb pixel = src_line[i];
-				int brightness = LUT_HSV_Instance::RgbToDensityFast(pixel);
-				if (brightness > max_brightness) {
-					max_brightness = brightness;
-					best_pixel = pixel;
+			for (int row = top; row < bottom; ++row) {
+				const QRgb* src_line = reinterpret_cast<const QRgb*>(src.constScanLine(row));
+				for (int i = left; i < right; ++i) {
+					const QRgb pixel = src_line[i];
+					const int brightness = LUT_HSV_Instance::RgbToDensityFast(pixel);
+					if (brightness > max_brightness) {
+						max_brightness = brightness;
+						best_pixel = pixel;
+					}
 				}
 			}
 			dst_line[x] = best_pixel;

@@ -164,58 +164,6 @@ void TileDPX::UpdateQimage(dynamic_qimage& dyn_qimage, const Limits<double>& pow
 	}
 }
 
-// Мини-карта: max-pooling сетки плотностей (тонкая дорожка спектра не
-// теряется при уменьшении). Без затухания и пересчёта максимума.
-bool TileDPX::DrawOverview(QImage& image, const HorVerLim<double>& world_bounds, const Limits<double>& /*power_bounds*/) const
-{
-	if (!has_data_)
-		return false;
-	const int out_w = image.width();
-	const int out_h = image.height();
-	const int grid_w = static_cast<int>(data_size_.hor);
-	const int grid_h = static_cast<int>(data_size_.vert);
-	if (out_w <= 0 || out_h <= 0 || grid_w <= 0 || grid_h <= 0 || data_.empty())
-		return false;
-	if (!(world_bounds.hor.delta() > 0.) || !(world_bounds.vert.delta() > 0.))
-		return false;
-	if (!(max_density_ > 0.f))
-		return false;
-	const double hor_delta = world_bounds.hor.delta();
-	const double vert_delta = world_bounds.vert.delta();
-	for (int y = 0; y < out_h; ++y)
-	{
-		const double world_high = world_bounds.vert.high - double(y) / out_h * vert_delta;
-		const double world_low  = world_bounds.vert.high - double(y + 1) / out_h * vert_delta;
-		const double th = val_bounds_.vert.pos(world_high);
-		const double tl = val_bounds_.vert.pos(world_low);
-		if (!(th >= 0. && tl <= 1.))
-			continue;
-		const int row0 = std::clamp(static_cast<int>(std::max(tl, 0.) * grid_h), 0, grid_h - 1);
-		const int row1 = std::clamp(static_cast<int>(std::min(th, 1.) * grid_h), row0, grid_h - 1);
-		argb_t* line = reinterpret_cast<argb_t*>(image.scanLine(y));
-		for (int x = 0; x < out_w; ++x)
-		{
-			const double world_x0 = world_bounds.hor.low + double(x) / out_w * hor_delta;
-			const double world_x1 = world_bounds.hor.low + double(x + 1) / out_w * hor_delta;
-			const double c0p = val_bounds_.hor.pos(world_x0);
-			const double c1p = val_bounds_.hor.pos(world_x1);
-			if (!(c1p >= 0. && c0p <= 1.))
-				continue;
-			const int col0 = std::clamp(static_cast<int>(std::max(c0p, 0.) * grid_w), 0, grid_w - 1);
-			const int col1 = std::clamp(static_cast<int>(std::min(c1p, 1.) * grid_w), col0, grid_w - 1);
-			double peak = 0.;
-			for (int row = row0; row <= row1; ++row)
-			{
-				const float* src = &data_[row * grid_w];
-				for (int col = col0; col <= col1; ++col)
-					peak = std::max(peak, static_cast<double>(src[col]));
-			}
-			line[x] = GetNormColor(peak);
-		}
-	}
-	return true;
-}
-
 void TileDPX::Reset()
 {
 	data_.clear();

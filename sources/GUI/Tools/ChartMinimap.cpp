@@ -24,6 +24,7 @@ namespace
 	constexpr int kBtnSize = 18;         // кнопка сворачивания слева от карты
 	constexpr int kBtnGap = 4;
 	constexpr int kRefreshMs = 1000;     // картинка обновляется раз в секунду
+	constexpr int kResizeDebounceMs = 120;
 
 	// Сдвинуть окно вида (размер не меняется) к центру center в пределах world.
 	Limits<double> ShiftCenter(const Limits<double>& view, double center, const Limits<double>& world)
@@ -63,7 +64,25 @@ namespace
 			out_hi = mid + min_side / 2.;
 		}
 	}
+
+	// Прямоугольник текущего вида в пикселях карты. Рамка вида не сливается с
+	// рамкой карты: держим её на 1 px внутри.
+	QRectF ViewRectInMap(const QRectF& map_rect, const HorVerLim<double>& world, const HorVerLim<double>& view)
+	{
+		const double x0 = map_rect.left() + (view.hor.low  - world.hor.low) / world.hor.delta() * map_rect.width();
+		const double x1 = map_rect.left() + (view.hor.high - world.hor.low) / world.hor.delta() * map_rect.width();
+		const double y0 = map_rect.top()  + (world.vert.high - view.vert.high) / world.vert.delta() * map_rect.height();
+		const double y1 = map_rect.top()  + (world.vert.high - view.vert.low)  / world.vert.delta() * map_rect.height();
+		double left = 0., right = 0., top = 0., bottom = 0.;
+		FitViewInterval(x0, x1, map_rect.left() + 1., map_rect.right() - 1., 5., left, right);
+		FitViewInterval(y0, y1, map_rect.top() + 1., map_rect.bottom() - 1., 5., top, bottom);
+		return QRectF(left, top, right - left, bottom - top);
+	}
 }
+
+// =====================================================================
+// Жизненный цикл, настройка, раскладка
+// =====================================================================
 
 ChartMinimap::ChartMinimap(ChartInterface* chart, ChartTiler& tiler, ChartScaleInfo& scale_info)
 	: QWidget(chart), chart_(chart), tiler_(tiler), scale_info_(scale_info)
@@ -74,11 +93,11 @@ ChartMinimap::ChartMinimap(ChartInterface* chart, ChartTiler& tiler, ChartScaleI
 	setStyleSheet(QStringLiteral("background: transparent; border: none;"));
 	setMouseTracking(true);
 	setFocusPolicy(Qt::NoFocus);
-	timer_.setInterval(kRefreshMs);
-	connect(&timer_, &QTimer::timeout, this, &ChartMinimap::OnTimer);
-	deferred_timer_.setSingleShot(true);
-	deferred_timer_.setInterval(120);
-	connect(&deferred_timer_, &QTimer::timeout, this, &ChartMinimap::OnTimer);
+	refresh_timer_.setInterval(kRefreshMs);
+	connect(&refresh_timer_, &QTimer::timeout, this, &ChartMinimap::RequestRefresh);
+	resize_timer_.setSingleShot(true);
+	resize_timer_.setInterval(kResizeDebounceMs);
+	connect(&resize_timer_, &QTimer::timeout, this, &ChartMinimap::RequestRefresh);
 	if (chart_)
 	{
 		chart_->installEventFilter(this);
@@ -92,31 +111,46 @@ ChartMinimap::ChartMinimap(ChartInterface* chart, ChartTiler& tiler, ChartScaleI
 	else
 		EnableDarkMode(true);
 	Relayout();
+	overview_zoomer_.EnableMaxPoolingMode(true);
+}
+
+ChartMinimap::~ChartMinimap()
+{
+	Shutdown();
+}
+
+void ChartMinimap::Shutdown()
+{
+	stopped_ = true;
+	refresh_timer_.stop();
+	resize_timer_.stop();
+	if (worker_.joinable())
+		worker_.join();
 }
 
 void ChartMinimap::EnableDarkMode(bool is_dark)
 {
 	// Фон карты всегда тёмный: палитра данных (белые пики) должна читаться
 	// в обеих темах, как на мини-картинке прибора.
-	panel_bg_ = QColor(14, 15, 20, 225);
-	view_outline_ = QColor(0, 0, 0, 220);
+	palette_.panel_bg = QColor(14, 15, 20, 225);
+	palette_.view_outline = QColor(0, 0, 0, 220);
 	if (is_dark)
 	{
-		panel_border_  = QColor(160, 160, 160, 170);
-		button_bg_     = QColor(32, 32, 36, 220);
-		button_border_ = QColor(170, 170, 170, 190);
-		glyph_color_   = QColor(235, 235, 235, 240);
-		view_border_   = QColor(255, 255, 255, 235);
-		view_fill_     = QColor(255, 255, 255, 45);
+		palette_.panel_border  = QColor(160, 160, 160, 170);
+		palette_.button_bg     = QColor(32, 32, 36, 220);
+		palette_.button_border = QColor(170, 170, 170, 190);
+		palette_.glyph         = QColor(235, 235, 235, 240);
+		palette_.view_border   = QColor(255, 255, 255, 235);
+		palette_.view_fill     = QColor(255, 255, 255, 45);
 	}
 	else
 	{
-		panel_border_  = QColor(90, 110, 130, 180);
-		button_bg_     = QColor(255, 255, 255, 230);
-		button_border_ = QColor(70, 95, 120, 200);
-		glyph_color_   = QColor(30, 45, 60, 240);
-		view_border_   = QColor(255, 159, 67, 255);
-		view_fill_     = QColor(255, 159, 67, 70);
+		palette_.panel_border  = QColor(90, 110, 130, 180);
+		palette_.button_bg     = QColor(255, 255, 255, 230);
+		palette_.button_border = QColor(70, 95, 120, 200);
+		palette_.glyph         = QColor(30, 45, 60, 240);
+		palette_.view_border   = QColor(255, 159, 67, 255);
+		palette_.view_fill     = QColor(255, 159, 67, 70);
 	}
 	update();
 }
@@ -124,48 +158,95 @@ void ChartMinimap::EnableDarkMode(bool is_dark)
 void ChartMinimap::Relayout()
 {
 	const auto& px = scale_info_.pix_info_.chart_size_px;
-	map_w_ = kMapWidth;
-	map_h_ = 80;
+	layout_.map_w = kMapWidth;
+	layout_.map_h = 80;
 	if (px.hor > 0 && px.vert > 0)
 	{
-		map_w_ = std::clamp(int(std::lround(px.hor * 0.20)), kMapMinWidth, kMapWidth);
-		map_h_ = std::clamp(int(std::lround(double(map_w_) * px.vert / px.hor)), kMapMinHeight, kMapMaxHeight);
+		layout_.map_w = std::clamp(int(std::lround(px.hor * 0.20)), kMapMinWidth, kMapWidth);
+		layout_.map_h = std::clamp(int(std::lround(double(layout_.map_w) * px.vert / px.hor)), kMapMinHeight, kMapMaxHeight);
 	}
-	const int w = expanded_ ? kBtnSize + kBtnGap + map_w_ : kBtnSize;
-	const int h = expanded_ ? map_h_ : kBtnSize;
+	const int w = layout_.expanded ? kBtnSize + kBtnGap + layout_.map_w : kBtnSize;
+	const int h = layout_.expanded ? layout_.map_h : kBtnSize;
 	const bool size_changed = (w != width() || h != height());
 	if (size_changed)
 		setFixedSize(w, h);
 	move(std::max(0, px.hor - w - kEdgePad), kEdgePad);
 	raise();
-	if (expanded_ && isVisible() && size_changed)
+	if (layout_.expanded && isVisible() && size_changed)
 	{
 		// старую картинку растягиваем до нового размера; пересчёт - без спешки,
 		// чтобы не тормозить перетаскивание рамки окна
-		deferred_timer_.start();
+		resize_timer_.start();
 	}
 	update();
 }
 
-void ChartMinimap::RefreshImage()
+// =====================================================================
+// Фоновый обзор: запрос (GUI) -> расчёт (рабочий поток) -> результат (GUI)
+// =====================================================================
+
+// Раз в секунду (или при смене границ/размера) запускает один фоновый поток:
+// штатный UpdateQimage базового тайла + кроп/масштаб через QimageZoomer.
+void ChartMinimap::RequestRefresh()
 {
-	if (!expanded_ || !isVisible() || !chart_)
+	if (stopped_ || !layout_.expanded || !isVisible() || !chart_)
 		return;
 	const HorVerLim<double> world = MapWorldBounds();
-	if (!(world.hor.delta() > 0.) || !(world.vert.delta() > 0.) || map_w_ <= 0 || map_h_ <= 0)
+	if (!(world.hor.delta() > 0.) || !(world.vert.delta() > 0.) || layout_.map_w <= 0 || layout_.map_h <= 0)
 		return;
-	deferred_timer_.stop();
-	const QImage fresh = tiler_.RenderOverview(world, { map_w_, map_h_ });
-	if (fresh.isNull())
+	if (rendering_.load())
+		return; // прошлый обзор ещё считается - GUI не ждём, таймер повторит позже
+	resize_timer_.stop();
+	if (worker_.joinable())
+		worker_.join(); // поток уже закончил (rendering_ == false) - join мгновенный
+	const HV_Info<int> size{ layout_.map_w, layout_.map_h };
+	const Limits<double> power = scale_info_.power_bounds_.load();
+	rendering_ = true;
+	worker_ = std::thread([this, world, size, power]() {
+		const QImage image = RenderTileOverview(world, size, power);
+		QMetaObject::invokeMethod(this, [this, image, world, size]() { OnRenderFinished(image, world, size); }, Qt::QueuedConnection);
+		rendering_ = false;
+	});
+}
+
+QImage ChartMinimap::RenderTileOverview(const HorVerLim<double>& world_bounds, const HV_Info<int>& size, const Limits<double>& power_bounds)
+{
+	HorVerLim<double> tile_bounds{ { 0., 0. }, { 0., 0. } };
 	{
-		// Актуальных данных в базовом тайле пока нет (например, после смены FFT
-		// в зумленном тайле) - старую карту не сбрасываем, ждём данных.
-		failed_world_ = world;
+		tbb::spin_mutex::scoped_lock tile_locker(tiler_.DataMutex());
+		const TileInterface::uptr& tile = tiler_.BaseGetTile();
+		if (!tile)
+			return QImage();
+		const auto need_size = tile->GetImageSize();
+		tile_bounds = tile->GetValBounds();
+		if (need_size.hor == 0 || need_size.vert == 0 ||
+			!(tile_bounds.hor.delta() > 0.) || !(tile_bounds.vert.delta() > 0.))
+			return QImage();
+		if (tile_image_.size != need_size)
+		{
+			tile_image_.data.resize(need_size.hor * need_size.vert);
+			tile_image_.qimage = QImage((uint8_t*)tile_image_.data.data(), need_size.hor, need_size.vert, QImage::Format::Format_ARGB32);
+			tile_image_.size = need_size;
+		}
+		tile->UpdateQimage(tile_image_, power_bounds);
+	}
+	return overview_zoomer_.Prepare(tile_image_.qimage, tile_bounds, world_bounds, size, false);
+}
+
+void ChartMinimap::OnRenderFinished(const QImage& image, const HorVerLim<double>& world_bounds, const HV_Info<int>& size)
+{
+	if (stopped_)
+		return;
+	if (image.isNull())
+	{
+		empty_world_ = world_bounds;
 		return;
 	}
-	failed_world_ = HorVerLim<double>{ { 0., 0. }, { 0., 0. } };
-	map_image_ = fresh;
-	rendered_world_ = world;
+	if (size.hor != layout_.map_w || size.vert != layout_.map_h || !(world_bounds == MapWorldBounds()))
+		return;
+	empty_world_ = HorVerLim<double>{ { 0., 0. }, { 0., 0. } };
+	map_image_ = image;
+	image_world_ = world_bounds;
 	update();
 }
 
@@ -173,37 +254,23 @@ void ChartMinimap::RefreshImage()
 // но не на каждый ресайз - его закрывает отложенный таймер.
 void ChartMinimap::EnsureImage()
 {
-	if (!expanded_)
+	if (!layout_.expanded)
 		return;
 	const HorVerLim<double> world = MapWorldBounds();
 	if (!(world.hor.delta() > 0.) || !(world.vert.delta() > 0.))
 		return;
-	if (map_image_.isNull() || !(rendered_world_ == world))
+	if (map_image_.isNull() || !(image_world_ == world))
 	{
-		if (isVisible() && !(failed_world_ == world))
-			RefreshImage();
+		if (isVisible() && !(empty_world_ == world))
+			RequestRefresh();
 		else
 			update();
 	}
 }
 
-void ChartMinimap::OnTimer()
-{
-	RefreshImage();
-}
-
-void ChartMinimap::ToggleExpanded()
-{
-	expanded_ = !expanded_;
-	if (expanded_)
-		timer_.start();
-	else
-	{
-		timer_.stop();
-		deferred_timer_.stop();
-	}
-	Relayout();
-}
+// =====================================================================
+// Геометрия карты
+// =====================================================================
 
 QRectF ChartMinimap::ButtonRect() const
 {
@@ -212,7 +279,7 @@ QRectF ChartMinimap::ButtonRect() const
 
 QRectF ChartMinimap::MapRect() const
 {
-	return expanded_ ? QRectF(kBtnSize + kBtnGap, 0, map_w_, map_h_) : QRectF();
+	return layout_.expanded ? QRectF(kBtnSize + kBtnGap, 0, layout_.map_w, layout_.map_h) : QRectF();
 }
 
 HorVerLim<double> ChartMinimap::MapWorldBounds() const
@@ -244,6 +311,23 @@ QPointF ChartMinimap::MapPointToWorld(const QPoint& pos) const
 		world.vert.high - y / rect.height() * world.vert.delta());
 }
 
+// =====================================================================
+// Взаимодействие
+// =====================================================================
+
+void ChartMinimap::ToggleExpanded()
+{
+	layout_.expanded = !layout_.expanded;
+	if (layout_.expanded)
+		refresh_timer_.start();
+	else
+	{
+		refresh_timer_.stop();
+		resize_timer_.stop();
+	}
+	Relayout();
+}
+
 void ChartMinimap::DragTo(const QPoint& pos)
 {
 	if (!chart_)
@@ -260,8 +344,8 @@ void ChartMinimap::DragTo(const QPoint& pos)
 	const Limits<double> hor_limits  = (cur.hor.delta()  <= world.hor.delta())  ? world.hor  : base.hor;
 	const Limits<double> vert_limits = (cur.vert.delta() <= world.vert.delta()) ? world.vert : base.vert;
 	HorVerLim<double> next = cur;
-	next.hor  = ShiftCenter(cur.hor,  point.x() + drag_offset_x_, hor_limits);
-	next.vert = ShiftCenter(cur.vert, point.y() + drag_offset_y_, vert_limits);
+	next.hor  = ShiftCenter(cur.hor,  point.x() + drag_.offset_x, hor_limits);
+	next.vert = ShiftCenter(cur.vert, point.y() + drag_.offset_y, vert_limits);
 	if (next.hor == cur.hor && next.vert == cur.vert)
 		return;
 	const Limits<double> freq_before = chart_->GetFreqViewBoundsMhz();
@@ -275,11 +359,11 @@ void ChartMinimap::DragTo(const QPoint& pos)
 
 void ChartMinimap::UpdateCursor(const QPoint& pos)
 {
-	if (dragging_)
+	if (drag_.active)
 		setCursor(Qt::ClosedHandCursor);
 	else if (ButtonRect().contains(pos))
 		setCursor(Qt::PointingHandCursor);
-	else if (expanded_ && MapRect().contains(pos))
+	else if (layout_.expanded && MapRect().contains(pos))
 		setCursor(Qt::OpenHandCursor);
 	else
 		setCursor(Qt::ArrowCursor);
@@ -297,15 +381,15 @@ void ChartMinimap::mousePressEvent(QMouseEvent* event)
 		ToggleExpanded();
 		return;
 	}
-	if (expanded_ && MapRect().contains(event->pos()) && chart_)
+	if (layout_.expanded && MapRect().contains(event->pos()) && chart_)
 	{
 		chart_->setFocus();
 		const HorVerLim<double> view = scale_info_.val_info_.view_bounds;
 		const QPointF point = MapPointToWorld(event->pos());
 		const bool inside_view = view.hor.has_inside(point.x()) && view.vert.has_inside(point.y());
-		drag_offset_x_ = inside_view ? view.hor.mid() - point.x() : 0.;
-		drag_offset_y_ = inside_view ? view.vert.mid() - point.y() : 0.;
-		dragging_ = true;
+		drag_.offset_x = inside_view ? view.hor.mid() - point.x() : 0.;
+		drag_.offset_y = inside_view ? view.vert.mid() - point.y() : 0.;
+		drag_.active = true;
 		setCursor(Qt::ClosedHandCursor);
 		DragTo(event->pos());
 		return;
@@ -315,7 +399,7 @@ void ChartMinimap::mousePressEvent(QMouseEvent* event)
 
 void ChartMinimap::mouseMoveEvent(QMouseEvent* event)
 {
-	if (dragging_)
+	if (drag_.active)
 	{
 		DragTo(event->pos());
 		return;
@@ -326,92 +410,35 @@ void ChartMinimap::mouseMoveEvent(QMouseEvent* event)
 
 void ChartMinimap::mouseReleaseEvent(QMouseEvent* event)
 {
-	if (event->button() == Qt::LeftButton && dragging_)
+	if (event->button() == Qt::LeftButton && drag_.active)
 	{
 		DragTo(event->pos());
-		dragging_ = false;
+		drag_.active = false;
 	}
 	UpdateCursor(event->pos());
 	QWidget::mouseReleaseEvent(event);
 }
 
-bool ChartMinimap::eventFilter(QObject* watched, QEvent* event)
-{
-	if (watched == chart_)
-	{
-		if (event->type() == QEvent::Resize)
-		{
-			if (!relayout_queued_)
-			{
-				relayout_queued_ = true;
-				QTimer::singleShot(0, this, &ChartMinimap::DeferredRelayout);
-			}
-		}
-		else if (event->type() == QEvent::Paint)
-		{
-			EnsureImage();
-			update();
-		}
-	}
-	return QWidget::eventFilter(watched, event);
-}
-
-void ChartMinimap::DeferredRelayout()
-{
-	relayout_queued_ = false;
-	Relayout();
-}
-
-bool ChartMinimap::event(QEvent* event)
-{
-	if (event && event->type() == QEvent::ToolTip)
-	{
-		auto* help = static_cast<QHelpEvent*>(event);
-		if (ButtonRect().contains(help->pos()))
-		{
-			QToolTip::showText(help->globalPos(), expanded_ ? QStringLiteral("collapse mini-map") : QStringLiteral("expand mini-map"), this, ButtonRect().toRect());
-			return true;
-		}
-		QToolTip::hideText();
-	}
-	return QWidget::event(event);
-}
-
-void ChartMinimap::showEvent(QShowEvent* event)
-{
-	QWidget::showEvent(event);
-	if (expanded_)
-	{
-		timer_.start();
-		deferred_timer_.stop();
-		Relayout();
-		RefreshImage();
-	}
-}
-
-void ChartMinimap::hideEvent(QHideEvent* event)
-{
-	timer_.stop();
-	deferred_timer_.stop();
-	QWidget::hideEvent(event);
-}
+// =====================================================================
+// Отрисовка
+// =====================================================================
 
 void ChartMinimap::DrawButton(QPainter& painter) const
 {
 	const QRectF rect = ButtonRect().adjusted(0.5, 0.5, -0.5, -0.5);
 	painter.save();
-	painter.setPen(QPen(button_border_, 1.));
-	painter.setBrush(button_bg_);
+	painter.setPen(QPen(palette_.button_border, 1.));
+	painter.setBrush(palette_.button_bg);
 	painter.drawRoundedRect(rect, 4., 4.);
 
 	// Шеврон: вправо (свернуть) / влево (развернуть)
 	const QPointF center = rect.center();
-	const double dx = expanded_ ? 1.5 : -1.5;
+	const double dx = layout_.expanded ? 1.5 : -1.5;
 	QPainterPath path;
 	path.moveTo(center.x() - dx, center.y() - 3.5);
 	path.lineTo(center.x() + dx, center.y());
 	path.lineTo(center.x() - dx, center.y() + 3.5);
-	QPen glyph_pen(glyph_color_, 1.6);
+	QPen glyph_pen(palette_.glyph, 1.6);
 	glyph_pen.setCapStyle(Qt::RoundCap);
 	glyph_pen.setJoinStyle(Qt::RoundJoin);
 	painter.setPen(glyph_pen);
@@ -430,39 +457,30 @@ void ChartMinimap::DrawMap(QPainter& painter) const
 	clip.addRoundedRect(rect, 5., 5.);
 	painter.save();
 	painter.setClipPath(clip);
-	painter.fillRect(rect, panel_bg_);
+	painter.fillRect(rect, palette_.panel_bg);
 	if (!map_image_.isNull())
 		painter.drawImage(rect, map_image_);
 
 	if (chart_)
 	{
 		const HorVerLim<double> world = MapWorldBounds();
-		const auto& view = scale_info_.val_info_.view_bounds;
 		if (world.hor.delta() > 0. && world.vert.delta() > 0. &&
 			std::isfinite(world.hor.delta()) && std::isfinite(world.vert.delta()))
 		{
-			const double x0 = rect.left() + (view.hor.low  - world.hor.low) / world.hor.delta() * rect.width();
-			const double x1 = rect.left() + (view.hor.high - world.hor.low) / world.hor.delta() * rect.width();
-			const double y0 = rect.top()  + (world.vert.high - view.vert.high) / world.vert.delta() * rect.height();
-			const double y1 = rect.top()  + (world.vert.high - view.vert.low)  / world.vert.delta() * rect.height();
-			// Рамка вида не сливается с рамкой карты: держим её на 1 px внутри.
-			double left = 0., right = 0., top = 0., bottom = 0.;
-			FitViewInterval(x0, x1, rect.left() + 1., rect.right() - 1., 5., left, right);
-			FitViewInterval(y0, y1, rect.top() + 1., rect.bottom() - 1., 5., top, bottom);
-			const QRectF view_rect(left, top, right - left, bottom - top);
-			painter.fillRect(view_rect, view_fill_);
+			const QRectF view_rect = ViewRectInMap(rect, world, scale_info_.val_info_.view_bounds);
+			painter.fillRect(view_rect, palette_.view_fill);
 			painter.setBrush(Qt::NoBrush);
 			// тёмный контур + светлая/цветная рамка: видна и на белых пиках, и на тёмном фоне
-			painter.setPen(QPen(view_outline_, 2.6));
+			painter.setPen(QPen(palette_.view_outline, 2.6));
 			painter.drawRect(view_rect);
-			painter.setPen(QPen(view_border_, 1.2));
+			painter.setPen(QPen(palette_.view_border, 1.2));
 			painter.drawRect(view_rect);
 		}
 	}
 	painter.restore();
 
 	painter.save();
-	painter.setPen(QPen(panel_border_, 1.));
+	painter.setPen(QPen(palette_.panel_border, 1.));
 	painter.setBrush(Qt::NoBrush);
 	painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 5., 5.);
 	painter.restore();
@@ -470,11 +488,76 @@ void ChartMinimap::DrawMap(QPainter& painter) const
 
 void ChartMinimap::paintEvent(QPaintEvent* /*event*/)
 {
-	if (expanded_)
+	if (layout_.expanded)
 		EnsureImage();
 	QPainter painter(this);
 	painter.setRenderHint(QPainter::Antialiasing, true);
-	if (expanded_)
+	if (layout_.expanded)
 		DrawMap(painter);
 	DrawButton(painter);
+}
+
+// =====================================================================
+// События
+// =====================================================================
+
+bool ChartMinimap::eventFilter(QObject* watched, QEvent* event)
+{
+	if (watched == chart_)
+	{
+		if (event->type() == QEvent::Resize)
+		{
+			if (!layout_.relayout_queued)
+			{
+				layout_.relayout_queued = true;
+				QTimer::singleShot(0, this, &ChartMinimap::DeferredRelayout);
+			}
+		}
+		else if (event->type() == QEvent::Paint)
+		{
+			EnsureImage();
+			update();
+		}
+	}
+	return QWidget::eventFilter(watched, event);
+}
+
+void ChartMinimap::DeferredRelayout()
+{
+	layout_.relayout_queued = false;
+	Relayout();
+}
+
+bool ChartMinimap::event(QEvent* event)
+{
+	if (event && event->type() == QEvent::ToolTip)
+	{
+		auto* help = static_cast<QHelpEvent*>(event);
+		if (ButtonRect().contains(help->pos()))
+		{
+			QToolTip::showText(help->globalPos(), layout_.expanded ? QStringLiteral("collapse mini-map") : QStringLiteral("expand mini-map"), this, ButtonRect().toRect());
+			return true;
+		}
+		QToolTip::hideText();
+	}
+	return QWidget::event(event);
+}
+
+void ChartMinimap::showEvent(QShowEvent* event)
+{
+	QWidget::showEvent(event);
+	if (layout_.expanded)
+	{
+		refresh_timer_.start();
+		resize_timer_.stop();
+		Relayout();
+		RequestRefresh();
+	}
+}
+
+void ChartMinimap::hideEvent(QHideEvent* event)
+{
+	refresh_timer_.stop();
+	resize_timer_.stop();
+	QWidget::hideEvent(event);
 }

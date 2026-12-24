@@ -66,7 +66,8 @@ public:
 	bool HasImage() const;
 	void Clear();
 
-	static QImage HorMaxPoolingScale(QImage& base_qimage, HV_Info<int> target_output_size);
+	// 2D max-pooling: ярчайший пиксель в ячейке исходника для каждого пикселя цели.
+	static QImage MaxPoolingScale(const QImage& base_qimage, HV_Info<int> target_output_size);
 
 protected:
 	// Пиксельные границы кропа: мировые диапазоны -> индексы базовой картинки.

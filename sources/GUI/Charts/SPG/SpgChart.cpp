@@ -2,6 +2,7 @@
 #include "SpgChart.h"
 
 #include "GUI/Tools/RangePanel.h"
+#include "GUI/Tools/ChartMinimap.h"
 
 #include <qshortcut.h>
 
@@ -35,6 +36,8 @@ ChartSPG::ChartSPG(QWidget * parrent, std::shared_ptr<SelectionHolder> selection
 
 ChartSPG::~ChartSPG()
 {
+	if (minimap_)
+		minimap_->Shutdown();
 	AQUA_LOG_DEBUG(gui) << "ChartSPG Destroyed...";
 }
 

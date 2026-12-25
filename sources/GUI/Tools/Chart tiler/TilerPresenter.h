@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 #include <thread>
 
 using namespace aqua_gui;
@@ -73,4 +74,8 @@ private:
 
 	std::thread				render_thread_;
 	std::atomic<bool>		rendering_{ false };
+	// StartRender/Request может прийти из потока-источника данных (Refresh),
+	// а WaitIdle/Reset/Present - из GUI. Без замка один поток мог заменить
+	// render_thread_, пока другой уже вызывает join -> std::system_error.
+	mutable std::mutex		render_mutex_;
 };

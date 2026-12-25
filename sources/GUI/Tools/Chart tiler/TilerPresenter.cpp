@@ -51,6 +51,7 @@ bool TilerPresenter::CachedView(HorVerLim<double>& view) const
 // и очереди - пока прошлый кадр считается, новый просто закажется следующим тиком.
 void TilerPresenter::StartRender(const Frame& frame)
 {
+	std::lock_guard<std::mutex> lock(render_mutex_);
 	if (rendering_.load())
 		return;
 	if (render_thread_.joinable())
@@ -64,6 +65,7 @@ void TilerPresenter::StartRender(const Frame& frame)
 
 void TilerPresenter::WaitIdle()
 {
+	std::lock_guard<std::mutex> lock(render_mutex_);
 	if (render_thread_.joinable())
 		render_thread_.join();
 }

@@ -16,6 +16,7 @@
 #include "GUI/External/Window/image_shower.h"
 #include "Utilities/qt_utility.h"
 #include "Utilities/ThemeManager.h"
+#include "Utilities/ImageQualityManager.h"
 #include "Utilities/StatusCenter.h"
 #include "Utilities/Logger.h"
 #include "Arks/Interfaces/ark_interface.h"
@@ -42,6 +43,7 @@ MainAquaWindow::MainAquaWindow(QWidget* parent, const QString& file_path)
     // `this` makes ThemeManager drop the listener when this window is destroyed.
     aqua::ThemeManager::instance().addListener(this, [this](aqua::Theme) { RefreshTabIcons(); });
     aqua::ThemeManager::instance().applySaved();
+    aqua::ImageQualityManager::instance().applySaved();
 
     connect(ui.main_tab_widget, &QTabWidget::currentChanged, this, [this](int) {
         ApplyTabState();

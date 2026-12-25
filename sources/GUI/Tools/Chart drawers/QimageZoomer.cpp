@@ -12,8 +12,7 @@ void QimageZoomer::EnableMaxPoolingMode(bool do_enable)
 }
 
 // Качественный кэш лучше чернового, поэтому черновой запрос его не пересобирает.
-bool QimageZoomer::NeedPrepare(const HorVerLim<double>& full_value_bounds,
-                               const HorVerLim<double>& target_value_bounds,
+bool QimageZoomer::NeedPrepare(const HorVerLim<double>& target_value_bounds,
                                const HV_Info<int>& target_output_size,
                                bool fast) const
 {
@@ -24,8 +23,7 @@ bool QimageZoomer::NeedPrepare(const HorVerLim<double>& full_value_bounds,
 		return true;
 	if (!cached_fast_ && fast)
 		return false;
-	return !(cached_full_ == full_value_bounds &&
-	         cached_view_ == target_value_bounds &&
+	return !(cached_view_ == target_value_bounds &&
 	         cached_size_ == target_output_size);
 }
 
@@ -56,14 +54,12 @@ QImage QimageZoomer::Prepare(const QImage& base_qimage,
 }
 
 void QimageZoomer::Publish(QImage prepared,
-                           const HorVerLim<double>& full_value_bounds,
                            const HorVerLim<double>& target_value_bounds,
                            const HV_Info<int>& target_output_size,
                            bool fast)
 {
 	tbb::spin_mutex::scoped_lock scoped_locker(cache_mutex_);
 	cached_image_.swap(prepared); //обмен без копирования; старый кадр умрёт уже вне замка
-	cached_full_  = full_value_bounds;
 	cached_view_  = target_value_bounds;
 	cached_size_  = target_output_size;
 	cached_fast_  = fast;
@@ -84,30 +80,36 @@ void QimageZoomer::Refresh(const QImage& base_qimage,
                            bool fast)
 {
 	Publish(Prepare(base_qimage, full_value_bounds, target_value_bounds, target_output_size, fast),
-		full_value_bounds, target_value_bounds, target_output_size, fast);
+		target_value_bounds, target_output_size, fast);
 }
 
 const QPixmap& QimageZoomer::TakePixmap()
 {
 	QImage image;
 	uint64_t version = 0;
+	HorVerLim<double> view;
 	{
 		tbb::spin_mutex::scoped_lock scoped_locker(cache_mutex_);
 		if (cache_version_ == pixmap_version_)
 			return cached_pixmap_;
 		image   = cached_image_;
 		version = cache_version_;
+		view    = cached_view_;
 	}
 
 	cached_pixmap_ = image.isNull() ? QPixmap() : QPixmap::fromImage(image);
+	pixmap_view_ = view;
+	pixmap_has_view_ = !cached_pixmap_.isNull();
 	pixmap_version_ = version;
 	return cached_pixmap_;
 }
 
-bool QimageZoomer::HasImage() const
+bool QimageZoomer::CachedPixmapView(HorVerLim<double>& view) const
 {
-	tbb::spin_mutex::scoped_lock scoped_locker(cache_mutex_);
-	return !cached_image_.isNull();
+	if (!pixmap_has_view_ || cached_pixmap_.isNull())
+		return false;
+	view = pixmap_view_;
+	return true;
 }
 
 void QimageZoomer::Clear()

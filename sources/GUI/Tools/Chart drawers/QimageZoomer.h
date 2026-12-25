@@ -28,8 +28,7 @@ public:
 
 	// Нужно ли пересобрать кэш под этот вид. fast=true (черновой кадр) не
 	// пересобирает уже готовый качественный кэш.
-	bool NeedPrepare(const HorVerLim<double>& full_value_bounds,
-	                 const HorVerLim<double>& target_value_bounds,
+	bool NeedPrepare(const HorVerLim<double>& target_value_bounds,
 	                 const HV_Info<int>& target_output_size,
 	                 bool fast) const;
 
@@ -44,7 +43,6 @@ public:
 	// Опубликовать готовый кадр в кэш: под spin_mutex только обмен, поэтому GUI
 	// поток продолжает забирать прошлый кадр, пока считается новый.
 	void Publish(QImage prepared,
-	             const HorVerLim<double>& full_value_bounds,
 	             const HorVerLim<double>& target_value_bounds,
 	             const HV_Info<int>& target_output_size,
 	             bool fast);
@@ -62,8 +60,9 @@ public:
 
 	// Забрать кэш картинкой (GUI поток).
 	const QPixmap& TakePixmap();
+	// Вид, для которого подготовлен текущий cached_pixmap_ (GUI поток).
+	bool CachedPixmapView(HorVerLim<double>& view) const;
 
-	bool HasImage() const;
 	void Clear();
 
 	// 2D max-pooling: ярчайший пиксель в ячейке исходника для каждого пикселя цели.
@@ -78,7 +77,6 @@ protected:
 private:
 	mutable tbb::spin_mutex	cache_mutex_;	// кэш кадра: пишет отрисовка, читает GUI
 	QImage					cached_image_;
-	HorVerLim<double>		cached_full_{ { 0., 0. }, { 0., 0. } };
 	HorVerLim<double>		cached_view_{ { 0., 0. }, { 0., 0. } };
 	HV_Info<int>			cached_size_{ 0, 0 };
 	bool					cached_fast_{ false };
@@ -86,6 +84,8 @@ private:
 	uint64_t				cache_version_{ 0 };
 
 	QPixmap					cached_pixmap_;	// только GUI поток
+	HorVerLim<double>		pixmap_view_{ { 0., 0. }, { 0., 0. } };
+	bool					pixmap_has_view_{ false };
 	uint64_t				pixmap_version_{ 0 };
 	bool					need_max_pooling_{ false };
 };

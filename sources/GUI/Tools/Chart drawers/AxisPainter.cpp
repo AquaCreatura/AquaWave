@@ -11,6 +11,54 @@
 using namespace aqua_gui;
 constexpr int hatch_size_px_c_expr  =  10;
 
+namespace
+{
+struct AxisGridJob
+{
+    int widget_w{ 0 };
+    int widget_h{ 0 };
+    int chart_w{ 0 };
+    int chart_h{ 0 };
+    QColor grad_start;
+    QColor grad_end;
+    QColor grid_color;
+    QColor frame_color;
+    std::vector<int> hor_px;
+    std::vector<int> vert_px;
+};
+
+void RenderAxisGridImage(const AxisGridJob& job, QImage& image)
+{
+    image = QImage(job.widget_w, job.widget_h, QImage::Format_ARGB32_Premultiplied);
+    if (image.isNull())
+        return;
+    image.fill(Qt::transparent);
+
+    QPainter p(&image);
+    QLinearGradient strange_grad(0, 0, job.widget_w, job.widget_h);
+    strange_grad.setColorAt(0, job.grad_start);
+    strange_grad.setColorAt(1, job.grad_end);
+    QPainterPath polyg;
+    polyg.moveTo(0, job.widget_h);
+    polyg.lineTo(0, job.chart_h);
+    polyg.lineTo(job.chart_w, job.chart_h);
+    polyg.lineTo(job.chart_w, 0);
+    polyg.lineTo(job.widget_w, 0);
+    polyg.lineTo(job.widget_w, job.widget_h);
+    polyg.lineTo(0, job.widget_h);
+    p.fillPath(polyg, strange_grad);
+
+    for (int x : job.hor_px)
+        p.fillRect(QRect(x, 0, 1, job.chart_h), job.grid_color);
+    for (int px : job.vert_px)
+    {
+        const int y = job.chart_h - px;
+        p.fillRect(QRect(0, y, job.chart_w, 1), job.grid_color);
+    }
+    p.fillRect(QRect(0, job.chart_h - 1, job.chart_w + 2, 3), job.frame_color);
+    p.fillRect(QRect(job.chart_w - 1, 0, 3, job.chart_h + 2), job.frame_color);
+}
+} // namespace
 
 AxisManager::AxisManager(const ChartScaleInfo & base_scale_info):
 scale_info_(base_scale_info)
@@ -18,11 +66,23 @@ scale_info_(base_scale_info)
 	EnableDarkMode(true);
 }
 
+AxisManager::~AxisManager()
+{
+	Shutdown();
+}
+
+void AxisManager::Shutdown()
+{
+	if (grid_worker_.joinable())
+		grid_worker_.join();
+}
+
 void AxisManager::EnableDarkMode(const bool is_dark)
 {
 	is_dark_mode_ = is_dark;
 	colors_ = is_dark ? AxisColorScheme::darkMode() : AxisColorScheme::lightMode();
 	need_be_updated_ = true;
+	grid_stale_ = true;
 }
 
 void AxisManager::InitHorizontal(const QString & ox_name)
@@ -44,145 +104,188 @@ void AxisManager::InitVertical(const QString & oy_name)
         need_be_updated_             = true;
     }
 }
+
+// Базовый слой осей (градиент маржинов + сетка + рамка) собирается в фоновом
+// потоке по снимку геометрии/цветов/позиций линий; GUI его только блитит.
+void AxisManager::StartGridRender()
+{
+    if (grid_rendering_.load())
+        return;
+    if (grid_worker_.joinable())
+        grid_worker_.join();
+
+    const auto& pix = scale_info_.pix_info_;
+    AxisGridJob job;
+    job.widget_w = pix.widget_size_px.hor;
+    job.widget_h = pix.widget_size_px.vert;
+    job.chart_w  = pix.chart_size_px.hor;
+    job.chart_h  = pix.chart_size_px.vert;
+    job.grad_start = colors_.margin_gradient_start;
+    job.grad_end   = colors_.margin_gradient_end;
+    job.grid_color = colors_.grid_color;
+    job.frame_color = colors_.frame_color;
+    job.hor_px.reserve(axis_.hor.grid_info.grid_lines_.size());
+    for (const auto& line : axis_.hor.grid_info.grid_lines_)
+        job.hor_px.push_back(line.pixel_number_);
+    job.vert_px.reserve(axis_.vert.grid_info.grid_lines_.size());
+    for (const auto& line : axis_.vert.grid_info.grid_lines_)
+        job.vert_px.push_back(line.pixel_number_);
+
+    grid_stale_ = false;
+    grid_rendering_ = true;
+    grid_worker_ = std::thread([this, job]() {
+        QImage image;
+        RenderAxisGridImage(job, image);
+        {
+            std::lock_guard<std::mutex> lock(grid_mutex_);
+            grid_image_ = std::move(image);
+        }
+        grid_rendering_ = false;
+    });
+}
+
 bool AxisManager::DrawAxis(QPainter& passed_painter)
 {
-    // Если ничего не изменилось — рисуем кэшированное изображение
-    if (!ShouldRedraw()) 
+    const auto& pix = scale_info_.pix_info_;
+    const int widget_w = pix.widget_size_px.hor;
+    const int widget_h = pix.widget_size_px.vert;
+    const int chart_w  = pix.chart_size_px.hor;
+    const int chart_h  = pix.chart_size_px.vert;
+    if (widget_w <= 0 || widget_h <= 0 || chart_w <= 0 || chart_h <= 0)
+        return false;
+    // SPG рисует подписи вертикальной оси у правого края графика (левее маржина),
+    // поэтому правая полоса захватывает небольшой участок внутри области графика.
+    const int vert_origin_x = std::max(0, chart_w - 80);
+    const int vert_strip_w  = widget_w - vert_origin_x;
+
+    if (last_widget_size_ != pix.widget_size_px || last_chart_size_ != pix.chart_size_px)
     {
-        if (user_action_timer_.elapsed() > 100)
-            user_action_mode_ = false;
-        passed_painter.drawPixmap(0, 0, cache_pixmap_);
-        return true;
+        last_widget_size_ = pix.widget_size_px;
+        last_chart_size_  = pix.chart_size_px;
+        need_be_updated_  = true;
+        grid_stale_       = true;
     }
-    user_action_mode_ = true;
-    user_action_timer_.restart();
-    // Пересоздаём Pixmap, если размеры изменились
-    if (last_widget_size_ != scale_info_.pix_info_.widget_size_px || last_chart_size_!= scale_info_.pix_info_.chart_size_px)
-    {
-        cache_pixmap_ = QPixmap(scale_info_.pix_info_.widget_size_px.hor,
-                                scale_info_.pix_info_.widget_size_px.vert);
-        last_widget_size_ = scale_info_.pix_info_.widget_size_px;
-		last_chart_size_  = scale_info_.pix_info_.chart_size_px;
-    }
-    cache_pixmap_.fill(Qt::transparent);
-    QPainter cur_painter(&cache_pixmap_);
-	if(scale_info_.val_info_.view_bounds.vert.high == 100) 
-		cache_pixmap_.fill(Qt::transparent);
+
     QPen text_pen;
     text_pen.setColor(colors_.text_color);
-
-    QPen grid_pen;
-    grid_pen.setColor(colors_.grid_color);
-
     QPen frame_pen;
     frame_pen.setColor(colors_.frame_color);
     frame_pen.setWidth(3);
 
-    DrawMarginBackGround(cur_painter, frame_pen);
-
+    if (ShouldRedraw())
     {
-        Limits<double> scaled_bounds = scale_info_.val_info_.view_bounds.hor; 
+        user_action_mode_ = true;
+        user_action_timer_.restart();
 
-        axis_.hor.grid_info.FillLineVectors(scale_info_.pix_info_.chart_size_px.hor, scaled_bounds);
-        
-        auto& cur_line_info = axis_.hor.grid_info;
-        const int axis_height = scale_info_.pix_info_.chart_size_px.vert;
-        const int axis_width = scale_info_.pix_info_.chart_size_px.hor;
-        const int dot_power_string = axis_.hor.grid_info.GetFloatStringPower();
+        axis_.hor.grid_info.FillLineVectors(chart_w, scale_info_.val_info_.view_bounds.hor);
+        axis_.vert.grid_info.FillLineVectors(chart_h, scale_info_.val_info_.view_bounds.vert);
 
+        if (hor_strip_.size() != QSize(std::max(1, widget_w), std::max(1, widget_h - chart_h)))
+            hor_strip_ = QPixmap(std::max(1, widget_w), std::max(1, widget_h - chart_h));
+        if (vert_strip_.size() != QSize(std::max(1, vert_strip_w), std::max(1, chart_h)))
+            vert_strip_ = QPixmap(std::max(1, vert_strip_w), std::max(1, chart_h));
+        hor_strip_.fill(Qt::transparent);
+        vert_strip_.fill(Qt::transparent);
+
+        // Нижняя полоса: только засечки и числа.
         {
+            QPainter cur_painter(&hor_strip_);
+            cur_painter.translate(0, -chart_h);
+
+            const int dot_power_string = axis_.hor.grid_info.GetFloatStringPower();
             cur_painter.setPen(text_pen);
-            cur_painter.drawText(5, scale_info_.pix_info_.widget_size_px.vert - 5, 
-                                axis_.hor.qstr_suffix);
-        }
+            cur_painter.drawText(5, widget_h - 5, axis_.hor.qstr_suffix);
 
-        for (const auto& hor_line : cur_line_info.grid_lines_)
-        {
-            const QPoint axis_point = {hor_line.pixel_number_, axis_height};
+            for (const auto& hor_line : axis_.hor.grid_info.grid_lines_)
             {
-                const QPoint end_point = {hor_line.pixel_number_, 0};
-                cur_painter.setPen(grid_pen);
-                cur_painter.drawLine(axis_point, end_point);
-            }
-            {
-                const QPoint mark_point = {hor_line.pixel_number_, axis_height + hatch_size_px_c_expr};
+                const QPoint axis_point = {hor_line.pixel_number_, chart_h};
                 cur_painter.setPen(frame_pen);
-                cur_painter.drawLine(axis_point, mark_point);
-            }
-            if (hor_line.is_text_line_)
-            {
-                cur_painter.setPen(text_pen);
-				auto casted_string = aqua_parse_tools::ValueToString(hor_line.value_, dot_power_string);
-				QString str_value(casted_string.c_str());
-                cur_painter.drawText(QPoint(axis_point.x() - 10, axis_point.y() + 20), str_value);
+                cur_painter.drawLine(axis_point, QPoint(hor_line.pixel_number_, chart_h + hatch_size_px_c_expr));
+                if (hor_line.is_text_line_)
+                {
+                    cur_painter.setPen(text_pen);
+                    auto casted_string = aqua_parse_tools::ValueToString(hor_line.value_, dot_power_string);
+                    QString str_value(casted_string.c_str());
+                    cur_painter.drawText(QPoint(axis_point.x() - 10, axis_point.y() + 20), str_value);
+                }
             }
         }
-    }
 
-    {
-        axis_.vert.grid_info.FillLineVectors(scale_info_.pix_info_.chart_size_px.vert, 
-                                                        scale_info_.val_info_.view_bounds.vert);
-        auto& cur_line_info = axis_.vert.grid_info;
-        const int axis_height = scale_info_.pix_info_.chart_size_px.vert;
-        const int axis_width = scale_info_.pix_info_.chart_size_px.hor;
-        const int dot_power_string = axis_.vert.grid_info.GetFloatStringPower();
-        const auto domain = scale_info_.val_info_.domain_type;
-        const bool is_spg = (domain == ChartDomainType::kTimeFrequency);
-        const bool is_waterfall = (domain == ChartDomainType::kWaterfall);
-        const bool hide_right_axis = is_spg || is_waterfall;
-
-        if (!hide_right_axis)
+        // Правая полоса: только засечки и числа.
         {
-            cur_painter.setPen(text_pen);
-            cur_painter.drawText(axis_width + 5, 15, axis_.vert.qstr_suffix);
-        }
-        for (const auto& vert_line : cur_line_info.grid_lines_)
-        {
-            const QPoint axis_point = {axis_width, scale_info_.pix_info_.chart_size_px.vert - vert_line.pixel_number_};
+            QPainter cur_painter(&vert_strip_);
+            cur_painter.translate(-vert_origin_x, 0);
 
-            {
-                const QPoint end_point = {0, axis_point.y()};
-                cur_painter.setPen(grid_pen);
-                cur_painter.drawLine(axis_point, end_point);
-            }
+            const int dot_power_string = axis_.vert.grid_info.GetFloatStringPower();
+            const auto domain = scale_info_.val_info_.domain_type;
+            const bool is_spg = (domain == ChartDomainType::kTimeFrequency);
+            const bool is_waterfall = (domain == ChartDomainType::kWaterfall);
+            const bool hide_right_axis = is_spg || is_waterfall;
+
             if (!hide_right_axis)
             {
-                const QPoint mark_point = {axis_width + hatch_size_px_c_expr, axis_point.y()};
-                cur_painter.setPen(frame_pen);
-                cur_painter.drawLine(axis_point, mark_point);
+                cur_painter.setPen(text_pen);
+                cur_painter.drawText(chart_w + 5, 15, axis_.vert.qstr_suffix);
             }
-            if (vert_line.is_text_line_ && !is_waterfall)
+            for (const auto& vert_line : axis_.vert.grid_info.grid_lines_)
             {
-                auto casted_string = aqua_parse_tools::ValueToString(vert_line.value_, dot_power_string);
-                QString str_value(casted_string.c_str());
-                if (is_spg)
+                const QPoint axis_point = {chart_w, chart_h - vert_line.pixel_number_};
+                if (!hide_right_axis)
                 {
-                    // Vertical values of the spectrogram are shown at the right edge
-                    // of the plot, just left of the margin strip (range panel).
-                    const QFontMetrics fm(cur_painter.font());
-                    const QRect text_rect = fm.boundingRect(str_value);
-                    const int w = text_rect.width() + 6;
-                    const int h = text_rect.height() + 4;
-                    const int y = std::clamp(axis_point.y() - h / 2, 0, std::max(0, axis_height - h));
-                    const QRect bg_rect(std::max(0, axis_width - w - 4), y, w, h);
-                    QColor bg_color = colors_.margin_gradient_end;
-                    bg_color.setAlpha(180);
-                    cur_painter.fillRect(bg_rect, bg_color);
-                    cur_painter.setPen(text_pen);
-                    cur_painter.drawText(bg_rect, Qt::AlignCenter, str_value);
+                    cur_painter.setPen(frame_pen);
+                    cur_painter.drawLine(axis_point, QPoint(chart_w + hatch_size_px_c_expr, axis_point.y()));
                 }
-                else
+                if (vert_line.is_text_line_ && !is_waterfall)
                 {
-                    cur_painter.setPen(text_pen);
-                    cur_painter.drawText(QPoint(axis_point.x() + 5, axis_point.y() - 5), str_value);
+                    auto casted_string = aqua_parse_tools::ValueToString(vert_line.value_, dot_power_string);
+                    QString str_value(casted_string.c_str());
+                    if (is_spg)
+                    {
+                        const QFontMetrics fm(cur_painter.font());
+                        const QRect text_rect = fm.boundingRect(str_value);
+                        const int w = text_rect.width() + 6;
+                        const int h = text_rect.height() + 4;
+                        const int y = std::clamp(axis_point.y() - h / 2, 0, std::max(0, chart_h - h));
+                        const QRect bg_rect(std::max(0, chart_w - w - 4), y, w, h);
+                        QColor bg_color = colors_.margin_gradient_end;
+                        bg_color.setAlpha(180);
+                        cur_painter.fillRect(bg_rect, bg_color);
+                        cur_painter.setPen(text_pen);
+                        cur_painter.drawText(bg_rect, Qt::AlignCenter, str_value);
+                    }
+                    else
+                    {
+                        cur_painter.setPen(text_pen);
+                        cur_painter.drawText(QPoint(axis_point.x() + 5, axis_point.y() - 5), str_value);
+                    }
                 }
             }
         }
+
+        need_be_updated_        = false;
+        last_val_scaled_bounds_ = scale_info_.val_info_.view_bounds;
+        grid_stale_ = true;
+    }
+    else if (user_action_timer_.elapsed() > 100)
+    {
+        user_action_mode_ = false;
     }
 
-    passed_painter.drawPixmap(0, 0, cache_pixmap_);
-    need_be_updated_        = false;
-    last_val_scaled_bounds_ = scale_info_.val_info_.view_bounds;
+    if (grid_stale_)
+        StartGridRender();
+
+    QImage grid;
+    {
+        std::lock_guard<std::mutex> lock(grid_mutex_);
+        grid = grid_image_;
+    }
+    if (!grid.isNull())
+        passed_painter.drawImage(0, 0, grid);
+
+    if (chart_h < widget_h)
+        passed_painter.drawPixmap(0, chart_h, hor_strip_);
+    if (chart_w < widget_w)
+        passed_painter.drawPixmap(vert_origin_x, 0, vert_strip_);
     return true;
 }
 
@@ -191,55 +294,6 @@ bool aqua_gui::AxisManager::ShouldRedraw() const
     return need_be_updated_ || last_widget_size_!=scale_info_.pix_info_.widget_size_px || last_chart_size_ != scale_info_.pix_info_.chart_size_px
                 || last_val_scaled_bounds_ != scale_info_.val_info_.view_bounds;
 }
-
-bool AxisManager::DrawMarginBackGround(QPainter& passed_painter, const QPen& frame_pen)
-{   
-
-    QLinearGradient strange_grad(0, 0, scale_info_.pix_info_.widget_size_px.hor, scale_info_.pix_info_.widget_size_px.vert);
-	strange_grad.setColorAt(0, colors_.margin_gradient_start);
-	strange_grad.setColorAt(1, colors_.margin_gradient_end);
-    const auto &pix_info  = scale_info_.pix_info_;
-    QPainterPath polyg;
-/*                              
-                       ____D__
-                      |       |
-                      |       |
-                     C|       |
-                      |       |E
-     _____B___________|       |
-    |                         |
-  H |                         |
-    |_________________________|
-                    F
-*/
-
-
-    //start point (H <--> F)
-    polyg.moveTo(0                                 , pix_info.widget_size_px.vert);
-    //H stage
-    polyg.lineTo(0                                 , pix_info.chart_size_px .vert);
-    //B stage
-    polyg.lineTo(pix_info.chart_size_px .hor, pix_info.chart_size_px .vert);
-    //C stage    
-    polyg.lineTo(pix_info.chart_size_px .hor, 0                               );
-    //D stage    
-    polyg.lineTo(pix_info.widget_size_px.hor, 0                               );
-    //E stage    
-    polyg.lineTo(pix_info.widget_size_px.hor, pix_info.widget_size_px.vert);
-    //F stage
-    polyg.lineTo(0                                 , pix_info.widget_size_px.vert);
-    passed_painter.fillPath(polyg, strange_grad);
-    //Frame around margin axises 
-    {
-        passed_painter.setPen  (frame_pen);
-        passed_painter.drawLine(pix_info.chart_size_px.hor, pix_info.chart_size_px.vert , 0                                , pix_info.chart_size_px.vert);
-        passed_painter.drawLine(pix_info.chart_size_px.hor, pix_info.chart_size_px.vert , pix_info.chart_size_px.hor, 0                              );
-
-    }
-        
-    return true;
-}
-
 
 template<typename W>
 bool IsInBound(const W left_val, const W passed_val, const W right_val)

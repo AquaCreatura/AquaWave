@@ -3,8 +3,13 @@
 #include "GUI/gui_defs.h"
 
 #include "qelapsedtimer.h"
+#include <qimage.h>
 #include <qpainter.h>
 #include <qstring.h>
+
+#include <atomic>
+#include <mutex>
+#include <thread>
 
 namespace aqua_gui
 {
@@ -18,6 +23,9 @@ class AxisManager
 {
 public:
     AxisManager(const ChartScaleInfo& base_scale_info);
+    ~AxisManager();
+    // Дождаться фоновой отрисовки слоя осей (вызывается из ~ChartInterface).
+    void Shutdown();
     /*
         Init suffix of the oxis (empty, to stay same)
     */ 
@@ -36,10 +44,9 @@ public:
     bool IsUserActionMode() const {return user_action_mode_; }
 private:
     bool ShouldRedraw() const;
-    /*
-        drawing margins with the text
-    */
-    bool DrawMarginBackGround(QPainter& passed_painter, const QPen& frame_pen);    
+    // Фоновая сборка базового слоя осей: градиент маржинов + сетка + рамка.
+    void StartGridRender();
+
 //Info about lines on axis
 struct LinesInfo
 {
@@ -65,7 +72,15 @@ struct GridInfo
 };
     HV_Info<GridInfo>       axis_;
     bool                    need_be_updated_ {true};
-    QPixmap                 cache_pixmap_;
+    // Базовый слой (градиент маржинов + сетка + рамка) готовится в фоновом потоке
+    // и кэшируется; моментально перерисовываются только узкие полосы с засечками и числами.
+    QImage                  grid_image_;
+    std::mutex              grid_mutex_;
+    std::thread             grid_worker_;
+    std::atomic<bool>       grid_rendering_{ false };
+    bool                    grid_stale_{ true };
+    QPixmap                 hor_strip_;
+    QPixmap                 vert_strip_;
     const ChartScaleInfo&   scale_info_;
     HV_Info<Limits<double>> last_val_scaled_bounds_;
     HV_Info<int>            last_widget_size_;

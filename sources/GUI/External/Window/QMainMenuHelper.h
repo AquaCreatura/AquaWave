@@ -1,11 +1,13 @@
 #pragma once
 
 #include <QAction>
-#include <QActionGroup>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
 #include <QObject>
+#include <QPointer>
+
+class QDialog;
 
 class QMainMenuHelper : public QObject
 {
@@ -27,22 +29,19 @@ private:
     QMainWindow* m_mainWindow = nullptr;
     QMenuBar* m_menuBar = nullptr;
     QMenu* m_fileMenu = nullptr;
-    QMenu* m_settingsMenu = nullptr;
-    QMenu* m_themeMenu = nullptr;
     QMenu* m_helpMenu = nullptr;
     QAction* m_openAction = nullptr;
     QAction* m_saveAction = nullptr;
     QAction* m_schemeAction = nullptr;
-    QAction* m_lightThemeAction = nullptr;
-    QAction* m_darkThemeAction = nullptr;
-    QActionGroup* m_themeGroup = nullptr;
+    QAction* m_settingsAction = nullptr;
     QAction* m_hotKeysAction = nullptr;
     QAction* m_contactUsAction = nullptr;
+    QPointer<QDialog> m_settingsDialog;
 
     void createActions();
     void connectActions();
-    void syncThemeChecks();
 
+    void showSettings();
     void showHotKeys();
     void showContactUs();
 };

@@ -12,23 +12,26 @@
 
 using namespace aqua_gui;
 //Жонглирование тайлами: какой тайл подходит под вид, когда его пересоздать.
-//Отрисовку кадра (полный кадр + кроп под вид, в рабочем потоке) делает
-//TilerPresenter - ChartTiler только говорит ему, что и где рисовать.
+//Отрисовку кадра (переключение тайлов, полный кадр + кроп под вид) делает
+//TilerPresenter в рабочем потоке - ChartTiler только говорит ему, что и где рисовать.
 class ChartTiler { 
 
 public:
 	ChartTiler(const ChartScaleInfo& scale_info);
+	~ChartTiler();
 	void			SetData				(const draw_data& data);
 	void			Refresh				(); // перерисовать текущий тайл (сменилась нормировка)
 	void			Reset				();
 	const QPixmap&	GetRelevantPixmap	();
-	void			UpdateBounds		();
+	bool			GetFrameView		(HorVerLim<double>& view) const { return presenter_.CachedView(view); }
+	// Переключение тайлов под снимок вида: вызывается из рабочего потока отрисовки.
+	void			UpdateBounds		(const HorVerLim<double>& view_bounds, const HorVerLim<double>& base_bounds);
 	TileInterface::uptr const & SpgGetTile() const;
 	// Базовый тайл (обзор мини-карты). Как и SpgGetTile, использовать под DataMutex().
 	TileInterface::uptr const & BaseGetTile() const { return tiles_[0]; }
 
 	// The SpgRequester worker reads the current tile (bounds / relevant_vec /
-	// image size) while the GUI thread may recreate tiles_ (UpdateTileBase /
+	// image size) while the render worker may recreate tiles_ (UpdateTileBase /
 	// UpdateTileView). Those mutations hold the tile lock, so the reader must take
 	// it too, else it can follow a freed tile -> use-after-free / heap corruption.
 	// Callers wrap a scoped lock around every SpgGetTile() use.
@@ -37,15 +40,15 @@ public:
 	// Waterfall scroll direction. Stored here so it survives tile recreation on zoom.
 	void			ConfigureWaterfall	(bool newest_at_top);
 protected:
-	void			UpdateTileBase		(); 	//Init bounds of base image	
-	void			UpdateTileView		();
-	bool			IsTileAppropriate	(const TileInterface::uptr& tile) const;
-	bool			NeedTileSwitch		() const;
-	bool			NeedUpdateTile		() const;
+	void			UpdateTileBase		(const HorVerLim<double>& base_bounds); 	//Init bounds of base image	
+	void			UpdateTileView		(const HorVerLim<double>& view_bounds, const HorVerLim<double>& base_bounds);
+	bool			IsTileAppropriate	(const TileInterface::uptr& tile, const HorVerLim<double>& view_bounds, const HorVerLim<double>& base_bounds) const;
+	bool			NeedTileSwitch		(const HorVerLim<double>& view_bounds, const HorVerLim<double>& base_bounds) const;
 	void			ApplyWaterfallConfig();
-	HorVerLim<double> CurrentTileBounds() const;
+	void			CreateTiles			();
+	void			OnImageQualityChanged();
 protected:
-	int								 count_of_tiles_{ 3 };
+	int								 count_of_tiles_{ 2 };
 	std::vector<TileInterface::uptr> tiles_;
 	std::atomic<int>				 tile_id_;
 	bool							 wf_newest_at_top_{ true };
@@ -56,4 +59,5 @@ protected:
 	TileKind						tile_kind_{ TileKind::kDpx };
 	QElapsedTimer					image_update_timer_;
 	double							fps_default_ = 10;
+	int								quality_listener_id_{ -1 };
 };

@@ -25,22 +25,23 @@ ChartDPX::~ChartDPX()
 
 void ChartDPX::DrawData(QPainter & passed_painter, const bool need_fast)
 {
-	auto relevant_pixmap = tiler_.GetRelevantPixmap();
-	if (relevant_pixmap.isNull()) return;
-    passed_painter.drawPixmap(0, 0, relevant_pixmap);
+	DrawTilerPixmap(passed_painter, tiler_);
 }
 
 void ChartDPX::PushData(const draw_data& draw_data )
 {
+	bool bounds_changed = false;
 	{
 		power_man_.Process(draw_data.data, draw_data.freq_bounds);
 		scale_info_.power_bounds_.store(power_man_.GetPowerBounds());
 		if (power_man_.NeedRelevantBounds()) {
 			aqua_gui::AdaptVertPowerBounds(scale_info_);
-			tiler_.UpdateBounds();
+			bounds_changed = true;
 		}
 	}
 	tiler_.SetData(draw_data);
+	if (bounds_changed)
+		tiler_.Refresh();
 }
 
 void ChartDPX::ClearData()

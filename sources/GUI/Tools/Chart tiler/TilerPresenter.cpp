@@ -1,19 +1,14 @@
 #include "TilerPresenter.h"
 
-TilerPresenter::TilerPresenter(const ChartScaleInfo& scale_info) : scale_info_(scale_info)
+#include "ChartTiler.h"
+
+TilerPresenter::TilerPresenter(const ChartScaleInfo& scale_info, ChartTiler* tiler) : scale_info_(scale_info), tiler_(tiler)
 {
-	worker_ = std::thread([this]() { RenderLoop(); });
 }
 
 TilerPresenter::~TilerPresenter()
 {
-	{
-		std::lock_guard<std::mutex> lock(job_mutex_);
-		stop_ = true;
-	}
-	job_cv_.notify_all();
-	if (worker_.joinable())
-		worker_.join();
+	WaitIdle();
 }
 
 void TilerPresenter::SetTarget(TileInterface* tile)
@@ -22,90 +17,79 @@ void TilerPresenter::SetTarget(TileInterface* tile)
 	++tile_epoch_; //кадр прежнего тайла больше не публикуем
 }
 
-// Снимок того, что хотим видеть: границы тайла, вид, размер графика, шкала.
-TilerPresenter::Frame TilerPresenter::MakeFrame(const HorVerLim<double>& tile_bounds) const
+// Снимок того, что хотим видеть: границы графика, вид, размер графика, шкала.
+TilerPresenter::Frame TilerPresenter::MakeFrame() const
 {
 	Frame frame;
-	frame.tile_bounds  = tile_bounds;
+	frame.base_bounds  = scale_info_.val_info_.min_max_bounds;
 	frame.view_bounds  = scale_info_.val_info_.view_bounds;
 	frame.output_size  = scale_info_.pix_info_.chart_size_px;
 	frame.power_bounds = scale_info_.power_bounds_.load();
 	return frame;
 }
 
-const QPixmap& TilerPresenter::Present(const HorVerLim<double>& tile_bounds)
+const QPixmap& TilerPresenter::Present()
 {
-	const Frame frame = MakeFrame(tile_bounds);
+	const Frame frame = MakeFrame();
 	//Кадр не под этот вид - заказываем поток, а пока отдаём прошлый кэш
-	if (zoomer_.NeedPrepare(frame.tile_bounds, frame.view_bounds, frame.output_size, false))
-		Submit(frame);
+	if (zoomer_.NeedPrepare(frame.view_bounds, frame.output_size, false))
+		StartRender(frame);
 	return zoomer_.TakePixmap();
 }
 
-void TilerPresenter::Request(const HorVerLim<double>& tile_bounds)
+void TilerPresenter::Request()
 {
-	Submit(MakeFrame(tile_bounds));
+	StartRender(MakeFrame());
 }
 
-const QPixmap& TilerPresenter::RenderNow(const HorVerLim<double>& tile_bounds, bool fast)
+bool TilerPresenter::CachedView(HorVerLim<double>& view) const
 {
-	const Frame frame = MakeFrame(tile_bounds);
-	WaitIdle();					//гонки с потоком быть не должно
-	RenderFrame(frame, fast);	//картинка нужна сейчас - ускоренный масштаб
-	return zoomer_.TakePixmap();
+	return zoomer_.CachedPixmapView(view);
 }
 
-void TilerPresenter::Submit(const Frame& frame)
+// Разовая фоновая отрисовка кадра (как у фона ImageBG): без постоянного потока
+// и очереди - пока прошлый кадр считается, новый просто закажется следующим тиком.
+void TilerPresenter::StartRender(const Frame& frame)
 {
-	{
-		std::lock_guard<std::mutex> lock(job_mutex_);
-		if (stop_)
-			return;
-		pending_request_ = frame;	//последняя заявка побеждает
-		pending_ = true;
-	}
-	job_cv_.notify_one();
+	if (rendering_.load())
+		return;
+	if (render_thread_.joinable())
+		render_thread_.join(); // поток уже закончил (rendering_ == false) - join мгновенный
+	rendering_ = true;
+	render_thread_ = std::thread([this, frame]() {
+		RenderFrame(frame);
+		rendering_ = false;
+	});
 }
 
-// Дождаться, пока поток отпустит тайл (кадр прошлого состояния при этом не нужен).
 void TilerPresenter::WaitIdle()
 {
-	std::unique_lock<std::mutex> lock(job_mutex_);
-	pending_ = false; //ещё не начатую подготовку отменяем
-	done_cv_.wait(lock, [this] { return !running_; });
+	if (render_thread_.joinable())
+		render_thread_.join();
 }
 
 void TilerPresenter::Invalidate()
 {
-	{
-		std::lock_guard<std::mutex> lock(job_mutex_);
-		pending_ = false; //кадр прошлого вида уже не нужен
-	}
 	zoomer_.Invalidate();
 }
 
 void TilerPresenter::Clear()
 {
-	{
-		std::lock_guard<std::mutex> lock(job_mutex_);
-		pending_ = false;
-	}
 	zoomer_.Clear(); //готового кадра прошлого состояния больше нет
 }
 
-bool TilerPresenter::HasFrame()
+// Один кадр: переключение тайла под вид, полный тайл (1:1) и кроп под вид.
+bool TilerPresenter::RenderFrame(const Frame& frame)
 {
-	return zoomer_.HasImage();
-}
+	//0. Тайлы переключаем здесь же, в рабочем потоке: GUI в это время показывает
+	//   готовый прошлый кадр из кэша и не ждёт тяжёлую пересборку тайла.
+	tiler_->UpdateBounds(frame.view_bounds, frame.base_bounds);
 
-// Один кадр: полный тайл (1:1) и кроп под вид. И поток, и синхронный путь идут
-// через эту функцию - разница только в том, кто её зовёт и с каким fast.
-bool TilerPresenter::RenderFrame(const Frame& frame, bool fast)
-{
 	//1. Замок тайла - только на работу с самим тайлом: пока он держится, GUI
 	//   не может положить данные, поэтому кроп и масштаб считаем уже без него
 	uint64_t epoch = 0;
 	bool data_changed = false;
+	HorVerLim<double> tile_bounds;
 	{
 		tbb::spin_mutex::scoped_lock tile_locker(tile_mutex_);
 		if (!target_)
@@ -127,43 +111,21 @@ bool TilerPresenter::RenderFrame(const Frame& frame, bool fast)
 		data_changed = target_->is_data_updated_.exchange(false);
 		if (data_changed)
 			target_->UpdateQimage(base_, frame.power_bounds);
+		tile_bounds = target_->GetValBounds();
 	}
 
-	if (!data_changed && !zoomer_.NeedPrepare(frame.tile_bounds, frame.view_bounds, frame.output_size, fast))
+	if (!data_changed && !zoomer_.NeedPrepare(frame.view_bounds, frame.output_size, false))
 		return false;
 
 	//2. Сначала кадр, потом кэш: GUI видит либо прошлый кадр, либо готовый новый
-	QImage prepared = zoomer_.Prepare(base_.qimage, frame.tile_bounds, frame.view_bounds, frame.output_size, fast);
+	QImage prepared = zoomer_.Prepare(base_.qimage, tile_bounds, frame.view_bounds, frame.output_size, false);
 
 	//3. Публикуем под замком: пока считали, тайл могли сменить - кадр уже не тот
 	{
 		tbb::spin_mutex::scoped_lock tile_locker(tile_mutex_);
 		if (epoch != tile_epoch_)
 			return false;
-		zoomer_.Publish(std::move(prepared), frame.tile_bounds, frame.view_bounds, frame.output_size, fast);
+		zoomer_.Publish(std::move(prepared), frame.view_bounds, frame.output_size, false);
 	}
 	return true;
-}
-
-//Тело рабочего потока: ждёт заявку и готовит по ней кадр.
-void TilerPresenter::RenderLoop()
-{
-	std::unique_lock<std::mutex> lock(job_mutex_);
-	for (;;)
-	{
-		job_cv_.wait(lock, [this] { return stop_ || pending_; });
-		if (stop_)
-			return;
-
-		const Frame frame = pending_request_;
-		pending_ = false;
-		running_ = true;
-		lock.unlock();
-
-		RenderFrame(frame, false);
-
-		lock.lock();
-		running_ = false;
-		done_cv_.notify_all();
-	}
 }

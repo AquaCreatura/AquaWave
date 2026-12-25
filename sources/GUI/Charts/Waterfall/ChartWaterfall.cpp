@@ -36,10 +36,7 @@ ChartWaterfall::~ChartWaterfall()
 
 void ChartWaterfall::DrawData(QPainter& painter, const bool need_fast)
 {
-	const auto& pixmap = tiler_.GetRelevantPixmap();
-	if (pixmap.isNull())
-		return;
-	painter.drawPixmap(0, 0, pixmap);
+	DrawTilerPixmap(painter, tiler_);
 }
 
 void ChartWaterfall::PushData(const draw_data& data)

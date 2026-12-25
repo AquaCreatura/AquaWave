@@ -90,6 +90,9 @@ protected slots:
 	void keyPressEvent(QKeyEvent* e) override;
 protected:
     void UpdateWidgetSizeInfo();
+    // Кадр тайлера: готовый pixmap под прошлый вид сдвигаем/масштабируем под текущий вид
+    // (fast transform), чтобы drag/zoom отзывался сразу до прихода нового кадра.
+    void DrawTilerPixmap(QPainter& painter, ChartTiler& tiler);
     // Put an overlay widget (e.g. the range control) into the right margin strip.
     void LayoutRightMarginPanel(QWidget* panel);
     bool CheckChartValidation(QPainter& painter);

@@ -43,9 +43,7 @@ ChartSPG::~ChartSPG()
 
 void ChartSPG::DrawData(QPainter & passed_painter, const bool need_fast)
 {
-	auto relevant_pixmap = tiler_.GetRelevantPixmap();
-	if (relevant_pixmap.isNull()) return;
-	passed_painter.drawPixmap(0, 0, relevant_pixmap);
+	DrawTilerPixmap(passed_painter, tiler_);
 }
 
 void ChartSPG::PushData(const draw_data & passed_data)

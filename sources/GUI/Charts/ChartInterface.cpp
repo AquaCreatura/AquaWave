@@ -1,6 +1,7 @@
 #include "ChartInterface.h"
 
 #include "GUI/Tools/ChartMinimap.h"
+#include "GUI/Tools/Chart tiler/ChartTiler.h"
 #include "GUI/Tools/gui_worker.h"
 #include "Utilities/ThemeManager.h"
 
@@ -33,6 +34,7 @@ ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder>
 ChartInterface::~ChartInterface()
 {
 	bg_image_.Shutdown();
+	axis_man_.Shutdown();
 	// Drop our observer from the shared SelectionHolder. The holder outlives
 	// individual charts (shared by the Spectral Viewer and its sibling charts), so
 	// a stale observer left behind references a destroyed widget -> heap corruption
@@ -476,6 +478,48 @@ void ChartInterface::UpdateWidgetSizeInfo()
         std::max(1, pix_info.widget_size_px.hor - pix_info.margin_px.hor),
         std::max(1, pix_info.widget_size_px.vert - pix_info.margin_px.vert)
     };
+}
+
+void ChartInterface::DrawTilerPixmap(QPainter& painter, ChartTiler& tiler)
+{
+    const QPixmap& pixmap = tiler.GetRelevantPixmap();
+    if (pixmap.isNull())
+        return;
+
+    const auto& chart_px = scale_info_.pix_info_.chart_size_px;
+    const auto& view = scale_info_.val_info_.view_bounds;
+    HorVerLim<double> frame_view;
+    const bool has_view = tiler.GetFrameView(frame_view);
+    if (!has_view || pixmap.width() <= 0 || pixmap.height() <= 0 ||
+        frame_view.hor.delta() <= 0. || frame_view.vert.delta() <= 0. ||
+        view.hor.delta() <= 0. || view.vert.delta() <= 0. ||
+        frame_view == view)
+    {
+        painter.drawPixmap(0, 0, pixmap);
+        return;
+    }
+
+    // Старый кадр соответствовал frame_view; пересчитываем его прямоугольник под
+    // текущий view: drag -> сдвиг, zoom -> масштаб (fast transform, без сглаживания).
+    const double w = chart_px.hor;
+    const double h = chart_px.vert;
+    const double pw = pixmap.width();
+    const double ph = pixmap.height();
+    const double sx = (frame_view.hor.delta() / view.hor.delta()) * (w / pw);
+    const double sy = (frame_view.vert.delta() / view.vert.delta()) * (h / ph);
+    double dx = (frame_view.hor.low - view.hor.low) / view.hor.delta() * w;
+    double dy = (view.vert.high - frame_view.vert.high) / view.vert.delta() * h;
+    if (std::abs(sx - 1.) < 1e-9 && std::abs(sy - 1.) < 1e-9)
+    {
+        dx = std::round(dx);
+        dy = std::round(dy);
+    }
+
+    painter.save();
+    painter.setClipRect(QRectF(0., 0., w, h));
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+    painter.drawPixmap(QRectF(dx, dy, pw * sx, ph * sy), pixmap, QRectF(pixmap.rect()));
+    painter.restore();
 }
 
 void ChartInterface::LayoutRightMarginPanel(QWidget* panel)

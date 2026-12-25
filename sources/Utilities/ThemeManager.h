@@ -52,8 +52,10 @@ namespace aqua
 			if (qApp)
 				qApp->setStyleSheet(style);
 
-			QSettings().setValue(QStringLiteral("ui/theme"),
+			QSettings settings;
+			settings.setValue(QStringLiteral("ui/theme"),
 				theme == Theme::Dark ? QStringLiteral("dark") : QStringLiteral("light"));
+			settings.sync();
 
 			// Iterate a snapshot: a listener may add/remove listeners (or a widget
 			// may be destroyed) during notification, which would invalidate

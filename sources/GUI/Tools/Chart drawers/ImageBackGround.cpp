@@ -31,7 +31,7 @@ void ImageBG::ApplyThemeTint()
 	base_image_ = original_image_.convertToFormat(QImage::Format_ARGB32);
 	QPainter painter(&base_image_);
 	painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-	const QColor tint = is_dark_mode_ ? QColor(0, 0, 0, 95)
+	const QColor tint = is_dark_mode_ ? QColor(0, 0, 0, 180)
 	                                  : QColor(255, 255, 255, 45);
 	painter.fillRect(base_image_.rect(), tint);
 	painter.end();

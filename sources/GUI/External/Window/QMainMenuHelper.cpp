@@ -71,7 +71,8 @@ void QMainMenuHelper::showSettings()
 
     auto* dlg = new QDialog(m_mainWindow);
     dlg->setWindowTitle(tr("Settings"));
-    dlg->setAttribute(Qt::WA_DeleteOnClose);
+    // Диалог живёт до конца приложения и просто скрывается при закрытии:
+    // пересоздание с WA_DeleteOnClose + QPointer падало при повторном открытии.
     dlg->resize(560, 360);
     m_settingsDialog = dlg;
 

@@ -1,5 +1,7 @@
 #include "ImageBackGround.h"
 
+#include <utility>
+
 namespace aqua_gui
 {
 
@@ -7,6 +9,17 @@ ImageBG::ImageBG(const ChartScaleInfo& scale_info)
     : scale_info_(scale_info)
 {
 	EnableDarkMode(false);
+}
+
+ImageBG::~ImageBG()
+{
+	Shutdown();
+}
+
+void ImageBG::Shutdown()
+{
+	if (worker_.joinable())
+		worker_.join();
 }
 
 void ImageBG::ApplyThemeTint()
@@ -64,22 +77,31 @@ bool ImageBG::DrawImage(QPainter& passed_painter)
         return false;
     }
 
-    if (ShouldRedraw()) {
+    // Фон готовим в фоновом потоке, как кадр тайла/мини-карты: GUI не ждёт
+    // отрисовку, а забирает из кэша то, что уже готово.
+    if (ShouldRedraw() && !rendering_.load()) {
+        if (worker_.joinable())
+            worker_.join(); // поток уже закончил (rendering_ == false) - join мгновенный
+        const QImage base = base_image_;
         const HV_Info<Limits<double>> full_image_value_bounds = scale_info_.val_info_.min_max_bounds;
-        const HV_Info<Limits<double>> target_display_value_bounds = CalculateTargetDisplayValueBounds();
-        
-        HV_Info<int> target_image_size = {
+        const HorVerLim<double> target_display_value_bounds = CalculateTargetDisplayValueBounds();
+        const HV_Info<int> target_image_size = {
             scale_info_.pix_info_.chart_size_px.hor + 1,
             scale_info_.pix_info_.chart_size_px.vert + 1
         };
-
-        // Кроп фона под текущий вид собираем в кэш зума и забираем картинкой
-        image_zoomer_.Refresh(base_image_, full_image_value_bounds, target_display_value_bounds, target_image_size, false);
-        pixmap_to_show_ = image_zoomer_.TakePixmap();
         ResetRedrawFlags();
+        rendering_ = true;
+        worker_ = std::thread([this, base, full_image_value_bounds, target_display_value_bounds, target_image_size]() {
+            QImage prepared = image_zoomer_.Prepare(base, full_image_value_bounds, target_display_value_bounds, target_image_size, false);
+            if (!prepared.isNull())
+                image_zoomer_.Publish(std::move(prepared), target_display_value_bounds, target_image_size, false);
+            rendering_ = false;
+        });
     }
 
-    passed_painter.drawPixmap(0, 0, pixmap_to_show_);
+    pixmap_to_show_ = image_zoomer_.TakePixmap();
+    if (!pixmap_to_show_.isNull())
+        passed_painter.drawPixmap(0, 0, pixmap_to_show_);
 
     return true;
 }

@@ -7,6 +7,9 @@
 #include <qpainter.h>
 #include <qpixmap.h>
 
+#include <atomic>
+#include <thread>
+
 namespace aqua_gui
 {
 
@@ -18,6 +21,10 @@ public:
      * @param scale_info Chart scaling and pixel/value range metadata.
      */
     explicit ImageBG(const ChartScaleInfo& scale_info);
+    ~ImageBG();
+
+    // Дождаться фоновой отрисовки фона (вызывается из ~ChartInterface).
+    void Shutdown();
 
     /**
      * @brief Loads base image from specified path.
@@ -62,6 +69,8 @@ private:
     HorVerLim<double>           last_scaled_val_bounds_;
 
     QimageZoomer                image_zoomer_;
+    std::thread                 worker_;
+    std::atomic<bool>           rendering_{ false };
 };
 
 }

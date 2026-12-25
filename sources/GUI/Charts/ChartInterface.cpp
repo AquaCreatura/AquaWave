@@ -32,6 +32,7 @@ ChartInterface::ChartInterface(QWidget* parent, std::shared_ptr<SelectionHolder>
 
 ChartInterface::~ChartInterface()
 {
+	bg_image_.Shutdown();
 	// Drop our observer from the shared SelectionHolder. The holder outlives
 	// individual charts (shared by the Spectral Viewer and its sibling charts), so
 	// a stale observer left behind references a destroyed widget -> heap corruption
